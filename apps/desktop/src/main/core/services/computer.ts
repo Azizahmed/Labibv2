@@ -9,10 +9,11 @@ import type { HelperTransport } from './nativeHelper';
 import { AgentCursorController } from './agentCursor';
 import { linuxSessionProblem } from './inputRecorder';
 import { ScreenControlHolder, type ControlHolder } from './screenControl';
-import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, Shot, WindowGeometry, WindowSnapshot } from './computerBackend';
+import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, Shot, WindowGeometry, WindowList /* LABIB */, WindowSnapshot } from './computerBackend';
 import { CuaBackend, findLabel, isWeb, someLabels } from './cuaBackend';
 import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, KEYBOARD, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, STEP_GAP, UI_SHOT, masked, parseDetail, summarizeAction } from './computerHelpers';
 import { NativeHelperBackend } from './nativeHelperBackend';
+import { follow, newView, readChanges, readWhole, showsText, type WindowView } from './computerView'; // LABIB
 export type { Perms, ScreenInfo, Shot, Rect, WindowGeometry, WindowSnapshot, ActOptions, Borrow, UserPlace, Opened, ComputerBackend } from './computerBackend';
 export { NEEDS_WINDOW_HINT, parseDetail, cuaModifier, pngSize, summarizeAction, AGENT_DIM, isBrowserApp, isWebArea, isPressable, launchArgs, findRunningApp } from './computerHelpers';
 export { shownText, isWeb, findLabel, CuaBackend } from './cuaBackend';
@@ -84,13 +85,33 @@ export interface FromAway {
   confirm: (label: string) => Promise<boolean>;
   /** the person pressed Stop: nothing more goes out */
   stopped: () => boolean;
+  /** pointer input is about to land here (global screen points): the sign gets out of its way */
+  aim?: (pt: { x: number; y: number }) => Promise<void>;
 }
+/**
+ * LABIB: how long a step aimed by label waits for that label to show. Apps and pages take a moment to draw what the
+ * step before opened, and an agent told "nothing labelled that" spends a whole turn (ten seconds and more) on looking
+ * again. In a batch longer: it is what lets a whole job go out in one call.
+ */
+export const LABEL_WAIT_MS = { step: 1500, batch: 6000 };
+const LABEL_POLL_MS = 120;
+/** LABIB: a page takes longer than an app to draw what a click did; the wait ends as soon as it has (`settle`) */
+const WEB_SETTLE_MS = 700;
+const PAGE_REST_MS = 2500;
+/** LABIB: one call's own state: what it waited for the person to pause, and the purchase buttons they said yes to */
+interface CallState { waited: number; paid: Set<string> }
+/** LABIB: a batch's later steps reach windows nobody had looked at when the call was checked for purchases */
+const payAlone = (label: string): string =>
+  `"${label}" spends the user's money, so it was not pressed as part of this call. Press it in a call of its own: the user is asked first.`;
 /** LABIB */
 export const notConfirmed = (label: string): string =>
   `The user did not confirm the purchase, so "${label}" was not pressed. Don't press it or anything like it another way; ask them what they want instead.`;
 const AWAY_STOPPED = 'Stopped: the user pressed Stop on their computer.';
 const AWAY_LABIB = 'That is Labib’s own window. An agent can’t use Labib itself on the user’s computer.';
 const AWAY_NO_WINDOW = "Typing and keys need the window they go to: give pid and window_id (computer_open_app or computer_list_windows).";
+
+/** LABIB: how far an element of this look is from a point of its picture */
+const far = (g: WindowGeometry, token: string, px: { x: number; y: number }): number => { const e = g.elements.get(token); return e ? Math.hypot(e.px.x - px.x, e.px.y - px.y) : Infinity; };
 
 export class ComputerService {
   private backend: ComputerBackend | null = null;
@@ -103,6 +124,12 @@ export class ComputerService {
   private lastFrame: ComputerFrame | null = null;
   /** last agent snapshot per app window ("pid:windowId"): where its elements are */
   private windows = new Map<string, WindowGeometry>();
+  /** LABIB: what each chat's bot has read of a window ("thread|pid:windowId"): later looks say only what changed */
+  private views = new Map<string, WindowView>();
+  /** LABIB: the rows of the newest look at each window in `windows` */
+  private lists = new WeakMap<WindowGeometry, WindowList>();
+  /** overrides LABEL_WAIT_MS (tests) */
+  labelWaitMs: number | null = null;
   private helperT: HelperTransport | null | undefined;
   /** overrides every SETTLE time (tests) */
   settleMs: number | null = null;
@@ -713,13 +740,14 @@ export class ComputerService {
     // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     this.ensureUsable();
-    const refused = await this.purchaseGate([action], threadId, away);
+    const call: CallState = { waited: 0, paid: new Set() }; // LABIB
+    const refused = await this.purchaseGate([action], threadId, away, call.paid);
     if (refused) return { ok: false, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);
       try {
-        const { ok, frame, text } = await this.step(action, threadId, true, { waited: 0 }, away);
+        const { ok, frame, text } = await this.step(action, threadId, true, call, away);
         return { ok, frame, text: ComputerService.withLine(this.withNote(text, threadId), waited) };
       } finally {
         this.usedScreen(threadId);
@@ -732,27 +760,27 @@ export class ComputerService {
    * The purchase gate (protocol `isPurchaseLabel`): a click on Pay, Place order, Book and the like waits for the
    * person's "Confirm purchase" in the bot's chat, at every approval level, before the computer is taken.
    */
-  private async purchaseGate(steps: ComputerAction[], threadId: string | undefined, away?: FromAway): Promise<string | undefined> {
+  private async purchaseGate(steps: ComputerAction[], threadId: string | undefined, away: FromAway | undefined, paid: Set<string>): Promise<string | undefined> {
     let at: { pid: number; windowId: number } | undefined;
     for (const s of steps) {
       if (s.pid !== undefined && s.windowId !== undefined) at = { pid: s.pid, windowId: s.windowId };
-      const label = PRESSES.has(s.type) ? this.pressedLabel(s, at) : undefined;
+      const label = PRESSES.has(s.type) ? this.pressedLabel(s, at, threadId) : undefined;
       if (!label || !isPurchaseLabel(label)) continue;
-      if (away ? await away.confirm(label) : threadId && (await this.ctx.s.chat.confirmPurchase(threadId, label))) return undefined;
+      if (away ? await away.confirm(label) : threadId && (await this.ctx.s.chat.confirmPurchase(threadId, label))) { paid.add(label); return undefined; }
       return notConfirmed(label);
     }
     return undefined;
   }
 
   /** The label of the control a click lands on, as far as the window's last snapshot tells. */
-  private pressedLabel(a: ComputerAction, at: { pid: number; windowId: number } | undefined): string | undefined {
+  private pressedLabel(a: ComputerAction, at: { pid: number; windowId: number } | undefined, threadId: string | undefined): string | undefined {
     const g = at ? this.windows.get(`${at.pid}:${at.windowId}`) : undefined;
     if (a.label !== undefined) {
       const hit = g ? findLabel(g, a.label, process.platform) : null;
       return (hit && g?.elements.get(hit.token)?.label) || a.label;
     }
     if (!g) return undefined;
-    if (a.element !== undefined) return (g.elements.get(a.element) ?? g.elements.get(`${g.snapshotId ?? ''}:${a.element}`))?.label;
+    if (a.element !== undefined) return (g.elements.get(a.element) ?? g.elements.get(this.tokenOf(threadId, `${at!.pid}:${at!.windowId}`, g, a.element)))?.label; // LABIB: by the number the bot knows
     if (a.x === undefined || a.y === undefined) return undefined;
     let best: { label: string; d: number } | undefined;
     for (const e of g.elements.values()) {
@@ -803,7 +831,7 @@ export class ComputerService {
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);
       try {
-        const r = await this.step({ ...action, type: 'type', secret: true }, threadId, false, { waited: 0 });
+        const r = await this.step({ ...action, type: 'type', secret: true }, threadId, false, { waited: 0, paid: new Set() });
         const secret = action.text ?? '';
         return { ok: r.ok, text: r.ok ? undefined : (secret ? (r.text ?? '').split(secret).join('••••••') : r.text) };
       } finally {
@@ -823,7 +851,9 @@ export class ComputerService {
     // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     this.ensureUsable();
-    const refused = await this.purchaseGate(steps, threadId, away);
+    // background mode: the batch's steps share one budget for waiting until the user pauses
+    const call: CallState = { waited: 0, paid: new Set() }; // LABIB
+    const refused = await this.purchaseGate(steps, threadId, away, call.paid);
     if (refused) return { ok: false, done: 0, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
@@ -833,8 +863,6 @@ export class ComputerService {
       let ok = true;
       let at: { pid: number; windowId: number } | undefined;
       let last: ComputerAction | undefined;
-      // background mode: the batch's steps share one budget for waiting until the user pauses
-      const call = { waited: 0 };
       try {
         for (const [i, step] of steps.entries()) {
           if (this.isPaused()) { ok = false; log.push(`${i + 1}. Stopped: the user paused computer use.`); break; }
@@ -859,11 +887,10 @@ export class ComputerService {
         let frame: ComputerFrame | undefined;
         let text: string | undefined;
         if (look !== 'none' && this.backend) {
-          const settle = last ? SETTLE[last.type] : undefined;
-          if (settle !== undefined) await sleep(this.settleMs ?? settle);
+          if (last) await this.settled(last, at); // LABIB
           try {
             if (at && look === 'window' && this.backend.windowSnapshot) {
-              const snap = await this.snapshot(at.pid, at.windowId);
+              const snap = await this.read(threadId, at.pid, at.windowId); // LABIB: only what changed, once the bot has read the window
               frame = this.toFrame(snap.shot, threadId, { type: 'window', pid: at.pid, windowId: at.windowId, app: snap.geometry.target.app }, snap.geometry.target);
               text = snap.text;
             } else {
@@ -893,7 +920,107 @@ export class ComputerService {
   private async snapshot(pid: number, windowId: number, maxElements = 300): Promise<WindowSnapshot> {
     const snap = await this.backend!.windowSnapshot!({ pid, windowId, maxElements, maxWidth: AGENT_DIM });
     this.windows.set(`${pid}:${windowId}`, snap.geometry);
+    // LABIB: the numbers each bot knows follow their rows into this newer walk
+    if (snap.list) this.lists.set(snap.geometry, snap.list);
+    if (snap.list) for (const [k, v] of this.views) if (k.endsWith(`|${pid}:${windowId}`)) follow(v, snap.list);
     return snap;
+  }
+
+  /**
+   * LABIB: a snapshot as the bot reads it: whole the first time in a turn (and when it asks for a look itself), then only
+   * the rows that are new, changed or gone. A browser's list is 20 000 characters, and every one sent stays in the
+   * turn and slows each of its later requests.
+   */
+  private async read(threadId: string | undefined, pid: number, windowId: number, o: { maxElements?: number; whole?: boolean } = {}): Promise<WindowSnapshot> {
+    const key = `${threadId}|${pid}:${windowId}`;
+    const known = threadId ? this.views.get(key) : undefined;
+    const snap = await this.snapshot(pid, windowId, o.maxElements ?? known?.maxElements);
+    if (!threadId || !snap.list) return snap;
+    const view = known ?? newView();
+    this.views.delete(key);
+    this.views.set(key, view); // (the newest 64)
+    if (this.views.size > 64) this.views.delete(this.views.keys().next().value!);
+    const lines = o.whole ? null : readChanges(view, snap.list);
+    if (!lines) { readWhole(view, snap.list, o.maxElements ?? view.maxElements); return snap; }
+    const g = snap.geometry;
+    const head = `Window "${snap.list.title}" of ${snap.list.app} (pid ${pid}, window_id ${windowId}) · image ${g.shotWidth}x${g.shotHeight}px`;
+    return { ...snap, text: `${head}\n${lines.length ? `Changed since you last read it (+ new, ~ new value, - gone; other numbers still hold):\n${lines.join('\n')}` : 'Its elements and text are as you last read them.'}` };
+  }
+
+  /**
+   * LABIB: Windows: text into a field of a web page, checked. The driver falls back to real keys there without knowing
+   * whether the field has the keyboard: on a page that just opened they went to the page (a space scrolls it), and the
+   * steps after that clicked on whatever had moved under them. So: a click on the field, the keys, and a look at its
+   * value; when nothing arrived, once more where the field is now.
+   */
+  private async typeInPage(a: ComputerAction, backend: ComputerBackend): Promise<{ text: string }> {
+    const { pid, windowId } = a as { pid: number; windowId: number };
+    const key = `${pid}:${windowId}`;
+    let token = a.element!;
+    const row = () => { const g = this.windows.get(key); return g && this.lists.get(g)?.rows.find((r) => r.token === token); };
+    const was = row();
+    for (let i = 0; ; i++) {
+      const px = this.windows.get(key)?.elements.get(token)?.px;
+      if (!px) break;
+      const before = row()?.value;
+      await backend.act({ type: 'click', pid, windowId, x: Math.round(px.x), y: Math.round(px.y) }, { desktop: false, web: true, front: true });
+      await backend.act({ type: 'type', text: a.text, pid, windowId }, { desktop: false, web: true, front: true });
+      await sleep(this.settleMs ?? 60);
+      const g = (await this.snapshot(pid, windowId)).geometry;
+      // the same field in the newer look: its kind and name, the nearest one
+      const now = this.lists.get(g)?.rows.filter((r) => r.role === was?.role && r.label === was.label)
+        .sort((x, y) => far(g, x.token, px) - far(g, y.token, px))[0];
+      if (!now || now.password || (now.value !== '' && now.value !== before) || !a.text?.trim()) return { text: 'Typed.' };
+      if (i > 0) break;
+      token = now.token;
+    }
+    throw new Error(`The field ${was?.label ? `"${was.label}"` : 'there'} did not take the text. Something may be open over it: look at the picture.`);
+  }
+
+  /** LABIB: an element's number, as the bot knows it, in the newest walk of its window */
+  private tokenOf(threadId: string | undefined, key: string, g: WindowGeometry, n: string): string {
+    const view = threadId ? this.views.get(`${threadId}|${key}`) : undefined;
+    return view?.rows ? view.tokens.get(n) ?? `gone:${n}` : `${g.snapshotId ?? ''}:${n}`;
+  }
+
+  /** LABIB: waits for the window to have drawn what a step did: it ends as soon as the window has come to rest. */
+  private async settled(a: ComputerAction, at: { pid: number; windowId: number } | undefined): Promise<void> {
+    const ms = SETTLE[a.type];
+    if (this.settleMs !== null) return ms === undefined ? undefined : sleep(this.settleMs);
+    if (a.type === 'open_app' && at && parseDetail(a.detail).url) return this.atRest(at);
+    if (ms === undefined) return;
+    const g = at ? this.windows.get(`${at.pid}:${at.windowId}`) : undefined;
+    const capMs = g?.browser ? Math.max(ms, WEB_SETTLE_MS) : ms;
+    if (at && (await this.backend?.settle?.({ ...at, capMs }).catch(() => false))) return;
+    await sleep(ms);
+  }
+
+  /** LABIB: a page just opened: until two pictures of it in a row are the same, at most PAGE_REST_MS. */
+  private async atRest(at: { pid: number; windowId: number }): Promise<void> {
+    const end = Date.now() + PAGE_REST_MS;
+    let prev: string | undefined;
+    await sleep(300);
+    while (this.backend?.glance && Date.now() < end) {
+      const now = await this.backend.glance({ ...at, maxWidth: AGENT_DIM }).catch(() => undefined);
+      if (now !== undefined && now === prev) return;
+      prev = now;
+      await sleep(200);
+    }
+  }
+
+  /** LABIB: looks again until `there` (the newest look's answer) says something, at most `ms`; the person's Stop or pause ends it. */
+  private async untilShown<T>(pid: number, windowId: number, ms: number, away: FromAway | undefined, there: (s: WindowSnapshot) => T | null | undefined): Promise<T | undefined> {
+    const end = Date.now() + ms;
+    for (;;) {
+      // (a window still opening gives no look yet)
+      const snap = await this.snapshot(pid, windowId).catch((e) => { if (Date.now() >= end) throw e; return undefined; });
+      const hit = snap && there(snap);
+      if (hit) return hit;
+      if (Date.now() >= end) return undefined;
+      await sleep(LABEL_POLL_MS);
+      if (away?.stopped()) throw new RpcError('stopped', AWAY_STOPPED);
+      if (this.isPaused()) throw new RpcError('paused', 'Computer use is paused by the user');
+    }
   }
 
   /**
@@ -901,19 +1028,20 @@ export class ComputerService {
    * snapshot. A label comes from the latest snapshot, or a fresh one when it isn't there (none yet, or the window has
    * changed since).
    */
-  private async resolveElement(a: ComputerAction, key: string | undefined): Promise<ComputerAction> {
+  private async resolveElement(a: ComputerAction, key: string | undefined, threadId: string | undefined, waitMs: number, away: FromAway | undefined /* LABIB */): Promise<ComputerAction> {
     if (a.pid === undefined || a.windowId === undefined || !key) throw new Error('Aiming by label or element number needs the window: give pid and window_id.');
     if (a.label === undefined) {
       const g = this.windows.get(key) ?? (await this.snapshot(a.pid, a.windowId)).geometry;
-      const token = `${g.snapshotId ?? ''}:${a.element}`;
+      const token = this.tokenOf(threadId, key, g, a.element!); // LABIB
       if (!g.elements.has(token)) throw new Error(`There is no element [${a.element}] in the latest computer_window snapshot of this window.`);
       return { ...a, element: token };
     }
     let g = this.windows.get(key);
     let hit = g ? findLabel(g, a.label, process.platform) : null;
     if (!hit && this.backend?.windowSnapshot) {
-      g = (await this.snapshot(a.pid, a.windowId)).geometry;
-      hit = findLabel(g, a.label, process.platform);
+      // LABIB: it waits for the label to show (LABEL_WAIT_MS)
+      hit = (await this.untilShown(a.pid, a.windowId, waitMs, away, (s) => findLabel(s.geometry, a.label!, process.platform))) ?? null;
+      g = this.windows.get(key);
     }
     if (!hit || !g) throw new Error(`Nothing labelled "${a.label}" in this window.${g ? ` Labels there: ${someLabels(g, a.label)}` : ''}`);
     return { ...a, label: undefined, element: hit.token };
@@ -924,7 +1052,7 @@ export class ComputerService {
    * after it (a batch only looks at the end). `call`: the call's budget for waiting until the user pauses (background
    * mode). Never throws: a failure comes back as `ok: false`.
    */
-  private async step(action: ComputerAction, threadId: string | undefined, look: boolean, call: { waited: number }, away?: FromAway): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened }> {
+  private async step(action: ComputerAction, threadId: string | undefined, look: boolean, call: CallState, away?: FromAway): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened }> {
     const d = parseDetail(action.detail);
     const key = action.pid !== undefined && action.windowId !== undefined ? `${action.pid}:${action.windowId}` : undefined;
     let ev: ComputerAction = action;
@@ -945,17 +1073,30 @@ export class ComputerService {
         if (!backend.windowSnapshot) throw new Error(`This ${machineName(process.platform)}'s computer-use backend cannot look at single windows; use computer_screenshot.`);
         if (threadId) await this.raiseFor(action);
         this.cursor.look(action, threadId);
-        const snap = await this.snapshot(action.pid, action.windowId, Math.min(1500, Math.max(20, Number(d.max_elements ?? 300) || 300)));
+        const snap = await this.read(threadId, action.pid, action.windowId, { maxElements: Math.min(1500, Math.max(20, Number(d.max_elements ?? 300) || 300)), whole: true }); // LABIB
         ev = { ...action, app: snap.geometry.target.app };
         frame = this.toFrame(snap.shot, threadId, ev, snap.geometry.target);
         text = snap.text;
       } else if (action.type === 'wait') {
-        await sleep(Math.min(15_000, Math.max(0, Number(d.value ?? 1000) || 1000)));
-        if (look) frame = key ? await this.captureWindow(action.pid!, action.windowId!, threadId, action) : await this.capture(undefined, threadId, action);
+        // LABIB: a wait for something to show ends the moment it does
+        const ms = Math.min(15_000, Math.max(0, Number(d.value ?? 1000) || 1000));
+        if (action.label !== undefined && key && backend.windowSnapshot) {
+          const want = action.label;
+          const shown = await this.untilShown(action.pid!, action.windowId!, this.labelWaitMs ?? ms, away, (s) => (s.list ? showsText(s.list, want) : !!findLabel(s.geometry, want, process.platform)));
+          if (!shown) throw new Error(`"${want}" did not show in ${ms} ms.`);
+        } else await sleep(ms);
+        if (look && key && backend.windowSnapshot && threadId) {
+          const snap = await this.read(threadId, action.pid!, action.windowId!);
+          frame = this.toFrame(snap.shot, threadId, action, snap.geometry.target);
+          text = snap.text;
+        } else if (look) frame = key ? await this.captureWindow(action.pid!, action.windowId!, threadId, action) : await this.capture(undefined, threadId, action);
       } else {
         // background mode: the user keeps working meanwhile, so the bot's window stays where it is (see borrowScreen)
         const bg = !!threadId && this.background;
-        if (action.label !== undefined || (action.element !== undefined && /^\d+$/.test(action.element))) ev = action = await this.resolveElement(action, key);
+        if (action.label !== undefined || (action.element !== undefined && /^\d+$/.test(action.element))) ev = action = await this.resolveElement(action, key, threadId, this.labelWaitMs ?? LABEL_WAIT_MS[look ? 'step' : 'batch'], away /* LABIB */);
+        // LABIB: what the step really lands on, now that its window is there: a purchase nobody was asked about is not pressed
+        const lands = PRESSES.has(action.type) && (threadId || away) && key ? this.pressedLabel(action, { pid: action.pid!, windowId: action.windowId! }, threadId) : undefined;
+        if (lands && isPurchaseLabel(lands) && !call.paid.has(lands)) throw new Error(payAlone(lands));
         // bots act on app windows only; whole-screen pointer events would move the user's own mouse
         if (threadId && NEEDS_WINDOW.has(action.type) && !key && !action.element) throw new Error(NEEDS_WINDOW_HINT);
         // typing and keys with no window go to the app in front, which is the user's own in background mode
@@ -979,9 +1120,14 @@ export class ComputerService {
         // the cursor hears how it went either way, so typing never outlives a failed action
         let acted = false;
         try {
+          // LABIB: the sign of an agent from the cloud lies over the top of the screen, where browsers have their address
+          // bar: it moves out of the way, so the input reaches the app and never the sign's own Stop
+          const field = action.type === 'type' && action.element && threadId && !bg && backend.readsBack && g ? g.elements.get(action.element) : undefined;
+          const inPage = !!field && isWeb(g, field.px) && /^(Edit|ComboBox)$/.test(field.role ?? '');
+          if (away?.aim && (inPage || POINTER_TYPES.has(action.type) || action.type === 'scroll' || action.type === 'drag')) for (const pt of [loc.global, loc.endGlobal]) if (pt) await away.aim(pt);
           if (away?.stopped()) throw new RpcError('stopped', AWAY_STOPPED); // LABIB: pressed while the pointer was on its way
           const borrow: Borrow | undefined = bg ? <T>(send: () => Promise<T>) => this.borrowScreen(threadId!, g?.target.app ?? action.app, send, call) : undefined;
-          const r = await backend.act(action, { desktop: !threadId, web, pt: loc.global, front: !!threadId && !bg, ...(borrow ? { borrow } : {}), ...(threadId && this.onScreenOnly ? { real: true } : {}) });
+          const r: Awaited<ReturnType<ComputerBackend['act']>> = inPage ? await this.typeInPage(action, backend) : await backend.act(action, { desktop: !threadId, web, pt: loc.global, front: !!threadId && !bg, ...(borrow ? { borrow } : {}), ...(threadId && this.onScreenOnly ? { real: true } : {}) });
           text = r.text || undefined;
           opened = r.opened;
           acted = true;
@@ -991,7 +1137,8 @@ export class ComputerService {
           ev = { ...action, pid: opened.pid, windowId: opened.windowId };
           if (look && backend.windowSnapshot) {
             try {
-              const snap = await this.snapshot(opened.pid, opened.windowId);
+              await this.settled(action, { pid: opened.pid, windowId: opened.windowId }); // LABIB: a page gets a moment to load
+              const snap = await this.read(threadId, opened.pid, opened.windowId, { whole: true }); // LABIB
               frame = this.toFrame(snap.shot, threadId, { ...ev, type: 'window', app: snap.geometry.target.app }, snap.geometry.target);
               text = `${text ?? 'Opened.'}\n\n${snap.text}`;
             } catch (e) {
@@ -1001,12 +1148,17 @@ export class ComputerService {
         }
         const settle = SETTLE[action.type];
         if (settle !== undefined && look) {
-          await sleep(this.settleMs ?? settle);
-          try { frame = key ? await this.captureWindow(action.pid!, action.windowId!, threadId, ev) : await this.capture(undefined, threadId, ev); }
+          await this.settled(action, key ? { pid: action.pid!, windowId: action.windowId! } : undefined); // LABIB
+          try {
+            // LABIB: what the step changed in the window comes back with its picture, so no second call is needed to read it
+            const snap = key && threadId && this.views.get(`${threadId}|${key}`)?.rows ? await this.read(threadId, action.pid!, action.windowId!).catch(() => undefined) : undefined;
+            if (snap) { frame = this.toFrame(snap.shot, threadId, ev, snap.geometry.target); text = `${text ? `${text}\n` : ''}${snap.text}`; }
+            else frame = key ? await this.captureWindow(action.pid!, action.windowId!, threadId, ev) : await this.capture(undefined, threadId, ev); }
           catch (e) { text = `${text ? text + '\n' : ''}(screenshot failed: ${this.screenshotHint(errMsg(e))})`; }
         } else if (!look) {
           const gap = STEP_GAP[action.type];
-          if (gap) await sleep(this.settleMs ?? gap);
+          if (action.type === 'open_app' && opened?.windowId !== undefined && d.url) await this.settled(action, { pid: opened.pid, windowId: opened.windowId }); // LABIB: the next step is for the page, not for what was there before it
+          else if (gap) await sleep(this.settleMs ?? gap);
         }
       }
       this.ctx.bus.emit('computer.action', { threadId, action: masked(ev), ts: Date.now(), ok: true, summary: summarizeAction(ev), ...(point ? { point } : {}), ...(key ? { target: { pid: action.pid!, windowId: action.windowId! } } : {}) });

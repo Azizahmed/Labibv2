@@ -20,14 +20,16 @@ class FakeWindow {
   setContentProtection(on: boolean) { this.protectedNow = on; }
   setAlwaysOnTop() {}
   setVisibleOnAllWorkspaces() {}
-  setBounds(b: { width: number }) { this.width = b.width; }
+  at = { x: 0, y: 0, width: 0, height: 0 };
+  setBounds(b: { x: number; y: number; width: number; height: number }) { this.at = b; this.width = b.width; }
+  getBounds() { return this.at; }
   isDestroyed() { return this.gone; }
   isVisible() { return this.shown > 0; }
   showInactive() { this.shown++; }
   destroy() { this.gone = true; }
   loadURL(url: string) { this.page = decodeURIComponent(url); return Promise.resolve(); }
 }
-vi.mock('electron', () => ({ BrowserWindow: FakeWindow, screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 860 } }) } }));
+vi.mock('electron', () => ({ BrowserWindow: FakeWindow, screen: { screenToDipPoint: (p: unknown) => p, getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 860 } }) } }));
 
 const { createPcSignHost, pcSignPage } = await import('./pcSign');
 const { pcSignWords, setWindowLanguage } = await import('@labib/ui/chatWordsCore');
@@ -75,6 +77,23 @@ describe('the sign of an agent using this computer', () => {
     host.hide();
     expect(w.gone).toBe(true);
     expect(windows).toHaveLength(1);
+  });
+
+  it('gets out of the way of an agent’s click, so it lands in the app and never on Stop', async () => {
+    const host = createPcSignHost();
+    const stop = vi.fn();
+    host.show({ names: ['Adel'], onStop: stop });
+    await settle();
+    const w = windows[0]!;
+    const top = { ...w.at };
+    await host.clear!({ x: 40, y: 400 });
+    expect(w.at).toEqual(top);
+    await host.clear!({ x: 720, y: top.y + 20 });
+    expect(w.at.y).toBeGreaterThan(700);
+    await host.clear!({ x: 720, y: w.at.y + 20 });
+    expect(w.at).toEqual(top);
+    expect(stop).not.toHaveBeenCalled();
+    host.hide();
   });
 
   it('never comes up after it was taken down while it was being drawn', async () => {

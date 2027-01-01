@@ -43,16 +43,16 @@ describe('agent cursor', () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it('glides longer for longer moves, within bounds', () => {
-    expect(glideMs(0, 0)).toBe(140);
+    expect(glideMs(0, 0)).toBe(80); // LABIB: shorter
     expect(glideMs(300, 400)).toBeGreaterThan(glideMs(30, 40));
-    expect(glideMs(5000, 5000)).toBe(380);
+    expect(glideMs(5000, 5000)).toBe(160);
   });
 
   it("shows the bot's avatar (its shape and colour, no label), glides to the target before the click, then reacts", async () => {
     const { c, calls } = setup();
     await c.before(click(640, 416), 't1', at);
     c.after(click(640, 416), 't1');
-    expect(calls).toEqual(['show circle #FF7A1F', 'move 735,478 240ms', 'react click']);
+    expect(calls).toEqual(['show circle #FF7A1F', 'move 735,478 120ms', 'react click']);
     // the same bot is not redrawn on its next action
     await c.before(click(10, 10), 't1', { x: 735, y: 478 });
     expect(calls.filter((x) => x.startsWith('show'))).toHaveLength(1);
@@ -77,7 +77,7 @@ describe('agent cursor', () => {
     await c.before(drag, 't1', at);
     c.follow({ x: 800, y: 500 }, 500);
     c.after(drag, 't1');
-    expect(calls.slice(1)).toEqual(['move 735,478 240ms', 'react grab', 'move 800,500 500ms', 'react release']);
+    expect(calls.slice(1)).toEqual(['move 735,478 120ms', 'react grab', 'move 800,500 500ms', 'react release']);
   });
 
   it('types in a loop that stops when typing is done, and also when it failed', async () => {
@@ -93,7 +93,7 @@ describe('agent cursor', () => {
     // a failed click gets no click feedback
     await c.before(click(1, 1), 't1', at);
     c.after(click(1, 1), 't1', false);
-    expect(calls.at(-1)).toBe('move 735,478 240ms');
+    expect(calls.at(-1)).toBe('move 735,478 120ms');
   });
 
   it('looks (snapshots, screenshots, opening apps) only on a cursor already out for that thread', async () => {
@@ -167,7 +167,7 @@ describe('agent cursor', () => {
     expect(calls.at(-1)).toBe('hide');
     // the next turn pops it in again
     await c.before(click(1, 1), 't1', at);
-    expect(calls.slice(-2)).toEqual(['show circle #FF7A1F', 'move 735,478 240ms']);
+    expect(calls.slice(-2)).toEqual(['show circle #FF7A1F', 'move 735,478 120ms']);
   });
 
   it("switches to another bot's look when another thread acts", async () => {
@@ -189,6 +189,6 @@ describe('agent cursor', () => {
     c.after(click(1, 1), 't1'); // nothing to react with while it is away
     expect(calls.at(-1)).toBe('hide');
     await c.before(click(1, 1), 't1', at);
-    expect(calls.slice(-2)).toEqual(['show circle #FF7A1F', 'move 735,478 240ms']);
+    expect(calls.slice(-2)).toEqual(['show circle #FF7A1F', 'move 735,478 120ms']);
   });
 });

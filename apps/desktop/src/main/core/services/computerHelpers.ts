@@ -98,11 +98,13 @@ export function summarizeAction(a: ComputerAction): string {
  * 2048 stays under both for screens and windows, and is GPT's limit too. Live views get their own encode per device
  * (gateway, liveFrames.ts).
  */
-export const AGENT_DIM = 2048;
+// LABIB: 2048 before. Every picture of a turn goes to the model again with each later request, and over the link from the
+// person's own computer: at 1440 a full window is about a third of the bytes, and its text still reads
+export const AGENT_DIM = 1440;
 /** JPEG quality when a backend only gives JPEG (the native helper) */
 export const AGENT_JPEG = 0.95;
 /** JPEG quality of the pictures the bot gets from Cua (lossless PNG there): small text stays sharp */
-export const AGENT_QUALITY = 0.85;
+export const AGENT_QUALITY = 0.72; // LABIB: 0.85 before (see AGENT_DIM)
 /** what a device's own `computer.screenshot` call gets back (its live view adapts separately) */
 export const UI_SHOT = { maxDim: 1600, quality: 0.75 };
 
@@ -189,6 +191,21 @@ export function launchArgs(os: string, o: { app?: string; bundleId?: string; url
   }
   return args;
 }
+
+/**
+ * LABIB: the program file an app's name means on Windows ("Google Chrome" -> "chrome.exe"), from `list_apps`' installed
+ * entries. Windows names a running app by that file alone, so the browser already open was never found by its name.
+ */
+export function exeOf(apps: { name?: string; bundle_id?: string | null; launch_path?: string | null }[], name: string): { file: string; path?: string } | undefined {
+  const n = name.trim().toLowerCase();
+  if (/\.exe$/.test(n)) return { file: n.split(/[\\/]/).pop()!, ...(/[\\/]/.test(n) ? { path: name.trim() } : {}) };
+  const named = apps.filter((a) => a.bundle_id || a.launch_path);
+  const hit = named.find((a) => (a.name ?? '').toLowerCase() === n) ?? named.find((a) => (a.name ?? '').toLowerCase().includes(n));
+  const path = exeIn(hit?.bundle_id) ?? exeIn(hit?.launch_path);
+  return path ? { file: path.split(/[\\/]/).pop()!.toLowerCase(), ...(/^[a-z]:[\\/]/i.test(path) ? { path } : {}) } : undefined;
+}
+/** LABIB: the program a path or a command line starts */
+const exeIn = (line: string | null | undefined): string | undefined => /^"?([^"]*?\.exe)(?:"|\s|$)/i.exec((line ?? '').trim())?.[1];
 
 /** The running app a name means (`list_apps`' entries): its name or bundle id, else a name containing it. */
 export function findRunningApp<T extends { name?: string; pid?: number; running?: boolean; bundle_id?: string }>(apps: T[], name: string, os: string): T | undefined {

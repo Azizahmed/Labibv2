@@ -81,7 +81,7 @@ export const QUICK_GLIDE_MS = 90;
 
 /** Glide time grows with distance (roughly Fitts-like), bounded so the agent never waits long (the action waits for it). */
 export function glideMs(dx: number, dy: number): number {
-  return Math.round(Math.min(380, 140 + Math.hypot(dx, dy) * 0.3));
+  return Math.round(Math.min(160, 80 + Math.hypot(dx, dy) * 0.15)); // LABIB: 140 to 380 before; the step waits for it
 }
 
 /** Which way a scroll goes (`detail.direction`, as the backends read it; down when absent). */
@@ -136,7 +136,7 @@ export class AgentCursorController {
       if (action.type === 'type') { this.typing = true; this.host!.activity('typing'); return; }
       if (!point || !POINTER.has(action.type)) return;
       // in a batch the steps come back to back: a short hop each, so a long sequence doesn't crawl
-      const ms = Math.min(quick ? QUICK_GLIDE_MS : Infinity, this.at ? glideMs(point.x - this.at.x, point.y - this.at.y) : 240);
+      const ms = Math.min(quick ? QUICK_GLIDE_MS : Infinity, this.at ? glideMs(point.x - this.at.x, point.y - this.at.y) : 120 /* LABIB: 240 before */);
       this.at = point;
       await this.host!.moveTo(point.x, point.y, ms);
       if (action.type === 'drag' && this.threadId === threadId) this.host!.react('grab');

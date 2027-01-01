@@ -255,6 +255,53 @@ function borrowing(calls: Call[]) {
   };
   return { borrow, log };
 }
+describe('LABIB: Windows: what made an agent go looking again', () => {
+  it('sends a click on a covered point again in the foreground, by the name cua-driver 0.91 gives it', async () => {
+    const { backend, calls } = fakeCua('win32', { click: (a) => (a.delivery_mode === 'background' ? { text: 'target_occluded: another window covers the point. Nothing was done.', images: [], isError: true, errorCode: 'target_occluded' } : ok({})) });
+    await backend.init();
+    await backend.act({ type: 'click', pid: 42, windowId: 7, x: 4, y: 3 }, { desktop: false });
+    expect(calls.filter((c) => c.name === 'click').map((c) => c.args.delivery_mode)).toEqual(['background', 'foreground']);
+  });
+
+  it('sends input again when its window lost the front before anything went out, and not when some did', async () => {
+    for (const [said, sent] of [['foreground_unavailable: the target lost the front. Nothing was done.', 2], ['foreground_unavailable: the target lost the front. Some of it was sent.', 1]] as const) {
+      let n = 0;
+      const { backend, calls } = fakeCua('win32', { press_key: () => (n++ === 0 ? { text: said, images: [], isError: true, errorCode: 'foreground_unavailable' } : ok({})) });
+      await backend.init();
+      await backend.act({ type: 'key', key: 'enter', pid: 42, windowId: 7 }, { desktop: false }).catch(() => undefined);
+      expect(calls.filter((c) => c.name === 'press_key')).toHaveLength(sent);
+    }
+  });
+
+  it('finds the browser that is already open when a page is handed to it, also a minimised one', async () => {
+    const apps = [{ name: 'chrome.exe', pid: 42, running: true, launch_path: null }, { name: 'Google Chrome', pid: 0, running: false, bundle_id: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' }];
+    const handed = () => ok({ pid: 900, launch_state: { process_running: false } }, 'Launched, but it has already exited. It may have failed to start');
+    for (const minimised of [false, true]) {
+      const { backend, calls } = fakeCua('win32', {
+        list_apps: () => ok({ apps }), launch_app: handed,
+        list_windows: () => ok({ windows: [{ ...win(77, 3, 9, 'Other'), app_name: 'notepad.exe' }, { ...win(42, 7, 5, 'Shop - Google Chrome'), app_name: 'chrome.exe', is_on_screen: !minimised }, ...(minimised ? [] : [{ ...win(42, 8, 6, 'Restore pages'), app_name: 'chrome.exe', bounds: { x: 0, y: 0, width: 300, height: 200 } }])] }),
+      });
+      await backend.init();
+      const r = await backend.act({ type: 'open_app', app: 'Google Chrome', detail: JSON.stringify({ url: 'https://example.com' }) }, { desktop: false, front: true });
+      expect(r.opened).toEqual({ pid: 42, windowId: 7 });
+      // by its program: the Start menu entry drops the address
+      expect(calls.find((c) => c.name === 'launch_app')!.args).toEqual({ path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', additional_arguments: ['https://example.com'] });
+      expect(r.text).not.toContain('failed to start');
+      expect(calls.some((c) => c.name === 'bring_to_front' && c.args.window_id === 7)).toBe(true);
+    }
+  });
+
+  it('does not take an older window for an app that is starting a copy of its own', async () => {
+    let looks = 0;
+    const { backend } = fakeCua('win32', {
+      list_apps: () => ok({ apps: [{ name: 'Notepad', pid: 0, running: false, bundle_id: 'C:\\Windows\\notepad.exe' }] }), launch_app: () => ok({ pid: 900, launch_state: { process_running: true } }),
+      list_windows: () => ok({ windows: [{ ...win(42, 7, 5, 'Old - Notepad'), app_name: 'notepad.exe' }, ...(++looks > 3 ? [{ ...win(900, 8, 9, 'Notepad'), app_name: 'notepad.exe' }] : [])] }),
+    });
+    await backend.init();
+    expect((await backend.act({ type: 'open_app', app: 'Notepad' }, { desktop: false })).opened).toEqual({ pid: 900, windowId: 8 });
+  });
+});
+
 const refusedInBackground = (a: Record<string, unknown>): Res => (a.delivery_mode === 'background'
   ? { text: 'background_unavailable: the window takes no posted input', images: [], isError: true, errorCode: 'background_unavailable' } : ok({}));
 

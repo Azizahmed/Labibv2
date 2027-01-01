@@ -92,8 +92,8 @@ function stepAction(st: BatchStep, pid: number | undefined, windowId: number | u
     case 'key': return { type: 'key', key: st.key ?? '', pid, windowId, front: st.front };
     case 'scroll': return { type: 'scroll', ...at, detail: JSON.stringify({ direction: st.direction ?? 'down', amount: st.amount ?? 5 }) };
     case 'drag': return { type: 'drag', pid, windowId, x: st.x, y: st.y, toX: st.to_x, toY: st.to_y };
-    case 'wait': return { type: 'wait', pid, windowId, detail: String(st.ms ?? 1000) };
-    case 'open_app': return { type: 'open_app', app: st.app, detail: JSON.stringify({}) };
+    case 'wait': return { type: 'wait', pid, windowId, label: st.label, detail: String(st.ms ?? (st.label ? 10_000 : 1000)) }; // LABIB: until the label shows
+    case 'open_app': return { type: 'open_app', app: st.app, detail: JSON.stringify(st.url ? { url: st.url } : {}) }; // LABIB: url
   }
 }
 
@@ -121,7 +121,7 @@ if (computerUse) {
   server.registerTool('computer_key', { description: T.computer_key.description, inputSchema: T.computer_key.input.shape, _meta: meta }, async (a) => act({ type: 'key', key: [...a.modifiers, a.key].join('+'), pid: a.pid, windowId: a.window_id, front: a.front }).catch(err));
   server.registerTool('computer_scroll', { description: T.computer_scroll.description, inputSchema: T.computer_scroll.input.shape, _meta: meta }, async (a) => act({ type: 'scroll', ...tgt(a), front: a.front, detail: JSON.stringify({ direction: a.direction, amount: a.amount }) }).catch(err));
   server.registerTool('computer_drag', { description: T.computer_drag.description, inputSchema: T.computer_drag.input.shape }, async (a) => act({ type: 'drag', pid: a.pid, windowId: a.window_id, x: a.from_x, y: a.from_y, toX: a.to_x, toY: a.to_y, detail: String(a.duration_ms) }).catch(err));
-  server.registerTool('computer_wait', { description: T.computer_wait.description, inputSchema: T.computer_wait.input.shape }, async (a) => act({ type: 'wait', pid: a.pid, windowId: a.window_id, detail: String(a.ms) }).catch(err));
+  server.registerTool('computer_wait', { description: T.computer_wait.description, inputSchema: T.computer_wait.input.shape }, async (a) => act({ type: 'wait', pid: a.pid, windowId: a.window_id, label: a.label, detail: String(a.ms) }).catch(err));
   server.registerTool('computer_screenshot', { description: T.computer_screenshot.description, inputSchema: T.computer_screenshot.input.shape }, async (a) => act({ type: 'screenshot', detail: a.max_width ? String(a.max_width) : undefined }).catch(err));
   server.registerTool('computer_list_windows', { description: T.computer_list_windows.description, inputSchema: T.computer_list_windows.input.shape, _meta: meta }, async (a) => act({ type: 'other', detail: JSON.stringify({ cmd: 'list_windows', pid: a.pid }) }, false).catch(err));
   server.registerTool('computer_list_apps', { description: T.computer_list_apps.description, inputSchema: T.computer_list_apps.input.shape }, async (a) => act({ type: 'other', detail: JSON.stringify({ cmd: 'list_apps', running_only: a.running_only }) }, false).catch(err));
