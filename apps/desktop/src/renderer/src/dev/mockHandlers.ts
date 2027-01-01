@@ -3,7 +3,7 @@
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
 import { mockBrowseFolders, mockFileAccessStatus } from './mockFolders'; // LABIB: Settings › Agent capabilities › Folders
-import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
+import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, memoryTemplate, changedTeamFiling /* LABIB */, newTeamFiling /* LABIB */, type TeamFiling /* LABIB */, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, botFolderName, currentChat, messagePreview, newId, slugify, voiceThread,
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
@@ -209,6 +209,14 @@ export function createHandlers(g: MockGateway): Handlers {
   const putProvider = (p: Provider): Provider => { g.db.providers = g.db.providers.some((x) => x.id === p.id) ? g.db.providers.map((x) => (x.id === p.id ? p : x)) : [...g.db.providers, p]; g.emit('provider.updated', p); return p; };
   const groupMessages: Record<string, GroupMessage[]> = g.opts.groups ? { [GROUP_ID]: mockGroupMessages(g.opts.groupsFilm, g.opts.groupsTalk) } : {};
   const putGroup = (grp: Group): Group => { g.db.groups = (g.db.groups ?? []).some((x) => x.id === grp.id) ? (g.db.groups ?? []).map((x) => (x.id === grp.id ? grp : x)) : [...(g.db.groups ?? []), grp]; g.emit('group.updated', grp); return grp; };
+  // LABIB: a team's members get a sidebar section of its name, as the computer files them (core services/groups.ts)
+  const fileSections = (f: TeamFiling | null): void => {
+    if (!f) return;
+    if (f.folders) { g.db.settings = { ...g.db.settings, rosterFolders: f.folders }; g.emit('settings.updated', g.db.settings); }
+    for (const b of g.db.bots.filter((x) => f.bots.includes(x.id))) putBot({ ...b, rosterFolder: f.name });
+    for (const grp of (g.db.groups ?? []).filter((x) => f.groups.includes(x.id))) putGroup({ ...grp, rosterFolder: f.name });
+  };
+  const newTeam = (grp: Group): Group => { putGroup(grp); fileSections(newTeamFiling(g.db.settings.rosterFolders, grp)); return grp; };
   const putRoutine = (r: Routine): Routine => { g.db.routines = g.db.routines.some((x) => x.id === r.id) ? g.db.routines.map((x) => (x.id === r.id ? r : x)) : [...g.db.routines, r]; g.emit('routine.updated', r); return r; };
   const putDevice = (d: Device): Device => { g.db.devices = g.db.devices.some((x) => x.id === d.id) ? g.db.devices.map((x) => (x.id === d.id ? d : x)) : [...g.db.devices, d]; g.emit('device.updated', d); return d; };
   const putSkill = (k: Skill): Skill => {
@@ -896,7 +904,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'groups.create': (p) => {
       const now = Date.now();
       const grp: Group = { id: newId('grp'), name: p.name, botIds: p.botIds, ...(p.leadId ? { leadId: p.leadId } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now };
-      return putGroup(grp);
+      return p.noSection ? putGroup(grp) : newTeam(grp); // LABIB
     },
     'groups.update': (p) => {
       const prev = (g.db.groups ?? []).find((x) => x.id === p.id);
@@ -909,7 +917,10 @@ export function createHandlers(g: MockGateway): Handlers {
       else if (p.patch.providerId !== undefined) { if (p.patch.providerId !== prev.providerId) { delete next.modelId; delete next.effort; } next.providerId = p.patch.providerId; }
       if (p.patch.modelId !== undefined) { if (p.patch.modelId) next.modelId = p.patch.modelId; else delete next.modelId; }
       if (p.patch.effort !== undefined) { if (p.patch.effort) next.effort = p.patch.effort; else delete next.effort; }
-      return putGroup(next);
+      if (p.patch.rosterFolder !== undefined) { if (p.patch.rosterFolder) next.rosterFolder = p.patch.rosterFolder; else delete next.rosterFolder; } // LABIB: its sidebar section
+      putGroup(next);
+      fileSections(changedTeamFiling(g.db.settings.rosterFolders, prev, next, { bots: g.db.bots, groups: g.db.groups ?? [] })); // LABIB
+      return (g.db.groups ?? []).find((x) => x.id === p.id)!;
     },
     'groups.delete': (p) => {
       g.db.groups = (g.db.groups ?? []).filter((x) => x.id !== p.id);
@@ -1514,7 +1525,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.groups.post': (p) => { const grp = (g.db.groups ?? []).find((x) => x.id === p.group || x.name === p.group); if (!grp) throw notFound('Group'); const msg: GroupMessage = { id: newId('gm'), groupId: grp.id, from: { kind: 'bot', botId: IDS.appu, name: 'Labib' }, text: p.text, mentions: [], hop: 1, createdAt: Date.now() }; groupMessages[grp.id] = [...(groupMessages[grp.id] ?? []), msg]; g.emit('group.message', msg); return msg; },
     'agent.goal.start': (p) => { const now = Date.now(); return { goal: { objective: p.objective, status: 'active' as const, turns: 0, maxTurns: p.maxTurns ?? 20, startedAt: now, updatedAt: now } }; },
     'agent.goal.finish': (p) => { const now = Date.now(); return { goal: { objective: 'Mock goal', status: p.status, turns: 3, maxTurns: 20, note: p.note, startedAt: now - 300_000, updatedAt: now } }; },
-    'agent.groups.create': (p) => { const now = Date.now(); return putGroup({ id: newId('grp'), name: p.name, botIds: p.botIds, ...(p.leadId ? { leadId: p.leadId } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now }); },
+    'agent.groups.create': (p) => { const now = Date.now(); return newTeam({ id: newId('grp'), name: p.name, botIds: p.botIds, ...(p.leadId ? { leadId: p.leadId } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now }); },
     'agent.bots.list': () => g.db.bots.map((b) => ({ id: b.id, name: b.name, job: b.job, providerId: b.providerId, agent: b.providerId, isYou: b.id === IDS.appu, status: 'idle' as const, chief: b.chief })),
     'agent.bots.get': (p) => { const { autoApprove: _a, emoji: _e, ...b } = bot(p.id ?? IDS.appu); return { bot: b, isYou: b.id === IDS.appu, agent: b.providerId, models: [], efforts: [], fastAvailable: false, modes: [], agents: [], apps: [], characters: [] }; },
     'agent.bots.update': (p) => {
