@@ -14,9 +14,11 @@ function fakeCua(on: Record<string, (args: Record<string, unknown>) => Res> = {}
     callTool: async (name: string, json: string) => {
       const args = JSON.parse(json) as Record<string, unknown>;
       calls.push({ name, args });
-      if (on[name]) return on[name]!(args);
+      // LABIB: cua-driver 0.86: the screen's size and the pointer are asked of get_desktop_state ('get_desktop_state pointer')
+      const asked = args.metadata_only ? `${name} ${String(args.metadata_only)}` : name;
+      if (on[asked]) return on[asked]!(args);
       if (name === 'check_permissions') return ok({ accessibility: true, screen_recording: true });
-      if (name === 'get_screen_size') return ok({ width: 1440, height: 900, scale_factor: 2 });
+      if (asked === 'get_desktop_state display') return ok({ width: 1440, height: 900, scale_factor: 2 });
       return ok({});
     },
     shutdown: async () => undefined,
@@ -32,16 +34,16 @@ describe('Cua backend', () => {
   it('clicks web content for real when the window is on top at the point, and puts the pointer back', async () => {
     const { backend, calls } = fakeCua({
       list_windows: () => ok({ windows: [win(9, 1, 10), win(42, 7, 50)] }),
-      get_cursor_position: () => ok({ x: 100, y: 50 }),
+      'get_desktop_state pointer': () => ok({ x: 100, y: 50 }),
       click: () => ok({ route: 'global_input', effect: 'unverifiable' }, '✅ Sent screen-absolute click'),
     });
     await backend.init();
     await backend.screenSize();
     expect(await backend.act(click, { desktop: false, web: true, pt: { x: 200, y: 150 } })).toEqual({ text: 'Clicked.' });
-    const sent = calls.filter((c) => c.name === 'click' || c.name === 'move_cursor');
+    const sent = calls.filter((c) => c.name === 'click' || c.name === 'hover');
     expect(sent).toEqual([
       { name: 'click', args: { x: 400, y: 300, button: 'left', count: 1, scope: 'desktop' } },
-      { name: 'move_cursor', args: { x: 200, y: 100, scope: 'desktop' } },
+      { name: 'hover', args: { x: 200, y: 100, scope: 'desktop' } },
     ]);
   });
 
@@ -88,8 +90,8 @@ describe('Cua backend', () => {
     top = 9;
     await new Promise((r) => setTimeout(r, 300)); // the on-screen window list is reused for a quarter second
     await backend.act({ type: 'key', key: 'enter', pid: 42, windowId: 7 }, { desktop: false, front: true }); // another window came forward
-    expect(calls.filter((c) => ['hotkey', 'press_key', 'type_text'].includes(c.name))).toEqual([
-      { name: 'hotkey', args: { keys: ['cmd', 'b'], scope: 'desktop' } },
+    expect(calls.filter((c) => ['press_key', 'type_text'].includes(c.name))).toEqual([
+      { name: 'press_key', args: { key: 'b', modifiers: ['cmd'], scope: 'desktop' } },
       { name: 'press_key', args: { key: 'enter', scope: 'desktop' } },
       { name: 'type_text', args: { text: 'milk', pid: 42, window_id: 7, delivery_mode: 'background' } },
       { name: 'press_key', args: { key: 'enter', pid: 42, window_id: 7, delivery_mode: 'background' } },
@@ -207,22 +209,22 @@ const refused = (a: Record<string, unknown>): Res => (a.delivery_mode === 'backg
 
 describe('Cua backend in background mode', () => {
   it('clicks a page for real only once the user paused, even with its window on top', async () => {
-    const { backend, calls } = fakeCua({ list_windows: () => ok({ windows: [win(42, 7, 50)] }), get_cursor_position: () => ok({ x: 100, y: 50 }) });
+    const { backend, calls } = fakeCua({ list_windows: () => ok({ windows: [win(42, 7, 50)] }), 'get_desktop_state pointer': () => ok({ x: 100, y: 50 }) });
     await backend.init();
     await backend.screenSize();
     const { borrow, log } = borrowing(calls);
     await backend.act(click, { desktop: false, web: true, pt: { x: 200, y: 150 }, borrow });
-    expect(log).toEqual(['wait', 'get_cursor_position ', 'click desktop', 'move_cursor desktop', 'back']);
+    expect(log).toEqual(['wait', 'get_desktop_state ', 'click desktop', 'hover desktop', 'back']);
   });
 
   it('keeps keys in the background, and sends what the app refuses there in front once borrowed (macOS too)', async () => {
-    const { backend, calls } = fakeCua({ hotkey: refused, press_key: () => ok({}) });
+    const { backend, calls } = fakeCua({ press_key: (args) => (args.modifiers ? refused(args) : ok({})) });
     await backend.init();
     const { borrow, log } = borrowing(calls);
     await backend.act({ type: 'key', key: 'enter', pid: 42, windowId: 7 }, { desktop: false, borrow });
     expect(log).toEqual([]);
     await backend.act({ type: 'key', key: 'cmd+s', pid: 42, windowId: 7 }, { desktop: false, borrow });
-    expect(log).toEqual(['wait', 'hotkey foreground', 'back']);
+    expect(log).toEqual(['wait', 'press_key foreground', 'back']);
     // on screen a Mac sends as asked: the refusal is the bot's to read
     await expect(backend.act({ type: 'key', key: 'cmd+s', pid: 42, windowId: 7 }, { desktop: false })).rejects.toThrow('background_unavailable');
   });
@@ -267,16 +269,16 @@ describe('Cua backend in background mode', () => {
     const front = [11, 77, 11, 11];
     const activated: number[] = [];
     const { backend, calls } = fakeCua(
-      { get_cursor_position: () => ok(cursor.shift()) },
+      { 'get_desktop_state pointer': () => ok(cursor.shift()) },
       { frontApp: async () => front.shift(), activate: async (pid) => { activated.push(pid); } },
     );
     await backend.init();
     await (await backend.userPlace()).restore();
-    expect(calls.filter((c) => c.name === 'move_cursor').map((c) => c.args)).toEqual([{ x: 200, y: 100, scope: 'desktop' }]);
+    expect(calls.filter((c) => c.name === 'hover').map((c) => c.args)).toEqual([{ x: 200, y: 100, scope: 'desktop' }]);
     expect(activated).toEqual([11]);
     calls.length = 0;
     await (await backend.userPlace()).restore();
-    expect(calls.some((c) => c.name === 'move_cursor')).toBe(false);
+    expect(calls.some((c) => c.name === 'hover')).toBe(false);
     expect(activated).toEqual([11]);
   });
 

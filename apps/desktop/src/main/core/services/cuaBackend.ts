@@ -338,7 +338,8 @@ export class CuaBackend implements ComputerBackend {
    * since a new session shows it again. A refusal only means a second cursor, never a failed action.
    */
   private async hideCuaCursor(): Promise<void> {
-    const r = await this.driver!.callTool('set_agent_cursor_enabled', JSON.stringify({ enabled: false })).catch((e: unknown) => ({ isError: true, text: errMsg(e) }) as CuaToolResult);
+    // LABIB: cua-driver 0.86 merged its small tools into others: set_agent_cursor_enabled is set_agent_cursor
+    const r = await this.driver!.callTool('set_agent_cursor', JSON.stringify({ enabled: false })).catch((e: unknown) => ({ isError: true, text: errMsg(e) }) as CuaToolResult);
     if (r.isError) this.opts.log.debug('Cua cursor overlay stays on', r.text);
   }
 
@@ -434,7 +435,8 @@ export class CuaBackend implements ComputerBackend {
   }
 
   async screenSize(): Promise<ScreenInfo> {
-    const s = this.structured<{ width: number; height: number; scale_factor?: number }>(await this.call('get_screen_size'));
+    // LABIB: cua-driver 0.86 merged its small tools into others: get_screen_size is get_desktop_state without a picture
+    const s = this.structured<{ width: number; height: number; scale_factor?: number }>(await this.call('get_desktop_state', { metadata_only: 'display' }));
     this.screen = { width: s?.width ?? 0, height: s?.height ?? 0, scale: s?.scale_factor ?? 1 };
     return this.screen;
   }
@@ -502,7 +504,8 @@ export class CuaBackend implements ComputerBackend {
   async userPlace(): Promise<UserPlace> {
     const none: CuaToolResult = { text: '', images: [], isError: false };
     const pointer = this.os === 'darwin' || this.opts.restorePointer !== false;
-    const cursor = async () => (pointer ? this.structured<{ x?: number; y?: number }>(await this.call('get_cursor_position').catch(() => none)) : undefined);
+    // LABIB: cua-driver 0.86 merged its small tools into others: get_cursor_position is get_desktop_state's pointer, move_cursor is hover
+    const cursor = async () => (pointer ? this.structured<{ x?: number; y?: number }>(await this.call('get_desktop_state', { metadata_only: 'pointer' }).catch(() => none)) : undefined);
     if (pointer && !this.screen) await this.screenSize().catch(() => undefined);
     const [was, front] = await Promise.all([cursor(), this.os === 'win32' ? this.windowsFront() : this.front()]);
     return {
@@ -518,7 +521,7 @@ export class CuaBackend implements ComputerBackend {
           const now = await cursor();
           const back = this.desktopPx({ x: was.x, y: was.y });
           if (back && (now?.x === undefined || now.y === undefined || Math.hypot(now.x - was.x, now.y - was.y) > 1)) {
-            await this.call('move_cursor', { ...back, scope: 'desktop' }).catch(() => undefined);
+            await this.call('hover', { ...back, scope: 'desktop' }).catch(() => undefined);
           }
         }
       },
@@ -603,7 +606,7 @@ export class CuaBackend implements ComputerBackend {
   }
 
   /**
-   * A global screen point (macOS: points; Windows: physical pixels; X11: root pixels, as Cua's get_cursor_position
+   * A global screen point (macOS: points; Windows: physical pixels; X11: root pixels, as Cua's pointer reading
    * reports them) in desktop-scope pixels: those of the last desktop picture, which Cua scales back up to its full
    * size (on macOS the display's native pixels). Null off the main display, unless it can go as is.
    */
@@ -641,10 +644,11 @@ export class CuaBackend implements ComputerBackend {
       this.onScreen = null;
       return this.call('click', { x: a.x, y: a.y, ...click, pid: a.pid, window_id: a.windowId, delivery_mode: 'foreground' });
     }
-    const was = this.structured<{ x?: number; y?: number }>(await this.call('get_cursor_position').catch(() => ({ text: '', images: [], isError: false })));
+    // LABIB: cua-driver 0.86 merged its small tools into others: get_cursor_position is get_desktop_state's pointer, move_cursor is hover
+    const was = this.structured<{ x?: number; y?: number }>(await this.call('get_desktop_state', { metadata_only: 'pointer' }).catch(() => ({ text: '', images: [], isError: false })));
     const r = await this.call('click', { ...px, ...click, scope: 'desktop' });
     const back = was?.x !== undefined && was.y !== undefined ? this.desktopPx({ x: was.x, y: was.y }) : null;
-    if (back) await this.call('move_cursor', { ...back, scope: 'desktop' }).catch(() => undefined);
+    if (back) await this.call('hover', { ...back, scope: 'desktop' }).catch(() => undefined);
     return r;
   }
 
@@ -1019,7 +1023,8 @@ export class CuaBackend implements ComputerBackend {
       case 'move':
         // hover only exists for the real pointer: bots never move it (the on-screen agent cursor shows intent)
         if (onWindow || !o.desktop) return { text: 'ok' };
-        return out(await this.call('move_cursor', { x: a.x, y: a.y, scope: 'desktop' }));
+        // LABIB: cua-driver 0.86 merged its small tools into others: move_cursor is hover
+        return out(await this.call('hover', { x: a.x, y: a.y, scope: 'desktop' }));
       // macOS has no background drag: Cua briefly fronts the window, moves the real pointer along the path, then
       // brings back the app the user was in. The one action that borrows the user's mouse. Windows and Linux drag the
       // same way: their background drags (posted mouse moves, a virtual pointer) aren't taken by every app.
@@ -1044,9 +1049,10 @@ export class CuaBackend implements ComputerBackend {
           try { return out(await send(!forced, () => this.deliver('press_key', { key: keys[0], pid: a.pid, window_id: a.windowId, element_token: field, delivery_mode: front ? 'foreground' : 'background' }, o.borrow))); }
           catch (e) { if (!staleToken(e)) throw e; worked?.typed(); }
         }
+        // LABIB: cua-driver 0.86 merged its small tools into others: hotkey is press_key with modifiers
         return out(await send(!forced, () => (keys.length < 2
           ? this.deliver('press_key', { key: keys[0] ?? a.key ?? '', ...keysAt }, o.borrow)
-          : this.deliver('hotkey', { keys, ...keysAt }, o.borrow))));
+          : this.deliver('press_key', { key: keys.at(-1)!, modifiers: keys.slice(0, -1), ...keysAt }, o.borrow))));
       }
       // Windows posts scroll messages to the window and Linux synthetic wheel events, which web content may ignore
       // without refusing: pages there scroll with foreground delivery

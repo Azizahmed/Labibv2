@@ -25,7 +25,7 @@ function desk(o: { front?: boolean; ordered?: boolean; on?: Record<string, (args
       calls.push({ name, args });
       if (name === 'bring_to_front') front = true;
       if (o.on?.[name]) return o.on[name]!(args);
-      return name === 'get_cursor_position' ? { text: 'ok', structuredJson: JSON.stringify({ x: 5, y: 6 }) } : { text: 'ok' };
+      return args.metadata_only === 'pointer' ? { text: 'ok', structuredJson: JSON.stringify({ x: 5, y: 6 }) } : { text: 'ok' };
     },
     refused: (r) => /refused/.test(r instanceof Error ? r.message : (r as Said | undefined)?.text ?? ''),
     ordered: async () => o.ordered !== false,
@@ -43,7 +43,7 @@ function desk(o: { front?: boolean; ordered?: boolean; on?: Record<string, (args
     try { return await send(); } finally { front = false; order.push('back'); }
   };
   const routes = new LinuxRoutes(host);
-  const names = (): string[] => calls.map((c) => (c.args.scope === 'desktop' ? `${c.name} desktop` : c.args.delivery_mode ? `${c.name} ${String(c.args.delivery_mode)}` : c.name));
+  const names = (): string[] => calls.map((c) => (c.args.scope === 'desktop' ? `${c.name} desktop` : c.args.metadata_only ? `${c.name} ${String(c.args.metadata_only)}` : c.args.delivery_mode ? `${c.name} ${String(c.args.delivery_mode)}` : c.name));
   return { routes, calls, order, names, toBack: () => { front = false; }, behind: { desktop: false, borrow } as ActOptions, onScreen: { desktop: false, front: true } as ActOptions };
 }
 const act = (a: Partial<ComputerAction> & { type: ComputerAction['type'] }): ComputerAction => ({ ...AT, ...a }) as ComputerAction;
@@ -74,13 +74,13 @@ describe('a window in front (on-screen mode)', () => {
     const d = desk({ front: true });
     d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
     expect(await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.onScreen, pt: pt(BUTTON) })).toEqual({ text: 'Clicked.' });
-    expect(d.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'click desktop', 'hover desktop']);
     expect(d.calls[1]!.args).toMatchObject({ ...pt(BUTTON), button: 'left', count: 1 });
     expect(d.calls[2]!.args).toMatchObject({ x: 5, y: 6 });
     d.calls.length = 0;
     d.routes.wheelHoldMs = 0;
     expect(await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'up', amount: 2 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } })).toEqual({ text: 'ok' });
-    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'scroll desktop', 'hover desktop']);
     expect(d.calls[1]!.args).toMatchObject({ x: 200, y: 250, direction: 'up', amount: 2 });
   });
 
@@ -90,12 +90,12 @@ describe('a window in front (on-screen mode)', () => {
     d.routes.wheelHoldMs = 30;
     const turn = act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 50 }) });
     await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
-    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'scroll desktop']);
     // a turn that follows at once goes out from where the pointer is: nothing is read or put back in between
     await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
-    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'scroll desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'scroll desktop', 'scroll desktop']);
     await sleep(80);
-    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'scroll desktop', 'move_cursor desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'scroll desktop', 'scroll desktop', 'hover desktop']);
     expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
   });
 
@@ -109,7 +109,7 @@ describe('a window in front (on-screen mode)', () => {
     const sent = (): unknown[] => d.calls.filter((c) => c.name === 'scroll').map((c) => c.args.amount);
     expect(sent()).toEqual([3, 3, 3, 1]);
     // (one pointer for the whole turn: read before its first part, put back after its last)
-    expect(d.names().filter((n) => n !== 'scroll desktop')).toEqual(['get_cursor_position', 'move_cursor desktop']);
+    expect(d.names().filter((n) => n !== 'scroll desktop')).toEqual(['get_desktop_state pointer', 'hover desktop']);
     d.calls.length = 0;
     await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
     expect(sent()).toEqual([10]);
@@ -126,12 +126,12 @@ describe('a window in front (on-screen mode)', () => {
     };
     const turn = act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 50 }) });
     await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
-    expect(d.names()).toEqual(['get_cursor_position', 'picture', 'scroll desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'picture', 'scroll desktop']);
     await sleep(150);
     expect(d.names()).toHaveLength(3);
     taken();
     await sleep(5);
-    expect(d.names()).toEqual(['get_cursor_position', 'picture', 'scroll desktop', 'move_cursor desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'picture', 'scroll desktop', 'hover desktop']);
     expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
     // a turn that follows at once takes the pointer over: the watch before it stops, and only the newest one puts it back
     d.calls.length = 0;
@@ -141,10 +141,10 @@ describe('a window in front (on-screen mode)', () => {
     expect(stops.map((s) => s())).toEqual([true, true, false]);
     first();
     await sleep(5);
-    expect(d.names()).toEqual(['get_cursor_position', 'picture', 'scroll desktop', 'picture', 'scroll desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'picture', 'scroll desktop', 'picture', 'scroll desktop']);
     taken();
     await sleep(5);
-    expect(d.names().at(-1)).toBe('move_cursor desktop');
+    expect(d.names().at(-1)).toBe('hover desktop');
     expect(d.calls.at(-1)!.args).toMatchObject({ x: 5, y: 6 });
   });
 
@@ -157,11 +157,11 @@ describe('a window in front (on-screen mode)', () => {
     const rested = new Promise<void>((done) => { rest = done; });
     await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 50 }) }), { ...d.onScreen, pt: { x: 200, y: 250 }, rested });
     await sleep(120);
-    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'scroll desktop']);
     expect(watched).toBe(false);
     rest();
     await sleep(5);
-    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'scroll desktop', 'hover desktop']);
   });
 
   it("puts the pointer back where the user had it after a click that follows a wheel turn at once, not where the turn left it", async () => {
@@ -170,7 +170,7 @@ describe('a window in front (on-screen mode)', () => {
     d.routes.wheelHoldMs = 30;
     await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 5 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } });
     await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.onScreen, pt: pt(BUTTON) });
-    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'click desktop', 'move_cursor desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'scroll desktop', 'click desktop', 'hover desktop']);
     expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
     await sleep(80);
     expect(d.names()).toHaveLength(4);
@@ -183,7 +183,7 @@ describe('a window in front (on-screen mode)', () => {
     await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 5 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } });
     d.toBack();
     await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.behind, web: true, pt: pt(BUTTON) });
-    expect(d.names().slice(0, 4)).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop', 'bring_to_front']);
+    expect(d.names().slice(0, 4)).toEqual(['get_desktop_state pointer', 'scroll desktop', 'hover desktop', 'bring_to_front']);
   });
 
   it("leaves typing and keys to the backend's own real keystrokes", async () => {
@@ -200,7 +200,7 @@ describe('a window in front (on-screen mode)', () => {
     const search: SeenElement = { token: 's1:5', role: 'entry', label: 'Search', box: { x: 100, y: 100, w: 200, h: 30 } };
     d.routes.looked(KEY, [page, search, { ...FIELD, box: { x: 0, y: 700, w: 200, h: 20 } }]);
     expect(await d.routes.act(act({ type: 'type', element: 's1:5', text: 'cats' }), d.onScreen)).toEqual({ text: 'Typed.' });
-    expect(d.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop', 'type_text desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'click desktop', 'hover desktop', 'type_text desktop']);
     expect(d.calls[1]!.args).toMatchObject({ x: 300, y: 165 });
     expect(d.calls[3]!.args).toMatchObject({ text: 'cats' });
     // a native field takes text through accessibility: the backend's own
@@ -215,7 +215,7 @@ describe('a window in front (on-screen mode)', () => {
     // the text is written straight into the field (the backend's own), which leaves the keyboard where it was
     expect(await d.routes.act(act({ type: 'type', element: 's1:2', text: 'cats' }), d.onScreen)).toBeUndefined();
     expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.onScreen)).toEqual({ text: 'ok' });
-    expect(d.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop', 'press_key desktop']);
+    expect(d.names()).toEqual(['get_desktop_state pointer', 'click desktop', 'hover desktop', 'press_key desktop']);
     expect(d.calls[1]!.args).toMatchObject({ x: 240, y: 110 });
     expect(d.calls[3]!.args).toMatchObject({ key: 'enter' });
     // it has the keyboard now: the next key is the backend's own again
@@ -250,7 +250,7 @@ describe('a window in front (on-screen mode)', () => {
     await app.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...app.onScreen, pt: pt(BUTTON) });
     app.calls.length = 0;
     expect(await app.routes.act(act({ type: 'key', key: 'enter' }), app.onScreen)).toEqual({ text: 'ok' });
-    expect(app.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop', 'press_key desktop']);
+    expect(app.names()).toEqual(['get_desktop_state pointer', 'click desktop', 'hover desktop', 'press_key desktop']);
   });
 
   it('knows a page field it typed into has the keyboard: the keys that follow go out as they are', async () => {
@@ -305,9 +305,9 @@ describe("a window behind the user's (background mode)", () => {
     d.routes.looked(KEY, [BUTTON, FIELD]);
     await d.routes.act(act({ type: 'click', ...at(FIELD) }), { ...d.behind, pt: pt(FIELD) });
     expect(await d.routes.act(act({ type: 'key', key: 'cmd+a' }), d.behind)).toEqual({ text: 'ok' });
-    expect(d.names()).toEqual(['bring_to_front', 'click desktop', 'hotkey desktop']);
+    expect(d.names()).toEqual(['bring_to_front', 'click desktop', 'press_key desktop']);
     expect(d.calls[1]!.args).toMatchObject({ x: 240, y: 110 });
-    expect(d.calls[2]!.args).toMatchObject({ keys: ['ctrl', 'a'] });
+    expect(d.calls[2]!.args).toMatchObject({ key: 'a', modifiers: ['ctrl'] });
     expect(d.order).toEqual(['wait', 'back']);
   });
 

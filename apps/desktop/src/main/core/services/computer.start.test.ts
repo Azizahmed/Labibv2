@@ -87,10 +87,10 @@ describe('computer use at launch', () => {
     let loads = 0;
     const calls: string[] = [];
     const fakeDriver = {
-      callTool: async (name: string) => {
+      callTool: async (name: string, json: string) => {
         calls.push(name);
         if (name === 'health_report') return { text: 'ok', images: [], isError: false, structuredJson: JSON.stringify({ checks: [{ name: 'ax_capability', status: 'pass' }, { name: 'screen_capture_capability', status: 'pass' }] }) };
-        if (name === 'get_screen_size') return { text: 'ok', images: [], isError: false, structuredJson: JSON.stringify({ width: 1920, height: 1080, scale_factor: 1 }) };
+        if (name === 'get_desktop_state' && json.includes('"display"')) return { text: 'ok', images: [], isError: false, structuredJson: JSON.stringify({ width: 1920, height: 1080, scale_factor: 1 }) };
         return { text: 'ok', images: [], isError: false, structuredJson: JSON.stringify({}) };
       },
       shutdown: async () => undefined,

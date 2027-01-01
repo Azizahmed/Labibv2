@@ -18,9 +18,11 @@ function fakeCua(os: string, on: Record<string, (args: Record<string, unknown>) 
     callTool: async (name: string, json: string) => {
       const args = JSON.parse(json) as Record<string, unknown>;
       calls.push({ name, args });
-      if (on[name]) return on[name]!(args);
+      // LABIB: cua-driver 0.86: the screen's size and the pointer are asked of get_desktop_state ('get_desktop_state pointer')
+      const asked = args.metadata_only ? `${name} ${String(args.metadata_only)}` : name;
+      if (on[asked]) return on[asked]!(args);
       if (name === 'health_report') return ok({ overall: 'ok', checks: [{ name: 'ax_capability', status: 'pass' }, { name: 'screen_capture_capability', status: 'pass' }] });
-      if (name === 'get_screen_size') return ok({ width: 2880, height: 1800, scale_factor: 1.5 });
+      if (asked === 'get_desktop_state display') return ok({ width: 2880, height: 1800, scale_factor: 1.5 });
       return ok({});
     },
     shutdown: async () => undefined,
@@ -156,7 +158,7 @@ describe('Cua backend on Windows and Linux', () => {
     const { backend, calls } = fakeCua('win32', { list_windows: () => ok({ windows: [win(42, 7, 50)] }) });
     await backend.init();
     await backend.act({ type: 'click', pid: 42, windowId: 7, x: 400, y: 300 }, { desktop: false, web: true, pt: { x: 200, y: 150 } });
-    const sent = calls.filter((c) => c.name === 'click' || c.name === 'move_cursor' || c.name === 'get_cursor_position');
+    const sent = calls.filter((c) => c.name === 'click' || c.name === 'hover' || c.args.metadata_only === 'pointer');
     expect(sent).toEqual([{ name: 'click', args: { x: 400, y: 300, button: 'left', count: 1, pid: 42, window_id: 7, delivery_mode: 'foreground' } }]);
   });
 
@@ -200,7 +202,7 @@ describe('Cua backend on Windows and Linux', () => {
     const { backend, calls } = fakeCua('win32', { list_windows: () => ok({ windows: [win(42, 7, 50)] }) });
     await backend.init();
     await backend.act({ type: 'hotkey', pid: 42, windowId: 7, key: 'cmd+shift+s' }, { desktop: false, front: true });
-    expect(calls.find((c) => c.name === 'hotkey')?.args).toEqual({ keys: ['ctrl', 'shift', 's'], scope: 'desktop' });
+    expect(calls.find((c) => c.name === 'press_key')?.args).toEqual({ key: 's', modifiers: ['ctrl', 'shift'], scope: 'desktop' });
   });
 
   it('leaves the agent cursor\'s overlay out when asking which window is in front', async () => {
@@ -306,13 +308,13 @@ describe("putting the user back after a borrowed step on Windows and Linux", () 
 
   it('brings the user\'s window back to the front and puts their pointer back, in physical pixels (Windows)', async () => {
     const cursor = [{ x: 2500, y: 1400 }, { x: 900, y: 600 }];
-    const { backend, calls } = fakeCua('win32', { list_windows: stacking([9, 1], [42, 7]), get_cursor_position: () => ok(cursor.shift() ?? { x: 0, y: 0 }) });
+    const { backend, calls } = fakeCua('win32', { list_windows: stacking([9, 1], [42, 7]), 'get_desktop_state pointer': () => ok(cursor.shift() ?? { x: 0, y: 0 }) });
     await backend.init();
     await (await backend.userPlace()).restore();
-    expect(calls.filter((c) => c.name === 'bring_to_front' || c.name === 'move_cursor')).toEqual([
+    expect(calls.filter((c) => c.name === 'bring_to_front' || c.name === 'hover')).toEqual([
       { name: 'bring_to_front', args: { pid: 9, window_id: 1 } },
       // as Cua reported it (no desktop picture taken: Cua moves it there as is)
-      { name: 'move_cursor', args: { x: 2500, y: 1400, scope: 'desktop' } },
+      { name: 'hover', args: { x: 2500, y: 1400, scope: 'desktop' } },
     ]);
   });
 
@@ -320,23 +322,23 @@ describe("putting the user back after a borrowed step on Windows and Linux", () 
     const cursor = [{ x: 1000, y: 500 }, { x: 10, y: 10 }, { x: 10, y: 10 }, { x: 10, y: 10 }];
     const { backend, calls } = fakeCua('linux', {
       list_windows: stacking([9, 1], [42, 7], [9, 1]),
-      get_cursor_position: () => ok(cursor.shift()),
+      'get_desktop_state pointer': () => ok(cursor.shift()),
       get_desktop_state: () => ({ ...ok({ width: 1440, height: 900 }), images: [{ mimeType: 'image/png', dataBase64: 'iVBORw0KGgoAAAANSUhEUgAABaAAAAOECAYAAAA' }] }),
     });
     await backend.init();
     await backend.screenshot({ maxWidth: 1440 }); // a desktop picture at half the screen's 2880 pixels
     await (await backend.userPlace()).restore();
-    expect(calls.filter((c) => c.name === 'move_cursor').map((c) => c.args)).toEqual([{ x: 500, y: 250, scope: 'desktop' }]);
+    expect(calls.filter((c) => c.name === 'hover').map((c) => c.args)).toEqual([{ x: 500, y: 250, scope: 'desktop' }]);
     calls.length = 0;
     await (await backend.userPlace()).restore(); // the user's window still in front, the pointer where it was
-    expect(calls.some((c) => c.name === 'bring_to_front' || c.name === 'move_cursor')).toBe(false);
+    expect(calls.some((c) => c.name === 'bring_to_front' || c.name === 'hover')).toBe(false);
   });
 
   it("doesn't touch the pointer where Cua can't read the user's (Wayland)", async () => {
     const { backend, calls } = fakeCua('linux', { list_windows: stacking([9, 1], [42, 7]) }, { restorePointer: false });
     await backend.init();
     await (await backend.userPlace()).restore();
-    expect(calls.some((c) => c.name === 'get_cursor_position' || c.name === 'move_cursor')).toBe(false);
+    expect(calls.some((c) => c.args.metadata_only === 'pointer' || c.name === 'hover')).toBe(false);
     expect(calls.filter((c) => c.name === 'bring_to_front').map((c) => c.args)).toEqual([{ pid: 9, window_id: 1 }]);
   });
 
@@ -374,17 +376,17 @@ describe("Cua's own cursor overlay", () => {
       const { backend, calls } = fakeCua(os);
       await backend.init();
       await backend.screenSize();
-      const hides = calls.filter((c) => c.name === 'set_agent_cursor_enabled');
-      expect(hides).toEqual([{ name: 'set_agent_cursor_enabled', args: { enabled: false } }]);
-      expect(calls[0]!.name).toBe('set_agent_cursor_enabled');
+      const hides = calls.filter((c) => c.name === 'set_agent_cursor');
+      expect(hides).toEqual([{ name: 'set_agent_cursor', args: { enabled: false } }]);
+      expect(calls[0]!.name).toBe('set_agent_cursor');
     }
     const mac = fakeCua('darwin', { check_permissions: () => ok({ accessibility: true, screen_recording: true }) });
     await mac.backend.init().catch(() => undefined);
-    expect(mac.calls.some((c) => c.name === 'set_agent_cursor_enabled')).toBe(false);
+    expect(mac.calls.some((c) => c.name === 'set_agent_cursor')).toBe(false);
   });
 
   it('a refusal is not an error', async () => {
-    const { backend, calls } = fakeCua('linux', { set_agent_cursor_enabled: () => ({ text: 'unsupported', images: [], isError: true }) });
+    const { backend, calls } = fakeCua('linux', { set_agent_cursor: () => ({ text: 'unsupported', images: [], isError: true }) });
     await backend.init();
     expect(calls.map((c) => c.name)).toContain('health_report');
   });
