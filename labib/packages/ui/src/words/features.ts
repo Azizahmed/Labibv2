@@ -540,7 +540,6 @@ export const FEATURE_WORDS_EN: Table = {
   'labib.ft.cloud.seePlans': 'See plans',
   'labib.ft.cloud.promoBody': 'Give them a computer of their own in the cloud. Nothing to set up, and {machine} can sleep.',
   'labib.ft.cloud.ownTitle': 'Your agents there have a screen of their own',
-  'labib.ft.cloud.ownLine': 'Open {name} to watch its screen here, or take over.',
   'labib.ft.cloud.open': 'Open {name}',
   /* ---------- cloud: the screen and its control ---------- */
   'labib.ft.scr.cantReach': 'Can’t reach it',
@@ -1186,7 +1185,6 @@ export const FEATURE_WORDS_AR: Table = {
   'labib.ft.cloud.seePlans': 'عرض الباقات',
   'labib.ft.cloud.promoBody': 'كمبيوتر سحابي للوكلاء بلا إعداد، يستمر عليه العمل أثناء سكون {machine}.',
   'labib.ft.cloud.ownTitle': 'للوكلاء هناك شاشة خاصة بهم',
-  'labib.ft.cloud.ownLine': 'افتح {name} لعرض شاشته هنا أو التحكم به.',
   'labib.ft.cloud.open': 'فتح {name}',
   /* ---------- cloud: the screen and its control ---------- */
   'labib.ft.scr.cantReach': 'تعذّر الوصول إليه',

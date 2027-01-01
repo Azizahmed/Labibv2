@@ -5,7 +5,7 @@
  *
  * URL switches: ?onboarding=1 (first-run setup: Accessibility, Screen Recording and notifications not given yet; add
  *               &step=welcome|agents|permissions|pair|follow|done to open a step, &perms=granted to start granted)
- *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|computer|browser (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable; LABIB: browser, the bot's pages in the Labib browser)  ?page=apps|connected (the Connect apps popup, or its connected apps)
+ *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|browser (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable; LABIB: browser, the bot's pages in the Labib browser)  ?page=apps|connected (the Connect apps popup, or its connected apps)
  *               ?settings=providers (or any Settings section)
  *               ?accounts=1|codex|opencode|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
  *               ?library=agent|health (LABIB: New agent's two ways in; Ledger as a library agent with its health notice; dev/mockLibrary.ts)

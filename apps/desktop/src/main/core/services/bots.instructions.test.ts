@@ -20,19 +20,33 @@ describe('the generated instructions', () => {
     expect(BOTS.map((b) => renderAgentInstructions(b)).join('')).toBe(BOTS.map((b) => renderAgentInstructions(b, { cloud: false })).join(''));
   });
 
-  it('add exactly the cloud paragraph for a cloud bot, right after who it is', () => {
+  // LABIB: a cloud bot has no screen of its own: its computer tools are the person's own computer's (`pcParagraph`), or none
+  it('tell a cloud bot where it runs, right after who it is, and that it has no screen until the user lends theirs', () => {
+    const pc = { name: 'Ada’s PC', machine: 'PC' };
     for (const b of BOTS) {
       const mac = renderAgentInstructions(b);
       const cloud = renderAgentInstructions(b, { cloud: true });
-      expect(cloud).not.toBe(mac);
       expect(cloud).toContain(CLOUD_PARAGRAPH);
-      // the one difference is the paragraph itself: taking it out gives the Mac's text back
-      expect(cloud.replace(CLOUD_PARAGRAPH, '')).toBe(mac);
       expect(cloud.indexOf(CLOUD_PARAGRAPH)).toBeLessThan(cloud.indexOf('## How you work'));
+      // no screen: no tools for one, and the words say how the user gives it one
+      expect(cloud).not.toContain('`computer_open_app`');
+      expect(cloud).not.toContain('vault_fill');
+      if (b.computerUse) expect(cloud).toContain('Let your agents use this computer');
+      // a bot that never uses a computer reads the Mac's text with the paragraph added, and nothing else
+      const off = { ...b, computerUse: false };
+      expect(renderAgentInstructions(off, { cloud: true, pc }).replace(CLOUD_PARAGRAPH, '')).toBe(renderAgentInstructions(off));
+      const lent = renderAgentInstructions(b, { cloud: true, pc });
+      if (b.computerUse) {
+        expect(lent).toContain('the user\'s own PC, Ada’s PC');
+        expect(lent).toContain("use the PC's apps directly");
+        expect(lent).not.toContain('Let your agents use this computer');
+      }
+      expect(lent).not.toContain('vault_fill');
+      expect(mac).not.toContain('Ada’s PC');
     }
-    expect(CLOUD_PARAGRAPH).toMatch(/take control/);
-    expect(CLOUD_PARAGRAPH).toMatch(/one bot at a time/);
-    expect(CLOUD_PARAGRAPH).toMatch(/never ask for passwords/);
+    expect(CLOUD_PARAGRAPH).toMatch(/has no screen for you/);
+    expect(CLOUD_PARAGRAPH).toMatch(/never call it the user's browser/);
+    expect(CLOUD_PARAGRAPH).toMatch(/Never ask for passwords/);
     const preface = renderInstructionsPreface(BOTS[0]!, false, { cloud: true });
     expect(preface).toContain('## Where you run');
     expect(renderInstructionsPreface(BOTS[0]!, false)).not.toContain('## Where you run');

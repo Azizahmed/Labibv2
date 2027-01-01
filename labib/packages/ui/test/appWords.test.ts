@@ -221,7 +221,7 @@ describe('the screens’ own words', () => {
     const panel = read('components/layout/RightPanel.tsx');
     expect(panel).toContain("items={said(ADVANCED)");
     expect(panel).toMatch(/const tops = said\(/);
-    for (const k of ['threads', 'computer', 'advanced', 'details', 'skills', 'memory', 'routines', 'files']) expect(panel).toContain(`'labib.app.panel.${k}'`);
+    for (const k of ['threads', 'advanced', 'details', 'skills', 'memory', 'routines', 'files']) expect(panel).toContain(`'labib.app.panel.${k}'`);
     expect(t('labib.app.panel.threads')).toBe('المحادثات');
     const bot = read('features/bots/BotPanel.tsx');
     expect(bot).not.toMatch(/label="(Model|Permissions|Computer use|Chief|Context|Logins|Mac access)"/);

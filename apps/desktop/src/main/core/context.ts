@@ -62,6 +62,8 @@ import type { PasswordManagerId } from '@appubot/protocol';
 import type { ConnectorsService } from './services/connectors';
 import type { GitHubService, GitIo } from './services/github';
 import type { MacLinkService } from './services/macLink';
+import type { PcControlService, PcSignHost } from './services/pcControl'; // LABIB
+import type { PcUseService } from './services/pcUse'; // LABIB
 import type { MacFilesService } from './services/macFiles';
 import type { StorageService } from './services/storage';
 import type { CharactersService } from './services/characters';
@@ -616,6 +618,8 @@ export interface CoreDeps {
   computerStartAfter?: Promise<unknown>;
   /** Draws the bot's pointer on the Mac's screen while it uses the computer (Electron overlay; absent in tests). */
   agentCursor?: AgentCursorHost;
+  /** LABIB: the sign and its Stop button while an agent in the cloud uses this computer (Electron; absent in tests) */
+  pcSign?: PcSignHost;
   /**
    * Teach mode's recording on Windows and Linux: global mouse/keyboard hooks, the window in front, display pictures
    * (Electron + uiohook-napi; absent on macOS, where the Swift helper records, and in tests).
@@ -824,6 +828,9 @@ export interface Services {
   github: GitHubService;
   /** this computer's folders lent to the bots on another of the person's computers (`services/macLink.ts`) */
   macLink: MacLinkService;
+  // LABIB: computer use on the person's own computer for their agents in the cloud: this computer's end, and the cloud's
+  pcControl: PcControlService;
+  pcUse: PcUseService;
   /** the other end: another computer's lent folders, read for this one's bots (`services/macFiles.ts`) */
   macFiles: MacFilesService;
   /** the user's AppuBot Cloud account, on their own computer (sign-in, the meter, pairing, notices while hidden) */

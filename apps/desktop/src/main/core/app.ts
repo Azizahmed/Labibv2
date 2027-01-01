@@ -71,6 +71,8 @@ import { BotBundleService } from './services/botBundle';
 import { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent
 import { GitHubService } from './services/github';
 import { MacLinkService } from './services/macLink';
+import { PcControlService } from './services/pcControl'; // LABIB
+import { PcUseService } from './services/pcUse'; // LABIB
 import { MacFilesService } from './services/macFiles';
 import { CloudAccountService } from './services/cloudAccount';
 import { DeviceLoginService } from './services/deviceLogin';
@@ -218,6 +220,8 @@ export function createCore(deps: CoreDeps): Core {
   s.agentShare = new AgentShareService(ctx); // LABIB: sharing an agent by link or file
   s.github = new GitHubService(ctx);
   s.macLink = new MacLinkService(ctx);
+  s.pcControl = new PcControlService(ctx); // LABIB: this computer, used by the person's agents in the cloud
+  s.pcUse = new PcUseService(ctx); // LABIB: and their end of it
   s.macFiles = new MacFilesService(ctx);
   s.cloudAccount = new CloudAccountService(ctx);
   s.deviceLogin = new DeviceLoginService(ctx);
@@ -379,6 +383,7 @@ export function createCore(deps: CoreDeps): Core {
       // turn of the event loop. The gateway's hello waits for it, so the first snapshot still says what it can do
       void s.computer.init({ after: deps.computerStartAfter ?? new Promise<void>((r) => setImmediate(r)) }).catch((e) => log.error('computer init failed', errMsg(e))).then(() => traceMark('core:computer'));
       s.screens.start();
+      if (deps.cloud) s.pcUse.start(); // LABIB
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
       s.freeDefault.start({ net: !deps.quiet }); // LABIB: the owner's choice of free model, before any turn starts
@@ -507,6 +512,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('chat', () => s.chat.shutdown());
       await step('runtime', () => Promise.race([ctx.runtime.shutdown(), new Promise((r) => setTimeout(r, 4000))]));
       s.liveView.shutdown();
+      await step('pc control', () => s.pcControl.shutdown()); // LABIB
       await step('bot screens', () => s.screens.shutdown());
       await step('computer', () => s.computer.shutdown());
       await step('voice', () => s.voice.shutdown());

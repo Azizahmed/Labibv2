@@ -21,21 +21,20 @@ describe("the chat's header (wave 3 #2)", () => {
     expect(read('features/groups/GroupView.tsx')).toContain('role={roleLine(group)}');
   });
 
-  it('maps each button to what Labib has: the call, the Computer tab on a cloud computer, the Browser tab on this one, the panel', () => {
+  it('maps each button to what Labib has: the call, the Browser tab on this computer, the panel', () => {
     const tools = read('features/chat/HeaderTools.tsx');
     expect(tools).toContain("{voice ? <HeadButton icon={VoiceWave}");
-    expect(tools).toContain("onClick={() => toggleTab('computer')}");
     expect(tools).toContain("onClick={() => toggleTab('browser')}");
     expect(tools).toMatch(/<HeadButton icon=\{PanelSide\} mirror label=\{panel\} pressed=\{open\}/);
     const header = read('features/chat/ChatHeader.tsx');
     // LABIB: wave 4: the voice button opens the Conversation tab and starts the call there; Meetings button sits beside it
-    expect(header).toContain('<HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t(\'labib.meetings.buttonActive\') : t(\'labib.meetings.buttonHint\', { name: bot.name })} meetingRef={mtgRef} screen={remote} browser={!remote} />');
+    expect(header).toContain('<HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t(\'labib.meetings.buttonActive\') : t(\'labib.meetings.buttonHint\', { name: bot.name })} meetingRef={mtgRef} browser={!remote} />');
   });
 
-  it('gives a team the same header: its tile, name and role line, the screen and its panel (no call, no browser)', () => {
+  it('gives a team the same header: its tile, name and role line, and its panel (no call, no browser)', () => {
     const room = read('features/groups/GroupView.tsx');
     expect(room).toContain('<HeaderIdentity picture={<GroupTile members={members} size={24} bare />} name={group.name} role={roleLine(group)}');
-    expect(room).toContain('<HeaderButtons screen={remote} team />');
+    expect(room).toContain('<HeaderButtons team />');
   });
 
   it('opens the panel with a small title and its close button', () => {

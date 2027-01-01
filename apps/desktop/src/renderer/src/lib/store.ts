@@ -16,7 +16,7 @@ import {
 } from './chatTabs'; // LABIB: the chat's tabs per agent (wave 5)
 
 /** `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
-export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser'; // LABIB: `browser`: the bot's pages in the Labib browser (this computer only)
+export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'browser'; // LABIB: no cloud computer's screen; `browser`: the bot's pages in the Labib browser (this computer only)
 /** The sidebar's width as it opens, and what a double-click on its edge returns it to (the owner's own, 2026-11-14; 288 before). */
 export const SIDEBAR_WIDTH = 308;
 /** The Connect apps popup's two views. */

@@ -220,6 +220,8 @@ export class VaultService {
   /** Type a field of an item into a window, asking first (once per chat and item) for a secret. */
   async fill(a: AgentContext, p: MethodParams<'agent.vault.fill'>): Promise<MethodResult<'agent.vault.fill'>> {
     const bot = this.ctx.s.bots.require(a.botId);
+    // LABIB: in the cloud a bot works on the person's own computer, where they sign in themselves: no secret is sent there
+    if (this.ctx.deps.cloud) throw new RpcError('unsupported', 'Vault items can’t be typed on the user’s own computer. Ask the user to sign in there themselves, then go on.');
     if (!bot.computerUse || !this.ctx.s.settings.get().computer.enabled || !computerUseSupported(process.platform)) {
       throw new RpcError('forbidden', `${bot.name} can't use the computer, so it can't type Vault items. The user can turn computer use on in the bot's settings.`);
     }

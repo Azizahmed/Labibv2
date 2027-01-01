@@ -34,6 +34,11 @@ const url = process.env.APPUBOT_GATEWAY_URL ?? 'http://127.0.0.1:7890';
 const token = process.env.APPUBOT_TOKEN ?? '';
 const threadId = process.env.APPUBOT_THREAD_ID ?? '';
 const computerUse = (process.env.APPUBOT_COMPUTER_USE ?? '1') !== '0';
+// LABIB: computer use on the person's own computer, asked from the cloud: a step may wait for their yes in the chat
+// (as ask_user does), and no Vault secret is typed there
+const onTheirs = !!process.env.APPUBOT_PC_PLATFORM;
+const STEP_CALL = onTheirs ? { timeoutMs: 11 * 60_000 } : {};
+const fills = computerUse && !onTheirs;
 const apps = process.env.APPUBOT_APPS === '1';
 const connectors = process.env.APPUBOT_CONNECTORS === '1';
 /** one of the user's own computers lends this one its files: its name */
@@ -65,7 +70,7 @@ const err = (e: unknown): ToolResult => ({ content: [{ type: 'text', text: `Erro
 
 async function act(action: ComputerAction, withShot = true): Promise<ToolResult> {
   await waitConnected();
-  const r = await client.call('computer.act', { action, threadId: threadId || undefined });
+  const r = await client.call('computer.act', { action, threadId: threadId || undefined }, STEP_CALL);
   const out: ToolResult = { content: [] };
   if (r.text) out.content.push({ type: 'text', text: r.text });
   if (withShot && r.frame) out.content.push({ type: 'image', data: r.frame.data, mimeType: r.frame.mimeType });
@@ -95,7 +100,7 @@ function stepAction(st: BatchStep, pid: number | undefined, windowId: number | u
 async function batch(a: { pid?: number; window_id?: number; steps: BatchStep[]; look: 'window' | 'picture' | 'none' }): Promise<ToolResult> {
   await waitConnected();
   const steps = a.steps.map((st) => stepAction(st, st.do === 'open_app' ? undefined : a.pid, st.do === 'open_app' ? undefined : a.window_id));
-  const r = await client.call('computer.batch', { steps, look: a.look, threadId: threadId || undefined });
+  const r = await client.call('computer.batch', { steps, look: a.look, threadId: threadId || undefined }, STEP_CALL);
   const out: ToolResult = { content: [{ type: 'text', text: r.text || (r.ok ? 'ok' : 'failed') }] };
   if (r.frame) out.content.push({ type: 'image', data: r.frame.data, mimeType: r.frame.mimeType });
   if (!r.ok) out.isError = true;
@@ -288,7 +293,7 @@ server.registerTool('vault_list', { description: V.vault_list.description, input
     return text(items.length ? items.map(vaultLine).join('\n') : 'The Vault has nothing saved yet. The user adds items in Settings › Vault.');
   } catch (e) { return err(e); }
 });
-if (computerUse) {
+if (fills) {
   server.registerTool('vault_fill', { description: V.vault_fill.description, inputSchema: V.vault_fill.input.shape, _meta: always }, async ({ window_id, ...a }) => {
     try {
       await waitConnected();
@@ -304,7 +309,7 @@ server.registerTool('vault_request', { description: V.vault_request.description,
     if (r.declined) return text('The user declined to add it. Don\'t ask them to type it into the chat; go on without it or explain what you can\'t do.');
     if (!r.item) return text('The user did not fill in the card in time. Don\'t ask them to type it into the chat; stop and explain what you need.');
     const how = r.picked ? 'The user picked one they saved before' : 'The user saved it to the Vault';
-    const use = r.item.kind === 'apiKey' ? 'Get it with vault_key.' : r.item.kind === 'contact' ? 'Its fields are above; vault_fill types them too.' : computerUse ? 'Type its secrets with vault_fill.' : 'vault_fill types its secrets once computer use is on for you.';
+    const use = r.item.kind === 'apiKey' ? 'Get it with vault_key.' : r.item.kind === 'contact' ? (onTheirs ? 'Its fields are above.' : 'Its fields are above; vault_fill types them too.') : onTheirs ? 'You can’t type its secrets: ask the user to sign in themselves.' : computerUse ? 'Type its secrets with vault_fill.' : 'vault_fill types its secrets once computer use is on for you.';
     return text(`${how} (this chat may use it without asking again):\n${vaultLine(r.item)}\n${use}`);
   } catch (e) { return err(e); }
 });

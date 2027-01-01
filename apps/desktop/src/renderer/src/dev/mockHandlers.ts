@@ -9,7 +9,7 @@ import {
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type SyncStatus /* LABIB */, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { PhotoSettingsSchema /* LABIB */, type SharedPage /* LABIB */, type PhotoSettings /* LABIB */, parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { PhotoSettingsSchema /* LABIB */, type SharedPage /* LABIB */, type PhotoSettings /* LABIB */, parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type PcUseStatus /* LABIB */, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { readSkillPackage, SkillPackageError } from '@labib/ui/skillPackage'; // LABIB: Marketplace › Upload skill
 import { CORE_ERRORS } from '@labib/outward'; // LABIB: a locked Vault item's refusal, the core's words (#81)
@@ -1554,16 +1554,22 @@ export function createHandlers(g: MockGateway): Handlers {
     'macLink.setWritable': (p) => { mockLink = { ...mockLink, writable: [...(mockLink.writable ?? []).filter((w) => w !== p.folder), ...(p.on ? [p.folder] : [])] }; return mockLink; },
     'macLink.create': (p) => {
       const id = `lnk_${Date.now().toString(36)}`;
-      mockLink = { ...mockLink, links: [...mockLink.links, { id, name: p.name, createdAt: Date.now() }] };
+      const made = { id, name: p.name, createdAt: Date.now() };
+      mockLink = p.for === 'computer' ? { ...mockLink, computer: made } /* LABIB */ : { ...mockLink, links: [...mockLink.links, made] };
       return { id, token: 'mock-link-token-mock-link-token-mock', connectId: 'mockroommockroommockroom00', connectKey: 'bW9ja21vY2ttb2NrbW9ja21vY2ttb2NrbW9ja21vY2s', hostName: 'Ada’s MacBook Pro' };
     },
-    'macLink.revoke': (p) => { mockLink = { ...mockLink, links: mockLink.links.filter((l) => l.id !== p.id) }; return mockLink; },
+    'macLink.revoke': (p) => { if (mockLink.computer?.id === p.id) { const { computer: _c, ...rest } = mockLink; mockLink = rest; return mockLink; } /* LABIB */ mockLink = { ...mockLink, links: mockLink.links.filter((l) => l.id !== p.id) }; return mockLink; },
     'macFiles.status': () => mockMacFiles,
     'macFiles.link': (p) => { mockMacFiles = { linked: { linkId: p.linkId, name: p.name, since: Date.now() } }; return mockMacFiles; },
     'macFiles.unlink': () => { mockMacFiles = {}; return mockMacFiles; },
     'macFiles.check': () => (mockMacFiles.linked
       ? { ok: true, name: mockMacFiles.linked.name, folders: mockLink.folders.map((path) => ({ name: path.split('/').pop() || path, path, ...(mockLink.writable?.includes(path) ? { writable: true } : {}) })) }
       : { ok: false, error: 'No computer is linked.' }),
+    // LABIB: the person's own computer, used by their agents in the cloud
+    'pcUse.status': () => mockPc,
+    'pcUse.link': (p) => { mockPc = { linked: { linkId: p.linkId, name: p.name, platform: p.platform, since: Date.now() } }; return mockPc; },
+    'pcUse.unlink': () => { mockPc = {}; return mockPc; },
+    'pcUse.check': () => (mockPc.linked ? { ok: true, name: mockPc.linked.name } : { ok: false, error: 'No computer is linked.' }),
     'agent.mac.list': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.mac.find': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.mac.fetch': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
@@ -1697,6 +1703,8 @@ let mockLink: MacLinkStatus = {
   links: [{ id: 'lnk_mock', name: 'Ada’s Cloud Computer', createdAt: Date.now() - 3 * 86_400_000, lastUsedAt: Date.now() - 40 * 60_000, lastSavedAt: Date.now() - 38 * 60_000, lastSavedName: 'launch-article.md' }],
 };
 let mockMacFiles: MacFilesStatus = { linked: { linkId: 'lnk_mock', name: 'Ada’s MacBook Pro', since: Date.now() - 3 * 86_400_000 } };
+/** LABIB: the person's own computer, when their agents may use it (Settings > Computer use) */
+let mockPc: PcUseStatus = {};
 
 /** LABIB: 0.6 s of a soft rising tone as a 16 kHz WAV, base64 (the preview's stand-in for a provider's spoken phrase) */
 function mockToneWav(): string {

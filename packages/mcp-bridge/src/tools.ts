@@ -16,16 +16,16 @@ import { BOT_COLORS, BOT_COLOR_NAMES, BotShape, machineName, SpeechLanguage, VOI
  * snapshot can be aimed at by its label ("Save"), its number [N], its token, or the pixels where it is drawn.
  */
 /** macOS's words and examples stay as they are; Windows and Linux get their own (Ctrl shortcuts, their apps). */
-const MAC = process.platform === 'darwin';
+// LABIB: an agent in the cloud works on the person's own computer (the gateway sets APPUBOT_PC_PLATFORM): its keys and apps
+const SCREEN_OS = process.env.APPUBOT_PC_PLATFORM || process.platform;
+const MAC = SCREEN_OS === 'darwin';
 /** "Mac", "PC" or "computer" in the tools' words */
 const MACHINE = machineName(process.platform);
 /** a Mac's Cmd shortcuts are Ctrl ones on Windows and Linux */
 const CMD = MAC ? 'cmd' : 'ctrl';
-/** an AppuBot Cloud computer (the gateway sets APPUBOT_CLOUD=1): its image has Google Chrome, Files, a terminal and Mousepad */
-const CLOUD = process.env.APPUBOT_CLOUD === '1';
 const APP_EXAMPLES = MAC ? '"Safari", "Numbers", "Zoho Books") or bundle id'
-  : process.platform === 'win32' ? '"Microsoft Edge", "Notepad", "Excel") or the path of its .exe'
-  : CLOUD ? '"google-chrome", "Files", "Mousepad") or its command' : '"firefox", "Files", "LibreOffice Calc") or its command';
+  : SCREEN_OS === 'win32' ? '"Microsoft Edge", "Notepad", "Excel") or the path of its .exe'
+  : '"firefox", "Files", "LibreOffice Calc") or its command';
 
 const win = { pid: z.number().int().describe('Process id of the app (from computer_open_app / computer_window / computer_list_windows)'), window_id: z.number().int().describe('Window id (from the same)') };
 const optWin = { pid: win.pid.optional(), window_id: win.window_id.optional() };

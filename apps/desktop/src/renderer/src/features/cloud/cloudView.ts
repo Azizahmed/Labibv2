@@ -157,8 +157,8 @@ export interface CloudLacks { voice: boolean; power: boolean; permissions: boole
 export const NOTHING_LACKING: CloudLacks = { voice: false, power: false, permissions: false, teach: false, agentCursor: false, vaultCards: false, background: false };
 export function cloudLacks(system: Pick<SystemInfo, 'cloud'> | null | undefined): CloudLacks {
   if (!system?.cloud) return NOTHING_LACKING;
-  // teach mode records through its screen (live view / Open desktop), so it stays
-  return { voice: true, power: true, permissions: true, teach: false, agentCursor: true, vaultCards: true, background: true };
+  // LABIB: agents never use its screen (2027-01-01), so there is nothing to teach on it
+  return { voice: true, power: true, permissions: true, teach: true, agentCursor: true, vaultCards: true, background: true };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

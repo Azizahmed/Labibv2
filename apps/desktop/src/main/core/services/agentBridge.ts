@@ -11,6 +11,7 @@ import type { CoreCtx } from '../context';
 import { errMsg, mimeFromName, notFound, RpcError } from '../util';
 import { botMayReach } from '../memberAccess';
 import { cleanBotName } from './bots';
+import { computerUseHere } from './pcUse'; // LABIB
 import { validateCron } from './routines';
 import { skillSlug } from './skills'; // LABIB: the name a waiting skill is kept under
 import { questionTitle } from '@labib/ui/chatWordsCore'; // LABIB: a question's notification in the window's language
@@ -98,7 +99,7 @@ export class AgentBridgeService {
 
   context(a: AgentContext): { botId: string; threadId: string; botName: string; workspace: string; computerUse: boolean } {
     const bot = this.bot(a);
-    return { botId: bot.id, threadId: a.threadId, botName: bot.name, workspace: bot.workspace, computerUse: bot.computerUse && computerUseSupported(process.platform) };
+    return { botId: bot.id, threadId: a.threadId, botName: bot.name, workspace: bot.workspace, computerUse: bot.computerUse && computerUseHere(this.ctx) /* LABIB */ };
   }
 
   async ask(a: AgentContext, question: string, options: string[], timeoutSec: number): Promise<{ answer: string | null }> {
@@ -726,7 +727,7 @@ export class AgentBridgeService {
     if (other && p.name !== undefined && p.name !== bot.name) changes.push({ label: 'Name', value: p.name, was: bot.name, grants: false });
     if (other && p.job !== undefined && p.job !== bot.job) changes.push({ label: 'Job', value: none(p.job), was: none(bot.job), grants: false });
     if (other && p.instructions !== undefined && p.instructions !== bot.instructions) changes.push({ label: 'Instructions', value: none(p.instructions), was: none(bot.instructions), grants: false });
-    if (p.computerUse === true && !bot.computerUse) changes.push({ label: 'Computer use', value: `On: this ${machineName(process.platform)}'s apps, mouse and keyboard`, was: 'Off', grants: true });
+    if (p.computerUse === true && !bot.computerUse) changes.push({ label: 'Computer use', value: this.ctx.deps.cloud ? 'On: the apps, mouse and keyboard of your own computer' /* LABIB */ : `On: this ${machineName(process.platform)}'s apps, mouse and keyboard`, was: 'Off', grants: true });
     const appsOn = appsTurnOn.filter((slug) => !appOn(bot, slug));
     if (appsOn.length) changes.push({ label: 'Apps', value: appsOn.map((slug) => this.ctx.s.composio.appName(slug)).join(', '), grants: true });
     // LABIB: a choice that asks the person less (Full access above all, as before) waits for their Allow; a stricter one doesn't
