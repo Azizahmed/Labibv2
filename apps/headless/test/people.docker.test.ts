@@ -79,6 +79,9 @@ out.coreUid = String(process.getuid());
 // the core's own hands: a path, and links an agent leaves for it
 out.may = { own: people.may('member:bo', '/workspace/bo/MEMORY.md', true), other: people.may('member:bo', '/workspace/ada/MEMORY.md'), otherNew: people.may('member:bo', '/workspace/ada/n/e/w', true), ownNew: people.may('member:bo', '/workspace/bo/n/e/w', true), core: people.may('member:bo', '/data/core/secret'), passwd: people.may('member:bo', '/etc/passwd'), passwdWrite: people.may('member:bo', '/etc/passwd', true) };
 sh('bo', 'cd /workspace/bo && mv MEMORY.md m && ln -s /workspace/ada/MEMORY.md MEMORY.md && ln -s /data/core/secret s && ln -s /data/core/people.json new && ln -s /workspace/ada dir && ln -s m mine && ln -s /etc/hostname host && ln -s /workspace/ada/newfile dangling && ln -s loop loop; ln -s /workspace/ada/MEMORY.md /tmp/out-of-tmp; ln -s /data/core /tmp/core');
+// a working folder somewhere else, made for one person
+mkdirSync('/data/home/work/bo/deep', { recursive: true }); for (const d of ['/data/home/work', '/data/home/work/bo', '/data/home/work/bo/deep']) people.own(d);
+people.keep('/data/home/work/bo', 'member:bo'); sh('bo', 'cd /data/home/work/bo/deep && ln -s /workspace/ada/MEMORY.md n && echo w > f && echo yes');
 const cb = (p) => new Promise((r) => fs.readFile(p, (e) => r(e ? e.code : 'ok')));
 out.links = {
   sync: code(() => readFileSync('/workspace/bo/MEMORY.md')), promise: await readFile('/workspace/bo/MEMORY.md').then(() => 'ok', (e) => e.code), callback: await cb('/workspace/bo/MEMORY.md'),
@@ -86,7 +89,7 @@ out.links = {
   write: code(() => writeFileSync('/workspace/bo/MEMORY.md', 'x')), dangling: code(() => writeFileSync('/workspace/bo/dangling', 'x')), deep: code(() => mkdirSync('/workspace/bo/dir/a/b', { recursive: true })), removes: code(() => fs.rmSync('/workspace/bo/dir/MEMORY.md')), moves: code(() => fs.renameSync('/workspace/bo/m', '/workspace/bo/dir/m')),
   stream: await new Promise((r) => { try { fs.createReadStream('/workspace/bo/MEMORY.md').on('error', (e) => r(e.code)).on('data', () => r('ok')); } catch (e) { r(e.code); } }),
   copies: code(() => fs.copyFileSync('/workspace/bo/MEMORY.md', '/data/core/copy')), secret: code(() => readFileSync('/workspace/bo/s')), list2: code(() => readFileSync('/workspace/bo/new')),
-  mine: code(() => readFileSync('/workspace/bo/mine')), host: code(() => readFileSync('/workspace/bo/host')), tmp: code(() => readFileSync('/tmp/out-of-tmp')), tmpCore: code(() => readFileSync('/tmp/core/secret')),
+  mine: code(() => readFileSync('/workspace/bo/mine')), host: code(() => readFileSync('/workspace/bo/host')), tmp: code(() => readFileSync('/tmp/out-of-tmp')), work: code(() => readFileSync('/data/home/work/bo/deep/n')), workOwn: code(() => readFileSync('/data/home/work/bo/deep/f')), tmpCore: code(() => readFileSync('/tmp/core/secret')),
   adaDirect: code(() => readFileSync('/workspace/ada/MEMORY.md')), coreDirect: code(() => readFileSync('/data/core/secret')), missing: code(() => readFileSync('/workspace/bo/none')), unlink: code(() => fs.unlinkSync('/workspace/bo/MEMORY.md')),
 };
 out.adaUntouched = readFileSync('/workspace/ada/MEMORY.md', 'utf8');
@@ -159,8 +162,8 @@ describe.skipIf(!ON)('a company\'s people, each a user of their own, in Docker',
     expect(out.noKey).toMatch(/without saying whose/);
     expect(out.preloadRan).toEqual(['4001']);
     expect(out.broken).not.toBe('ok');
-    const { mine, host, adaDirect, coreDirect, missing, unlink, ...led } = out.links;
-    expect({ mine, host, adaDirect, coreDirect, missing, unlink }).toEqual({ mine: 'ok', host: 'ok', adaDirect: 'ok', coreDirect: 'ok', missing: 'ENOENT', unlink: 'ok' });
+    const { mine, host, adaDirect, coreDirect, missing, unlink, workOwn, ...led } = out.links;
+    expect({ mine, host, adaDirect, coreDirect, missing, unlink, workOwn }).toEqual({ workOwn: 'ok', mine: 'ok', host: 'ok', adaDirect: 'ok', coreDirect: 'ok', missing: 'ENOENT', unlink: 'ok' });
     expect(Object.entries(led).filter(([, v]) => v !== 'EACCES')).toEqual([]);
     expect(text).toMatch(/AFTER labib-p001:labib-p001:2770 labib-p001:labib-p001:2770 labib-p001:labib-p001:6[46]0/);
   }, 300_000);

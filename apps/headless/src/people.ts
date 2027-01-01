@@ -59,8 +59,8 @@ export class People {
   private slots: Record<string, number>;
   private keys = new Map<string, string>();
   private byScope = new Map<string, string>();
-  /** the roots as they really are: none of them moves while the core runs */
   private hidden = false;
+  /** the roots as they really are: none of them moves while the core runs */
   private roots?: { bots: string; members: string; tmp: string; core: string[] };
   private readonly first: number;
   private readonly tmpRoot: string;
@@ -152,7 +152,7 @@ export class People {
    */
   own(path: string): void {
     const p = lexical(path, this.o.botsRoot, this.real().bots);
-    const place = this.placeOf(p) ?? this.tempPlace(p);
+    const place = this.placeOf(p);
     if (!place) { fs.lchownSync(path, this.o.shared.uid, this.o.shared.gid); return; }
     fs.lchownSync(path, place.uid, place.uid);
     for (let d = dirname(p); inside(d, place.at) && d !== place.at; d = dirname(d)) {
@@ -160,12 +160,6 @@ export class People {
       if (st.uid === place.uid || !st.isDirectory()) break;
       fs.lchownSync(d, place.uid, place.uid);
     }
-  }
-
-  private tempPlace(path: string): { at: string; uid: number } | undefined {
-    const at = dirname(path);
-    const uid = this.ownerNow(at);
-    return uid !== undefined && inside(at, this.tmpRoot) ? { at, uid: uid + this.first } : undefined;
   }
 
   /**
@@ -235,12 +229,17 @@ export class People {
     return (this.roots ??= { bots: realOr(this.o.botsRoot), members: realOr(this.o.membersDir), tmp: realOr(this.tmpRoot), core: this.o.coreDirs.map(realOr) });
   }
 
-  /** the person's place a real path is in, and whose it is */
+  /** the person's place a real path is in, and whose it is: the topmost folder that is a person's, wherever it is */
   private placeOf(path: string): { at: string; uid: number } | undefined {
-    for (const [root, depth] of [[this.real().bots, 1], [this.real().members, 2]] as const) {
-      if (!inside(path, root) || path === root) continue;
-      const at = join(root, ...path.slice(root.length + 1).split(sep).slice(0, depth));
-      try { const st = raw.lstatSync(at); if (isPerson(st.uid, this.first)) return { at, uid: st.uid }; } catch { /* not there */ }
+    if (this.real().core.some((d) => inside(path, d))) return undefined;
+    const steps: string[] = [];
+    for (let d = path; d !== dirname(d); d = dirname(d)) steps.push(d);
+    for (const at of steps.reverse()) {
+      try {
+        const st = raw.lstatSync(at);
+        if (st.isDirectory() && isPerson(st.uid, this.first)) return { at, uid: st.uid };
+        if (!st.isDirectory()) return undefined;
+      } catch { return undefined; }
     }
     return undefined;
   }
