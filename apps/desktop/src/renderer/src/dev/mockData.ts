@@ -107,7 +107,7 @@ export interface MockOptions {
   agents?: 'signin' | 'installing';
 }
 
-const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'browser' /* LABIB: the Browser tab */];
+const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser' /* LABIB: the Browser tab */];
 const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'photos', 'usage', 'instructions', 'storage', 'about', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'shares', 'folders']; // LABIB: `?settings=shares`, Settings › Shared pages; `?settings=folders`, the folders agents may use
 
 export function readOptions(): MockOptions {
@@ -415,6 +415,7 @@ export const computerStatus: ComputerStatus = {
 };
 
 const system: SystemInfo = {
+  rosterFolders: true, // LABIB: the real app always has sidebar sections, so the sample data shows them too
   groupPins: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
   dataDir: '/Users/sarthak/Library/Application Support/Labib',

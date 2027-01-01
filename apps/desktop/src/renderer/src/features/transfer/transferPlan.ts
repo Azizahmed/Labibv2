@@ -328,7 +328,7 @@ export interface TransferIo {
   /** the groups the cloud computer has now */
   cloudGroups?(): Promise<CloudBotRef[]>;
   /** makes a group there (`groups.create`): its id */
-  createGroup?(p: { name: string; botIds: string[]; leadId?: string }): Promise<{ id: string }>;
+  createGroup?(p: { name: string; botIds: string[]; leadId?: string; /* LABIB: no new sidebar section for a team that is only being copied */ noSection?: boolean }): Promise<{ id: string }>;
   /** the agent, model and effort its members answer it on (`groups.update`) */
   setGroupModel?(id: string, setup: { providerId: string; modelId?: string; effort?: string }): Promise<void>;
   /** a group's room on this Mac: each of its threads, oldest first, with all its messages (`groups.history`) */
@@ -497,7 +497,7 @@ async function runGroup(item: GroupPlanItem, get: () => ItemState, set: (p: Part
     const botIds = item.members.flatMap((m) => (ids.has(m.macBotId) ? [ids.get(m.macBotId)!] : []));
     const leadId = item.leadMacId ? ids.get(item.leadMacId) : undefined;
     try {
-      const made = await io.createGroup({ name: item.name, botIds, ...(leadId ? { leadId } : {}) });
+      const made = await io.createGroup({ name: item.name, botIds, ...(leadId ? { leadId } : {}), noSection: true /* LABIB: a copy reshuffles no sections */ });
       set({ groupId: made.id });
     } catch (e) {
       // the answer may be what failed: look before calling it a failure

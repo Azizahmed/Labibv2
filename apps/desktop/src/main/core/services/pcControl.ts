@@ -24,6 +24,8 @@ export interface PcSignHost {
   /** `names`: the agents using this computer now */
   show(o: { names: string[]; onStop: () => void }): void;
   hide(): void;
+  /** an agent's click is about to land at this screen point (as the computer backend gives it): the sign gets out of the way */
+  clear?(pt: { x: number; y: number }): Promise<void>;
 }
 
 interface Session { grant: string; agent: LinkAgent; lastAt: number; running: number }
@@ -59,6 +61,7 @@ export class PcControlService {
     let ask: string | undefined;
     const away = {
       stopped: () => this.stopped.has(req.grant),
+      aim: async (pt: { x: number; y: number }) => { await this.ctx.deps.pcSign?.clear?.(pt); },
       confirm: async (label: string) => { if (label === req.confirmed) return true; ask = label; return false; },
     };
     s.running++;

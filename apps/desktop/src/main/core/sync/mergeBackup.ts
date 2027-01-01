@@ -121,7 +121,7 @@ export async function bringBack(ctx: CoreCtx, path: string): Promise<{ agents: n
     const lead = now(group.leadId);
     if (!members.length || members.length < group.botIds.length) { if (members.length) failed.push(group.name); continue; }
     try {
-      const g = ctx.s.groups.create({ name: group.name, botIds: members, ...(lead && members.includes(lead) ? { leadId: lead } : {}) });
+      const g = ctx.s.groups.create({ name: group.name, botIds: members, ...(lead && members.includes(lead) ? { leadId: lead } : {}), noSection: true /* LABIB: the agents came back with the sections they had */ });
       back.groups.push(group.id);
       keep();
       ctx.s.groups.restore({ id: g.id, fromId: group.id, chats: chats.map((c) => ({ ...c, messages: c.messages.map((x) => ({ ...x, mentions: (x.mentions ?? []).map((id) => now(id)!), from: { ...x.from, ...(x.from.botId ? { botId: now(x.from.botId) } : {}) } })) })) });

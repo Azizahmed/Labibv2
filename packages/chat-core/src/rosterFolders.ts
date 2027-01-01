@@ -59,3 +59,51 @@ export function moveFolder(order: readonly string[], from: number, to: number): 
   out.splice(to > from ? to - 1 : to, 0, name);
   return out;
 }
+
+// LABIB: a team's members are filed in a section of the team's name; the team's own room is filed nowhere
+
+/** What to file for a team: the kept list as it becomes (absent: it stays), and the rows that go in `name`. */
+export interface TeamFiling { folders?: string[]; name: string; bots: string[]; groups: string[] }
+
+interface Team { name: string; botIds: readonly string[] }
+interface Filed { id: string; rosterFolder?: string }
+
+/** `Settings.rosterFolders` holds no more: a longer list is dropped whole when it is read */
+const KEPT_MAX = 200;
+
+/** A new team: its members go in the section of its name, made at the end when there is none. */
+export function newTeamFiling(kept: readonly string[] | undefined, team: Team): TeamFiling | null {
+  const wanted = cleanFolderName(team.name);
+  if (!wanted) return null;
+  const list = keptFolders(kept);
+  const have = list.find((n) => sameFolder(n, wanted));
+  if (have) return { name: have, bots: [...team.botIds], groups: [] };
+  if (list.length >= KEPT_MAX) return null;
+  return { folders: [...list, wanted], name: wanted, bots: [...team.botIds], groups: [] };
+}
+
+/**
+ * A team that changed, while the section of its old name is still kept: members added to it go in that section, and a
+ * new name takes the section along with everything in it. Where a section of the new name already shows, the members go
+ * in that one, and the old one goes once nothing is left in it. Nobody moves when a member leaves.
+ */
+export function changedTeamFiling(kept: readonly string[] | undefined, prev: Team, next: Team, rows: { bots: readonly Filed[]; groups: readonly Filed[] }): TeamFiling | null {
+  const list = keptFolders(kept);
+  const was = cleanFolderName(prev.name);
+  const at = list.findIndex((n) => sameFolder(n, was));
+  if (at < 0) return null;
+  const old = list[at]!;
+  const now = cleanFolderName(next.name);
+  const added = next.botIds.filter((id) => !prev.botIds.includes(id));
+  if (!now || now === was) return added.length ? { name: old, bots: added, groups: [] } : null;
+  const inOld = (r: Filed): boolean => !!r.rosterFolder && sameFolder(cleanFolderName(r.rosterFolder), old);
+  const taken = sameFolder(now, old) ? undefined : folderOrder(list, [...rows.bots, ...rows.groups].map((r) => r.rosterFolder)).find((n) => sameFolder(n, now));
+  if (!taken) {
+    const bots = [...new Set([...rows.bots.filter(inOld).map((b) => b.id), ...added])];
+    return { folders: list.map((n, i) => (i === at ? now : n)), name: now, bots, groups: rows.groups.filter(inOld).map((g) => g.id) };
+  }
+  const left = rows.groups.some(inOld) || rows.bots.some((b) => inOld(b) && !next.botIds.includes(b.id));
+  const folders = left ? list : list.filter((_, i) => i !== at);
+  if (!folders.some((n) => sameFolder(n, taken)) && folders.length < KEPT_MAX) folders.push(taken);
+  return { folders, name: taken, bots: [...next.botIds], groups: [] };
+}

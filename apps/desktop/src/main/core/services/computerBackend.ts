@@ -21,7 +21,7 @@ export interface WindowGeometry {
   browser: boolean;
 }
 /** One row of a window's element list as the bot reads it: the driver's number and token for it, and what it is. */
-export interface ElementRow { index: number; token: string; role: string; label: string; value: string }
+export interface ElementRow { index: number; token: string; role: string; label: string; value: string; /** LABIB: a password's field: its value is not told */ password?: boolean }
 /** A window's element list in parts (the `text` of a snapshot is made of them): what a later look is compared with. */
 export interface WindowList { title: string; app: string; rows: ElementRow[]; /** the text the window shows */ shown: string }
 export interface WindowSnapshot {
@@ -93,6 +93,8 @@ export interface ComputerBackend {
   /** App window snapshot for the agent: screenshot + element tokens (replaces that window's previous tokens). */
   windowSnapshot?(o: { pid: number; windowId: number; maxElements: number; maxWidth: number; timeoutMs?: number }): Promise<WindowSnapshot>;
   /** Picture of an app window for the live view; leaves the agent's element tokens alone. */
+  /** LABIB: a page's text fields tell their value (Windows), so typing into one can be checked (`ComputerService.typeInPage`) */
+  readonly readsBack?: boolean;
   windowShot?(o: { pid: number; windowId: number; maxWidth: number }): Promise<{ shot: Shot; target: ComputerTarget }>;
   /** Bring an app window to the front (so the user can watch the bot work in it). */
   raise?(pid: number, windowId: number): Promise<void>;

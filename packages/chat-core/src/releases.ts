@@ -19,6 +19,12 @@ export const RELEASES: readonly ReleaseNotes[] = [
         ar: { title: 'وكلاؤك يستخدمون تطبيقات كمبيوترك', description: 'فعّل الخيار من الإعدادات › استخدام الكمبيوتر. يستأذنك الوكيل أولا في كل محادثة، ويبقى زر الإيقاف على شاشتك أثناء عمله. ولم يعد الوكلاء يستخدمون تطبيقات على الكمبيوتر السحابي.' },
       },
       {
+        id: 'team-section',
+        title: 'A sidebar section for each new team',
+        description: 'When you make a team, its members go together under a section with the team’s name. Members you add later join them there.',
+        ar: { title: 'فاصل لكل فريق جديد', description: 'عند إنشاء فريق، يجتمع أعضاؤه في القائمة الجانبية تحت فاصل باسمه، وينضم إليهم من تضيفه لاحقا.' },
+      },
+      {
         id: 'stop-all-agents',
         title: 'Stop all agents',
         description: 'One button ends everything your agents are doing, and no automatic work starts until you start them again. You can also set a daily limit on automatic work.',

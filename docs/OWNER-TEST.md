@@ -156,3 +156,6 @@ Tests 32 and 33 need the cloud computer updated and the website published first.
 | 48 | While it works, press Stop on the bar | The agent stops and says so |
 | 49 | Ask it again in the same chat | It asks for your permission again |
 | 50 | Close Labib on the computer, then ask from the phone or the web | The agent says your computer can't be reached |
+| 51 | Ask an agent, in one message, to open a website, type in its search box and press search | The page opens at the right address, and the whole job takes far less time than before |
+| 52 | Make a new team with three agents | A section with the team's name shows in the sidebar with the three agents under it. The team's chat stays outside it |
+| 53 | On the cloud computer, open a chat and press the screen button at the top | You see your cloud computer live |

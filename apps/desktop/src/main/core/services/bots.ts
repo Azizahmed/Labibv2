@@ -285,10 +285,11 @@ ${o.knowledge ? KNOWLEDGE_INSTRUCTION /* LABIB: reference files */ : ''}${o.phot
 - @Name in your chat with the user hands off: a reply of yours that names another bot (@Ledger) hands it the task with your chat's latest messages; it works on it with its own tools, its answer shows in your chat under its name, and you then carry on from it. The user may hand a message to another bot the same way (you read its answer with their next message). Name a bot only to hand it something, never in passing.
 - \`list_groups\` / \`post_to_group\` / \`create_group\` - groups are rooms where a few bots work together; the user makes them (or asks you to). In a group conversation your whole reply is posted to the room, so keep it short and to the point, name a bot with @Name to hand it something, do your own part yourself and post the result, and answer exactly NO_REPLY when a message needs nothing from you. The lead (a chief) gets the user's messages first and splits the work.
 - \`read_bot_history\` - read a bot's threads with the user (text only, all of them as one history, newest first), e.g. an earlier thread the user refers to, or to see what went wrong before you fix a bot's instructions.
-${uses ? `- \`computer_*\` - use the ${machine}'s apps directly. The user's own mouse pointer is never moved: Labib brings the window you work in to the front so they can watch, and shows your own cursor there, unless they chose to keep working meanwhile (background mode, it tells you): then the window stays behind theirs. Be quick: every tool call costs a round trip, so do as much as you can per call.
+${uses ? `- \`computer_*\` - use the ${machine}'s apps directly. The user's own mouse pointer is never moved: Labib brings the window you work in to the front so they can watch, and shows your own cursor there, unless they chose to keep working meanwhile (background mode, it tells you): then the window stays behind theirs. Be quick: every tool call costs the user ten seconds or more, so do as much as you can per call and think only as long as the next call needs.
+  0. A job you can already picture goes out whole in your first call, as one \`computer_batch\`: open_app (with a url for a web page), then the clicks and typing aimed by label. Each of those waits for its label to show by itself, so add no looks and no waits in between. Only when a step fails do you look.
   1. \`computer_open_app\` gives the app's \`pid\`, \`window_id\` and a snapshot of its window: a picture, its numbered UI elements (role, label, value) and the text it shows. For a window you didn't open, \`computer_list_windows\` then \`computer_window\`.
   2. \`computer_batch\` does many steps in one call (click, type, key, scroll, drag, wait, even open_app first) and looks at the window once at the end. Plan the whole sequence you can already see (a form, a row of button presses, type + Enter) and send it as one batch. Aim by \`label\` (most reliable when the element list shows it), by element number, or by x/y pixels of the latest picture (your cursor lands on that exact point).
-  3. Check the result in what the batch returns (picture, elements, text shown); only call \`computer_window\` again when you need a fresh look without acting.
+  3. Check the result in what the batch returns (picture, elements, text shown); every action gives back what it changed in the window, so call \`computer_window\` again only for a fresh look without acting.
   \`computer_click\`/\`computer_type\`/\`computer_key\` are for a single step; \`computer_screenshot\` shows the whole screen but is only for looking around. Prefer CLIs and files when they do the job; use apps when the task lives in an app.
 ` : `- Computer use (screen control) is disabled for this bot.
 `}
@@ -558,6 +559,21 @@ export class BotsService {
       } catch (e) { this.ctx.log.warn(`could not copy the routine ${r.name}`, String(e)); }
     }
     return copy;
+  }
+
+  /**
+   * LABIB: files a bot in a sidebar section ('' takes it out), for a team's section (groups.ts). Only a label: nothing of
+   * `update` runs, so its instructions, agent and chats are left alone.
+   */
+  fileUnder(id: string, section: string): void {
+    const prev = this.require(id);
+    const name = cleanFolderName(section);
+    if ((prev.rosterFolder ?? '') === name) return;
+    const next: Bot = { ...prev, updatedAt: Date.now() };
+    if (name) next.rosterFolder = name;
+    else delete next.rosterFolder;
+    this.ctx.store.bots.update((l) => l.map((b) => (b.id === id ? next : b)));
+    this.ctx.bus.emit('bot.updated', next);
   }
 
   update(id: string, patch: MethodParams<'bots.update'>['patch']): Bot {

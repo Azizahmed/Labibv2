@@ -38,18 +38,29 @@ a:hover{background:#c22e24}a:active{background:#a9261d}
 </style></head><body><main role="status"><i></i><span>${esc(w.line)}</span><a href="${STOP_URL}" draggable="false">${esc(w.stop)}</a></main></body></html>`;
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+/** Where the sign lies on the screen: in the middle of its top edge, or of its bottom one. */
+export const pcSignBounds = (area: Box, width: number, low: boolean): Box => ({
+  x: Math.round(area.x + (area.width - width) / 2), y: low ? area.y + area.height - TOP_GAP - HEIGHT : area.y + TOP_GAP, width, height: HEIGHT,
+});
+/** Is this point under the sign, or right beside it? */
+export const pcSignCovers = (b: Box, pt: { x: number; y: number }): boolean => pt.x >= b.x - 8 && pt.x <= b.x + b.width + 8 && pt.y >= b.y - 8 && pt.y <= b.y + b.height + 8;
+
 export function createPcSignHost(): PcSignHost {
   let win: BrowserWindow | null = null;
   let onStop: (() => void) | null = null;
   let names: string[] = [];
   /** what the window shows, so a step of the same agent doesn't draw it again */
   let drawn = '';
+  /** at the top of the screen, or at its bottom while an agent works under the top one */
+  let low = false;
+  let wide = 200;
 
   const place = (width: number): void => {
     if (!win || win.isDestroyed()) return;
     const { workArea } = screen.getPrimaryDisplay();
-    const wide = Math.min(Math.max(200, width), WIDEST, workArea.width - 40);
-    win.setBounds({ x: Math.round(workArea.x + (workArea.width - wide) / 2), y: workArea.y + TOP_GAP, width: wide, height: HEIGHT });
+    wide = Math.min(Math.max(200, width), WIDEST, workArea.width - 40);
+    win.setBounds(pcSignBounds(workArea, wide, low));
   };
 
   const draw = (): void => {
@@ -85,7 +96,18 @@ export function createPcSignHost(): PcSignHost {
 
   return {
     show(o) { names = o.names; onStop = o.onStop; draw(); },
+    async clear(at) {
+      if (!win || win.isDestroyed() || !win.isVisible()) return;
+      // Windows gives physical pixels, the window's bounds are in the display's own scale
+      const pt = process.platform === 'win32' ? screen.screenToDipPoint({ x: Math.round(at.x), y: Math.round(at.y) }) : at;
+      if (!pcSignCovers(win.getBounds(), pt)) return;
+      low = !low;
+      place(wide);
+      // the system has the window where it is now before the click goes out
+      await new Promise((r) => setTimeout(r, 40));
+    },
     hide() {
+      low = false;
       names = [];
       onStop = null;
       drawn = '';

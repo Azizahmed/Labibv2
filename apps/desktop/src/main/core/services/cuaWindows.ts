@@ -201,14 +201,19 @@ export function staleToken(e: unknown): boolean {
   return err?.code === 'stale_element_token' || /element_token is stale/i.test(err?.message ?? '');
 }
 
+/** LABIB: Cua's word that the window lost the front before the input went out: nothing was sent, so it may be sent again. */
+export const lostFront = (r: { errorCode?: string; text?: string }): boolean =>
+  (r.errorCode === 'foreground_unavailable' || !!r.text?.startsWith('foreground_unavailable')) && /nothing was done/i.test(r.text ?? '');
+
 /**
  * Cua's other way of refusing background input on Windows: the point is covered by another window, so input posted
  * there can't reach it (`background_occluded`; nothing was sent). It climbs to the foreground like `background_unavailable`.
+ * LABIB: cua-driver 0.91 says `target_occluded` for the same thing: unknown here, every such click failed for the agent.
  */
+const COVERED = ['background_occluded', 'target_occluded'];
 export function coveredInBackground(r: unknown): boolean {
-  const code = 'background_occluded';
-  if (r instanceof Error) return (r as Error & { code?: string }).code === code || r.message.includes(code);
+  if (r instanceof Error) return COVERED.some((code) => (r as Error & { code?: string }).code === code || r.message.includes(code));
   if (!r || typeof r !== 'object') return false;
   const res = r as { errorCode?: string; structuredJson?: string };
-  return res.errorCode === code || (res.structuredJson ?? '').includes(`"code":"${code}"`);
+  return COVERED.some((code) => res.errorCode === code || (res.structuredJson ?? '').includes(`"code":"${code}"`));
 }
