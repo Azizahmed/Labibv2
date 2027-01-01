@@ -165,6 +165,9 @@ describe('invites and members', () => {
     expect((await h.call('POST', `/v1/teams/${id}/billing/change-plan`, { token: bob, body: { plan: 'business', interval: 'monthly' } })).json.error.code).toBe('not_admin');
     expect((await h.call('GET', `/v1/teams/${id}/computer/backups`, { token: bob })).json.error.code).toBe('not_admin');
     expect((await h.call('POST', `/v1/teams/${id}/computer/repair`, { token: bob, body: { kind: 'update' } })).json.error.code).toBe('not_admin');
+    // the one screen of the company's computer: whoever holds it acts there as the computer itself
+    expect((await h.call('POST', `/v1/teams/${id}/computer/desktop`, { token: bob, body: {} })).json.error.code).toBe('not_admin');
+    expect((await h.call('POST', `/v1/teams/${id}/computer/desktop`, { token: alice, body: {} })).status).toBe(200);
     // a member sees the list, read only
     expect(await team(h, bob, id)).toMatchObject({ role: 'member', canManage: false });
     const stranger = await h.signIn('stranger@else.test');

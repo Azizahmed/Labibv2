@@ -307,12 +307,12 @@ function send(res: ServerResponse, [status, body]: Reply): void {
 
 /**
  * The gateway's `edge`: `/control/*` for the backend, and the desktop's VNC socket (`/websockify?token=`, the signed link
- * `POST /control/desktop` made) bridged to Xvnc on localhost, which is what noVNC speaks to.
+ * `POST /control/desktop` made) bridged to Xvnc's socket file (or its port on localhost), which is what noVNC speaks to.
  */
-export function controlEdge(api: ControlApi, o: { vncPort: number; voxlPort?: number; log: Logger }): GatewayEdge {
+export function controlEdge(api: ControlApi, o: { vncPort: number; vncSocket?: string; voxlPort?: number; screenKeyFile?: string; log: Logger }): GatewayEdge {
   const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 4 * 1024 * 1024 });
   // voxl's page and stream under `/screen/` (screen.ts), when the computer runs voxl
-  const screen = o.voxlPort ? screenProxy({ port: o.voxlPort, valid: (t) => api.screenTokenValid(t), log: o.log }) : null;
+  const screen = o.voxlPort ? screenProxy({ port: o.voxlPort, keyFile: o.screenKeyFile, valid: (t) => api.screenTokenValid(t), log: o.log }) : null;
   const sockets = new Set<WebSocket>();
 
   const serve = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<void> => {
@@ -348,7 +348,7 @@ export function controlEdge(api: ControlApi, o: { vncPort: number; voxlPort?: nu
       }
       wss.handleUpgrade(req, socket, head, (ws) => {
         sockets.add(ws);
-        const vnc = netConnect(o.vncPort, '127.0.0.1');
+        const vnc = o.vncSocket ? netConnect(o.vncSocket) : netConnect(o.vncPort, '127.0.0.1');
         const done = (): void => { sockets.delete(ws); vnc.destroy(); try { ws.close(); } catch { /* gone */ } };
         vnc.on('data', (d) => { if (ws.readyState === ws.OPEN) ws.send(d, { binary: true }); });
         vnc.on('error', (e) => { o.log.warn('desktop: the screen is unreachable', errMsg(e)); done(); });

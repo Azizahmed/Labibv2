@@ -190,7 +190,7 @@ else works as before: signing in, its own computer, a team it is already on. Two
 | `POST /v1/computer/pair` | S | `CloudPairRequestSchema` (`cloud.ts:551`): `{ device, role?: 'owner'\|'full', identity? }` | `CloudPairResponseSchema` (`cloud.ts:552`): `{ code, hosts[], port, hostName, key, url, role, expiresAt, replaced? }` | `pair`, `cloudApi.ts:146`; `cloudAccount.ts:700` |
 | `GET /v1/computer/devices` | S | - | `CloudPairedDevicesSchema` (`cloud.ts:535`): `{ devices[], max: 3 }` | `pairedDevices`, `cloudApi.ts:152` |
 | `POST /v1/computer/devices/remove` | S | `{ id }` (`cloud.ts:537`) | `CloudPairedDevicesSchema` | `removePairedDevice`, `cloudApi.ts:155` |
-| `POST /v1/computer/desktop` | S | `{}` | `CloudDesktopLinkSchema` (`cloud.ts:569`): `{ websocketUrl, expiresAt, pageUrl? }` (60 s; Labib's `pageUrl` is the high-definition view, voxl's page under `/screen/` signed for 8 hours, present only when the computer runs voxl and only as https). No `url` property: no page for a browser (`cloudAccount.test.ts`) | `desktopLink`, `cloudApi.ts:157` |
+| `POST /v1/computer/desktop` | S (owner; a team's admins) | `{}` | `CloudDesktopLinkSchema` (`cloud.ts:569`): `{ websocketUrl, expiresAt, pageUrl? }` (60 s; Labib's `pageUrl` is the high-definition view, voxl's page under `/screen/` signed for 8 hours, present only when the computer runs voxl and only as https). No `url` property: no page for a browser (`cloudAccount.test.ts`) | `desktopLink`, `cloudApi.ts:157` |
 | `GET /v1/computer/notices?after=<seq>&kinds=<kind,…>` | S | query `after` >= 0; `kinds`: the newer kinds this app can read (`out_of_memory`), left out by older apps, which then don't get them | `CloudNoticesSchema` (`cloud.ts:581`): `{ seq, items[] }`, names and kinds only, never text | `notices`, `cloudApi.ts:158`; only when the overview's `noticeSeq` moved |
 | `GET /v1/computer/access-log` | S | - | `CloudAccessLogSchema` (`cloud.ts:586`): `{ items: [{ at, action, actor: system\|user\|support, reason? }] }`, newest first | `cloudApi.ts:159` |
 | `POST /v1/computer/export-start` | S | `{}` | `CloudComputerSchema`. Wakes a live computer for "Download my agents and files". One stopped by its plan (`on-hold`, `export-only`) is opened for the copy only: `copy.state` goes `starting` → `ready`, its owner pairs and downloads, nothing runs on it, and it closes when unused (6 hours at most). Refused for a team member who isn't an admin | `cloudApi.ts:161` |
@@ -225,7 +225,7 @@ answer is dropped. The panel takes a model only when, besides, every price OpenC
 While a deletion waits, checkouts, plan changes and voice hours answer `conflict` (409); everything else works. Once it is done every session answers 401, and the same email makes a new account.
 
 Every computer route (`/computer...`) also exists under `/v1/teams/:id/computer...` for a team's shared computer: any member may use it, only
-admins `backups` and `repair`; a non-member gets 404 `not_found`. `devices` on a team's computer lists and removes only the caller's own devices.
+admins `desktop`, `backups` and `repair`; a non-member gets 404 `not_found`. `devices` on a team's computer lists and removes only the caller's own devices.
 The pairing role on a team follows the person's role (admin -> `owner`, member -> `full`); the request's `role` is not sent there.
 
 Notes on **state refusals**. `usable()` in `labib/server/src/services/computers.ts` gives the refusal `requireMode` gave in the fake: no plan or deleted ->

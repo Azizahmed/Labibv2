@@ -134,12 +134,14 @@ export class TeachService {
     return structuredClone(this.session);
   }
 
-  async start(botId: string, name: string, goal: string): Promise<TeachSession> {
+  // LABIB: `describe`: nothing is recorded, the person wrote the steps (an employee on a company's computer)
+  async start(botId: string, name: string, goal: string, o: { describe?: boolean } = {}): Promise<TeachSession> {
     if (this.session && (this.session.status === 'recording' || this.session.status === 'summarizing')) throw new RpcError('busy', 'A teach session is already in progress');
     this.ctx.s.bots.require(botId);
     if (!name.trim()) throw new RpcError('invalid_params', 'Give the skill a name');
     this.events = [];
     this.session = { id: newId('teach'), botId, name: name.trim(), goal, status: 'recording', startedAt: Date.now(), stepCount: 0 };
+    if (o.describe) return this.summarize(true); // LABIB
     const helper = this.ctx.s.computer.helper();
     if (helper) {
       try {

@@ -6,9 +6,9 @@ import { Button, Icon, Spinner } from '../../components/ui';
 import { call, openThread } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
 import { setState, useStore } from '../../lib/store';
-import { activeComputer } from '../../lib/gateway';
 import { openCloudDesktop, useCloudDesktop } from '../cloud/DesktopView';
 import { useCloudLink } from '../cloud/cloudClient';
+import { cloudScreenNow } from '../cloud/screenAccess'; // LABIB
 import { t as say, tn as sayN } from '../../lib/i18n'; // LABIB: the banner in the interface's language (labib.app.teach.*)
 
 const VISIBLE: TeachSession['status'][] = ['recording', 'summarizing', 'done', 'error'];
@@ -44,7 +44,7 @@ function Recording({ t }: { t: TeachSession }) {
         <span className="shrink-0 text-muted">· {sayN('labib.app.teach.steps', t.stepCount)}</span>
         <span className="shrink-0 font-mono text-note text-muted tabular-nums">· {clock(now - t.startedAt)}</span>
       </div>
-      {activeComputer() === 'cloud' && !useCloudDesktop.getState().open ? <Button size="sm" variant="secondary" onClick={() => openCloudDesktop(useCloudLink.getState().team, { teach: true })}>{say('labib.app.teach.showScreen')}</Button> : null}
+      {cloudScreenNow() /* LABIB */ && !useCloudDesktop.getState().open ? <Button size="sm" variant="secondary" onClick={() => openCloudDesktop(useCloudLink.getState().team, { teach: true })}>{say('labib.app.teach.showScreen')}</Button> : null}
       {/* LABIB: in the interface's language */}
       <Button size="sm" variant="ghost" loading={busy === 'cancel'} disabled={busy !== null} onClick={() => void stop(true)}>{say('labib.app.teach.cancel')}</Button>
       <Button size="sm" variant="primary" loading={busy === 'stop'} disabled={busy !== null} onClick={() => void stop(false)}>{say('labib.app.teach.stopLearn')}</Button>

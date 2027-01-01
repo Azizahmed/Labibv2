@@ -67,6 +67,18 @@ const withPages = <T extends { messages: Message[] }>(s: CoreCtx['s'], r: T): T 
 /** LABIB: who a live call is for: the device that started it (and on a team's computer, its member) */
 const liveCaller = (cx: CallCtx): LiveCaller => ({ via: cx.role === 'owner' ? 'desktop' : 'mobile', deviceId: cx.deviceId, ...(cx.member ? { member: cx.member } : {}) });
 
+/**
+ * LABIB: a company's computer has one screen for everyone, and whoever holds it acts there as the computer itself (its
+ * programs, its browser's sign-ins): the admins', who pair as owners. An employee's window or phone neither sees it nor
+ * touches it; their agents have no use for it.
+ */
+const SHARED_SCREEN_METHODS = new Set<MethodName>([
+  'computer.screenshot', 'computer.act', 'computer.batch', 'computer.setLiveView', 'computer.watch', 'computer.liveAck', 'computer.liveKey',
+  'computer.control', 'computer.liveInput', 'computer.requestPermissions', 'computer.openSettings', 'teach.input',
+]);
+/** an employee's own device on a company's computer (an admin's pairs as an owner) */
+const employee = (cx: CallCtx): boolean => !!cx.member && cx.role !== 'owner' && cx.role !== 'agent';
+
 type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
 export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => MethodResult<M> | Promise<MethodResult<M>> };
 
@@ -170,6 +182,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   // LABIB: workspaces are the owner's, on the computer or a full phone: never a limited device's, a bot's or a team member's
   // (and so is copying a bot into another of them)
   if ((method.startsWith('workspaces.') || method === 'bots.copyToWorkspace') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
+  // LABIB: the company's shared screen is its admins'
+  if (employee(cx) && SHARED_SCREEN_METHODS.has(method)) throw new RpcError('forbidden', 'Only the company’s admins can open its shared computer’s screen.');
   // LABIB: an hour of spoken replies is bought on the owner's own account: the owner, on the computer or a full phone
   if (method === 'voice.allowance.buy' && ((cx.role !== 'owner' && cx.role !== 'full') || cx.member)) deny();
   // LABIB: the account pool (contract 4): on a team's computer each member's accounts are their own (the owner's
@@ -760,10 +774,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // a limited device and a bot never (LIMITED_ALLOWED and AGENT_ALLOWED leave it out)
     'skills.install': (p) => installSkill(ctx, p),
     'skills.getShared': (p) => s.botBundle.sharedSkill(p.name),
-    'teach.start': (p) => s.teach.start(p.botId, p.name, p.goal),
+    // LABIB: an employee describes the steps instead: recording them is done on the shared screen
+    'teach.start': (p, cx) => s.teach.start(p.botId, p.name, p.goal, { describe: employee(cx) }),
     'teach.stop': (p) => s.teach.stop(p.id, p.cancel),
     'teach.status': () => s.teach.status(),
-    'teach.support': () => s.teach.support(),
+    'teach.support': (_p, cx) => (employee(cx) ? { recording: false } : s.teach.support()), // LABIB
     'teach.input': (p) => s.teach.viewerInput(p),
 
     'routines.list': () => s.routines.list(),

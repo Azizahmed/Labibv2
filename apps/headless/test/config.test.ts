@@ -31,6 +31,14 @@ describe('the configuration', () => {
     expect(c).toMatchObject({ port: 4000, systemDir: '/var/lib/labib', display: ':3', vncPort: 5903, maxLiveSessions: 5, revision: 7, wakeReason: 'telegram', publicUrl: 'https://x.sandbox.cranl.net', hostName: 'Labib of Aziz', quiet: true });
   });
 
+  it('takes the screen’s private doors when the image names them, and none otherwise', () => {
+    const env = { LABIB_CLOUD_CONTROL_TOKEN: TOKEN };
+    expect(parseConfig(ARGS, { ...env, LABIB_VNC_SOCKET: '/run/labib/vnc.sock', LABIB_SCREEN_KEY_FILE: '/run/labib/screen.key' }, '/x')).toMatchObject({ vncSocket: '/run/labib/vnc.sock', screenKeyFile: '/run/labib/screen.key' });
+    const plain = parseConfig(ARGS, env, '/x');
+    expect(plain.vncSocket).toBeUndefined();
+    expect(plain.screenKeyFile).toBeUndefined();
+  });
+
   it('refuses a start it cannot do: no folders, no or a weak control token, a port or address that is not one', () => {
     const env = { LABIB_CLOUD_CONTROL_TOKEN: TOKEN };
     expect(() => parseConfig(['--bots', '/w'], env, '/x')).toThrow(/--data/);

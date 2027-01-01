@@ -1137,7 +1137,7 @@ export class Gateway {
    * it is (no encode). A link too far behind skips the frame.
    */
   private broadcastFrame(e: BusEvent, only?: Conn): void {
-    const frame = e.payload as { data: string; mimeType: string; width: number; height: number };
+    const frame = e.payload as { data: string; mimeType: string; width: number; height: number; threadId?: string };
     const byTier = new Map<number, string>();
     const rawFor = (tier: number): string => {
       let raw = byTier.get(tier);
@@ -1150,6 +1150,7 @@ export class Gateway {
     };
     for (const c of only ? [only] : this.conns) {
       if (!c.authed || c.role === 'agent' || c.ws.readyState !== WebSocket.OPEN) continue;
+      if (!seesEvent(this.ctx, e.event, { threadId: frame.threadId }, this.callerOfConn(c))) continue; // LABIB: never a colleague's chat's picture
       const tier = nextTier(c.link, c.ws.bufferedAmount, liveModeFor(c.route));
       if (tier !== null) this.deliver(c, rawFor(tier === 0 && c.link.local ? -1 : tier), e);
     }

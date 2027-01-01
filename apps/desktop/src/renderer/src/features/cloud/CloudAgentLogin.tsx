@@ -28,7 +28,8 @@ import { thisMachineWords } from './thisComputer';
  * - Claude Code: "Paste a sign-in token": `claude setup-token` runs in Terminal on this Mac, the token is pasted here
  *   and saved on the cloud computer only (`providers.setKeys`, owner only, over the end-to-end channel);
  * - any agent: "Sign in on its desktop": its login runs on the cloud (a terminal or the cloud's browser) and Open
- *   desktop shows it; the last resort.
+ *   desktop shows it; the last resort. LABIB: a person's own computer only: on a company's each person's sign-in runs as
+ *   them, and the shared screen takes none of it.
  */
 
 /** a login with no link or code by then is one that only asks on the computer's own screen */
@@ -124,6 +125,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
   const [pasted, setPasted] = useState('');
   const [sending, setSending] = useState(false);
   const [copied, setCopied] = useState(false);
+  const onScreen = useCloudLink((s) => !s.team); // LABIB: never on a company's shared screen
   /** the browser on this Mac is out on the sign-in (`relay`), or couldn't be (its words) */
   const [relay, setRelay] = useState<{ state: 'open' | 'finishing' | 'failed'; message?: string } | null>(null);
   /** the person asked for the code or address route instead of the browser */
@@ -253,7 +255,7 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
           <div className="flex items-center gap-2">
             {here
               ? <Button size="sm" variant="outline" icon={Terminal} onClick={() => { close(); void signInInTerminal(p, method); }}>{t('labib.agentLogin.useTerminal', { terminal: iso(TERMINAL) })}</Button>
-              : <Button size="sm" variant="outline" onClick={() => { close(); void signInOnDesktop(p, p.authMethods.find((m) => !m.vars?.length)); }}>{t('labib.agentLogin.onItsScreen')}</Button>}
+              : onScreen ? <Button size="sm" variant="outline" onClick={() => { close(); void signInOnDesktop(p, p.authMethods.find((m) => !m.vars?.length)); }}>{t('labib.agentLogin.onItsScreen')}</Button> : null /* LABIB */}
             <Button size="sm" variant="ghost" onClick={() => setSilent(false)}>{t('labib.agentLogin.keepWaiting')}</Button>
           </div>
         </div>
@@ -316,6 +318,7 @@ export async function signInOnDesktop(p: Provider, m: AuthMethod | undefined): P
  */
 export function CloudLoginButton({ provider: p, variant, onKeys }: { provider: Provider; variant: ButtonVariant; onKeys: (m: AuthMethod) => void }) {
   const [dialog, setDialog] = useState<'claude' | 'device' | null>(null);
+  const company = useCloudLink((s) => s.computer === 'cloud' && !!s.team); // LABIB
   const base = providerBase(p.id);
   const keyLogins = p.authMethods.filter((m) => m.vars?.length && !m.vars.some((v) => v.name === CLAUDE_TOKEN_VAR));
   const device = base === 'codex' ? p.authMethods.find((m) => /device/i.test(`${m.id} ${m.name}`)) : undefined;
@@ -329,7 +332,7 @@ export function CloudLoginButton({ provider: p, variant, onKeys }: { provider: P
       {dialog === 'device' ? <DeviceLoginDialog provider={p} method={device} others={others} onClose={() => setDialog(null)} /> : null}
     </>
   );
-  if (deviceSignIn(p)) {
+  if (deviceSignIn(p) || (company && !keyLogins.length)) {
     return (
       <>
         <Button size="sm" variant={variant} icon={LogIn} onClick={() => setDialog('device')}>{t('labib.agent.logIn')}</Button>
@@ -339,7 +342,7 @@ export function CloudLoginButton({ provider: p, variant, onKeys }: { provider: P
   }
   const items: MenuItem[] = [
     ...keyLogins.map((m): MenuItem => { const w = authMethodWords(m); return { label: w.name, icon: KeyRound, ...(w.hint ? { hint: w.hint } : {}), onSelect: () => onKeys(m) }; }),
-    { label: t('labib.agentLogin.onDesktop'), icon: Monitor, hint: t('labib.agentLogin.onDesktopHint'), onSelect: () => void signInOnDesktop(p, p.authMethods.find((m) => !m.vars?.length)) },
+    ...(company ? [] : [{ label: t('labib.agentLogin.onDesktop'), icon: Monitor, hint: t('labib.agentLogin.onDesktopHint'), onSelect: () => void signInOnDesktop(p, p.authMethods.find((m) => !m.vars?.length)) }]),
   ];
   return (
     <>

@@ -30,7 +30,9 @@ Build from the repository root: `docker build -f labib/images/computer/Dockerfil
 
 The one port the sandbox publishes is the headless core's (`LABIB_CLOUD_PORT`): the end-to-end channel (`/secure`), Telegram's
 webhooks, `/api/health`, the backend's `/control/*` (token-checked) and the desktop's screen socket (`/websockify`, signed link).
-Xvnc listens on localhost only. `labib-computer` gives the `LABIB_*` variables (the control and backend tokens) to the headless
+The screen has no open door inside the machine either, because a company's people share it: the X display takes `labib` and
+`labib-core` alone (a cookie file, then `xhost` by name), its VNC side is a socket file (`/run/labib/vnc.sock`, 0600), and
+voxl asks for a key made at every start (`/run/labib/screen.key`) that the core adds. `labib-computer` gives the `LABIB_*` variables (the control and backend tokens) to the headless
 core alone, which then removes the tokens from its own environment so the agents never inherit them.
 
 Open questions for CranL (PLAN section 7): whether sandboxes run in riyadh-1, can run a desktop (Xvnc), can stay up

@@ -36,8 +36,12 @@ export interface HeadlessConfig {
   /** Xvnc's display (`:1`) and the port it listens on (5900 + n) on localhost */
   display: string;
   vncPort: number;
+  /** Xvnc's socket file, where it listens on one instead of a port (the image: nobody else on the machine opens it) */
+  vncSocket?: string;
   /** voxl's port on localhost (the high-definition screen, `/screen/`); 0: none */
   voxlPort: number;
+  /** the file with the key voxl asks for (the image makes a new one at every start) */
+  screenKeyFile?: string;
   maxLiveSessions: number;
   /** the image's revision (`Fix your computer`: the backend compares it with its own) */
   revision: number;
@@ -83,6 +87,8 @@ deleted, how the image's start script hands them over without leaving them in th
   LABIB_CLOUD_PUBLIC_URL     the public address, if known before the bootstrap
   LABIB_DISPLAY              the X display Xvnc serves (default :1)
   LABIB_VNC_PORT             Xvnc's port (default 5900 + the display number)
+  LABIB_VNC_SOCKET           Xvnc's socket file, when it listens on one instead of the port
+  LABIB_SCREEN_KEY_FILE      the file with the key voxl asks for, when it asks for one
   LABIB_MAX_SESSIONS         agent sessions kept up at once (default 3)
   LABIB_IMAGE_REVISION       the image's revision (default 1)
   LABIB_WAKE_REASON          why it started (boot, routine, telegram, client, backend, update, export)
@@ -155,7 +161,9 @@ export function parseConfig(argv: string[], env: Record<string, string | undefin
     publicUrl: (env.LABIB_CLOUD_PUBLIC_URL ?? '').replace(/\/+$/, ''),
     display,
     vncPort: int(env.LABIB_VNC_PORT, 'LABIB_VNC_PORT', 5900 + displayNum, 1),
+    ...(env.LABIB_VNC_SOCKET ? { vncSocket: env.LABIB_VNC_SOCKET } : {}),
     voxlPort: int(env.LABIB_VOXL_PORT, 'LABIB_VOXL_PORT', 7900, 0),
+    ...(env.LABIB_SCREEN_KEY_FILE ? { screenKeyFile: env.LABIB_SCREEN_KEY_FILE } : {}),
     maxLiveSessions: int(env.LABIB_MAX_SESSIONS, 'LABIB_MAX_SESSIONS', 3, 1),
     revision: int(env.LABIB_IMAGE_REVISION, 'LABIB_IMAGE_REVISION', 1),
     hostName: env.LABIB_HOST_NAME || 'Labib Cloud',

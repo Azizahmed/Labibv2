@@ -109,7 +109,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     // a bot's cards in the chat (show_component), as on the desktop
     genui: (ctx) => genuiFromCore(ctx),
     // the screen for live view comes from Xvnc on this machine; input and computer use go through Cua on X11
-    liveScreen: xvncScreen({ port: cfg.vncPort, log: (m) => o.log.debug(m) }),
+    liveScreen: xvncScreen({ port: cfg.vncPort, ...(cfg.vncSocket ? { path: cfg.vncSocket } : {}), log: (m) => o.log.debug(m) }),
     importCua,
     // Slack, Discord, WhatsApp and Teams beside Telegram: the cloud computer has the public address WhatsApp and Teams need
     chatChannels: (ctx) => createChatChannels(ctx),

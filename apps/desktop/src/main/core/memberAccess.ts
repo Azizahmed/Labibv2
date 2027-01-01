@@ -284,6 +284,8 @@ export function seesEvent(ctx: CoreCtx, event: string, payload: unknown, caller:
   const r = rec(payload);
   // a stored file: the chat it belongs to (one of no chat, a bot's export or an upload, goes to whoever asked for it)
   if (event === 'file.created' || event === 'file.updated' /* LABIB */) return seesThread(ctx, r ? ctx.s.files.getRecord(String(r.id))?.threadId ?? str(r.threadId) /* LABIB: a deleted page has no record any more */ : undefined, caller);
+  // LABIB: a picture of the shared screen that no chat asked for is the admins' alone
+  if (event === 'computer.frame' && !str(r?.threadId)) return isAdmin(caller);
   if (event === 'liveCall.event') return seesThread(ctx, (ctx.s as DynServices).liveCall?.threadOfCall(String(r?.callId ?? '')), caller);
   return seesItem(ctx, EVENT_KIND[event] ?? 'item', payload, caller);
 }
