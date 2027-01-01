@@ -86,7 +86,7 @@ RUN apt-get update -qq \
  && pdftotext -v 2>&1 | head -1
 COPY --from=weavon /out/ /opt/labib/weavon/
 COPY labib/packages/doc-output/bin/labib-doc.mjs /opt/labib/doc/bin/
-COPY labib/packages/doc-output/src/cli.mjs labib/packages/doc-output/src/ooxml.mjs labib/packages/doc-output/src/zip.mjs /opt/labib/doc/src/
+COPY labib/packages/doc-output/src/cli.mjs labib/packages/doc-output/src/business.mjs labib/packages/doc-output/src/ooxml.mjs labib/packages/doc-output/src/zip.mjs /opt/labib/doc/src/
 COPY labib/packages/doc-output/filters/labib-direction.lua labib/packages/doc-output/filters/labib-html.lua labib/packages/doc-output/filters/labib-read.lua /opt/labib/doc/filters/
 COPY labib/packages/doc-output/templates/labib.html /opt/labib/doc/templates/
 COPY labib/packages/doc-output/reference/labib-ar.docx labib/packages/doc-output/reference/labib-en.docx /opt/labib/doc/reference/

@@ -5,6 +5,7 @@ import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display fac
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
 import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
+import { cronWords } from '../routines/routineWords'; // LABIB
 import { Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Icon, Tooltip, cn } from '../../components/ui';
 import { escapeClosesPage } from '../../components/layout/pageEscape';
@@ -525,7 +526,7 @@ function Upcoming({ runs, botOf, now }: { runs: PlanRun[]; botOf: Map<string, Bo
 function Entry({ run, bot, when }: { run: PlanRun; bot: Bot | undefined; when: string }) {
   const t = useT();
   const r = run.routine;
-  const meta = [when, routineScheduleText(r), statusText(run)].join(' · ');
+  const meta = [when, /* LABIB: the schedule in the window's language */ r.once == null ? cronWords(r.schedule) : routineScheduleText(r), statusText(run)].join(' · ');
   return (
     <li className={cn('flex min-w-0 items-center gap-1', run.status === 'paused' && 'opacity-60')}>
       <button

@@ -9,8 +9,8 @@ import { installTranslations } from '@labib/ui/i18n';
 import { SETTINGS_GROUPS, settingsGroupLabel } from '@labib/ui/settingsGroups';
 import { LOCALES, localeStore, systemLocale } from './i18n';
 
-const EN = ['General settings & info', 'Agent capabilities', 'Integrations & data', 'Account & administration'];
-const AR = ['الإعدادات العامة والمعلومات', 'قدرات الوكلاء', 'التكامل والبيانات', 'الحساب والإدارة'];
+const EN = ['General settings & info', 'Agent capabilities', 'Integrations & data', 'Account & administration', 'Advanced'];
+const AR = ['الإعدادات العامة والمعلومات', 'قدرات الوكلاء', 'التكامل والبيانات', 'الحساب والإدارة', 'إعدادات متقدمة'];
 const groups = () => SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id));
 
 /** what a subscribed component is told, and whether React would draw it again (its snapshot moved) */

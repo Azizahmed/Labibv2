@@ -24,6 +24,7 @@ import { isLocalId } from '../../lib/outbox';
 import { native } from '../../lib/native';
 import { openFileById } from '../../lib/openFile';
 import { drafts } from '../chat/attachments';
+import { useTeamPeople } from '../bots/teamAgents';
 import { useCloudLink } from '../cloud/cloudClient';
 import { meetingsBridge } from '../meetings/controller'; // LABIB: Meetings bridge
 
@@ -40,6 +41,7 @@ export const tasksBridge: TasksBridge = {
     const shown = shownWorkspace(items, team ? { cloud, team } : { cloud });
     return shown ? workspaceName(shown) : undefined;
   },
+  useTeam: useTeamPeople,
   openChat: (threadId) => { closeTasks(); void openThread(threadId); },
   toast: (title, level = 'info') => pushToast({ title, level }),
   confirm,

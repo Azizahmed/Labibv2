@@ -16,6 +16,8 @@ export interface TasksBridge {
   useBots(): readonly Bot[];
   /** the name the Team column shows for a task with no team: the workspace's (or "Personal") */
   useTeamName(): string | undefined;
+  /** a team's computer: who is on the team, and which of them is at this window; none on a person's own */
+  useTeam?(): { me: string; people: readonly { id: string; email: string }[] } | null;
   /** open a conversation (a captured task's link back to where it came from) */
   openChat(threadId: string): void;
   toast(title: string, level?: 'success' | 'error' | 'info'): void;

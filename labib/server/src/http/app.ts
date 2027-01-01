@@ -25,7 +25,7 @@ import { accountStatus, accountView, cardMissing, computerOf, confirmEmailOf, co
 import { DAY, errMessage, hmacHex, newId, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
 import { mountFonts, type Shown } from './look';
-import { accountPage, badLinkPage, changeEmailPage, errorPage, invitePage, jadawelPage, joinPage, messagePage, pickLang, signInHref, signInPage, testCheckoutPage, tr, type PageText, type SignInFlow } from './pages';
+import { accountPage, badLinkPage, changeEmailPage, errorPage, inviteGonePage, invitePage, jadawelPage, joinPage, messagePage, pickLang, signInHref, signInPage, testCheckoutPage, tr, type PageText, type SignInFlow } from './pages';
 import { randomBytes as rnd } from 'node:crypto';
 import { sha256b64url } from '../util';
 import { clientAddress } from './clientip';
@@ -1010,10 +1010,13 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return html(c, joinPage(shown(c), code, `${ctx.config.APP_SCHEME}://cloud/join?code=${encodeURIComponent(code)}`));
   });
 
-  app.get('/invite', (c) => {
+  app.get('/invite', async (c) => {
     const token = c.req.query('token') ?? '';
     if (token.length < 16 || token.length > 200) return html(c, badLinkPage(shown(c)), 400);
-    return html(c, invitePage(shown(c), `${ctx.config.APP_SCHEME}://cloud/invite?token=${encodeURIComponent(token)}`));
+    // who invites and to what, for whoever holds the emailed link (the link accepts nothing by itself: the email's own account does)
+    const inv = await s.teams.inviteByToken(token);
+    if (!inv) return html(c, inviteGonePage(shown(c)), 400);
+    return html(c, invitePage(shown(c), `${ctx.config.APP_SCHEME}://cloud/invite?token=${encodeURIComponent(token)}`, inv));
   });
 
   return app;

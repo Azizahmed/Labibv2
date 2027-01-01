@@ -12,6 +12,7 @@ import { BotAvatar } from '../BotAvatar';
 import { TASK_DRAG_TYPE, addTask, changeTask, dropTask, moveTask, removeTask, setTasksUi, tasksUi, useTasksUi, type TasksBridge, type TasksKit } from './host';
 import { Blocked, Chat, Check, ChevronDown, ChevronEnd, CircleCheck, CircleDashed, Clock, NotesIcon, Plus, Sparkles, Subtasks, Trash, User, Users } from './icons';
 import { AssigneeMenu, DueField, PriorityMenu, StatusMenu } from './Pickers';
+import { personName, type TaskTeam } from './people';
 import { STATUSES, countNodes, groupTasks, openBlockers, type TaskNode } from './model';
 
 const failed = () => t('labib.tasks.failed');
@@ -42,20 +43,23 @@ function InlineText({ value, label, onSave, className, placeholder }: { value: s
 }
 
 /** the person's own mark (no picture of them here): a round face in the accent */
-function PersonFace({ member }: { member?: string | undefined }) {
+function PersonFace({ member, team }: { member?: string | undefined; team?: TaskTeam }) {
+  const name = personName(member, team ?? null);
+  // on a team's computer a colleague is a name, not a face like everyone's
+  const other = !!member && !!team && member !== team.me;
   return (
-    <span className="lb-tasks-person" title={member ? t('labib.tasks.member') : t('labib.tasks.me')}>
-      <User size={13} />
+    <span className="lb-tasks-person" title={name} {...(other ? { 'data-other': '' } : {})}>
+      {other ? <span aria-hidden dir="ltr" className="lb-tasks-initials">{name.slice(0, 2).toUpperCase()}</span> : <User size={13} />}
     </span>
   );
 }
 
-export function Assignee({ task, bots }: { task: Task; bots: readonly Bot[] }) {
+export function Assignee({ task, bots, team }: { task: Task; bots: readonly Bot[]; team?: TaskTeam }) {
   if (task.assignee.kind === 'bot') {
     const bot = bots.find((b) => b.id === task.assignee.id);
     return bot ? <span className="lb-tasks-face" title={bot.name}><BotAvatar bot={bot} size={24} still /></span> : <span className="lb-tasks-face lb-tasks-muted">?</span>;
   }
-  return <PersonFace member={task.assignee.id} />;
+  return <PersonFace member={task.assignee.id} {...(team ? { team } : {})} />;
 }
 
 export function StatusPill({ status, count }: { status: TaskStatus; count?: number }) {
@@ -86,6 +90,9 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub, drag }
   const change = (patch: Parameters<typeof changeTask>[2]) => void changeTask(bridge, task.id, patch, failed()).catch(() => undefined);
   const toggleSubs = () => setTasksUi({ collapsed: collapsed ? tasksUi().collapsed.filter((x) => x !== task.id) : [...tasksUi().collapsed, task.id] });
   const team = task.team ?? teamName;
+  const people = bridge.useTeam?.() ?? null;
+  // who wrote or owns a colleague's shared task, said by name
+  const from = people && task.owner && task.owner !== people.me && task.assignee.id !== task.owner ? personName(task.owner, people) : '';
   // opened from a note's In Tasks: brought into view and lit for a moment
   const flash = useTasksUi((s) => s.flash === task.id);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -129,7 +136,7 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub, drag }
                   <Blocked size={13} /><span aria-hidden>{blockers.length}</span>
                 </span>
               ) : null}
-              {task.shared ? <span className="lb-tasks-meta" title={t('labib.tasks.shared')} role="img" aria-label={t('labib.tasks.shared')}><Users size={13} /></span> : null}
+              {task.shared ? <span className="lb-tasks-meta" title={t('labib.tasks.shared')} role="img" aria-label={t('labib.tasks.shared')}><Users size={13} />{from ? <bdi>{from}</bdi> : null}</span> : null}
             </div>
             {task.source.kind === 'bot' ? (
               <div className="lb-tasks-captured">
@@ -164,6 +171,11 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub, drag }
             <kit.Tooltip label={t('labib.tasks.addSubtask')}>
               <button type="button" className="lb-tasks-act" aria-label={t('labib.tasks.addSubtask')} onClick={() => onAddSub(task)}><Plus size={14} /></button>
             </kit.Tooltip>
+            {people && (!task.owner || task.owner === people.me) ? (
+              <kit.Tooltip label={t(task.shared ? 'labib.tasks.unshare' : 'labib.tasks.share')}>
+                <button type="button" className="lb-tasks-act" aria-pressed={task.shared} aria-label={t(task.shared ? 'labib.tasks.unshare' : 'labib.tasks.share')} onClick={() => change({ shared: !task.shared })}><Users size={14} /></button>
+              </kit.Tooltip>
+            ) : null}
             <kit.Tooltip label={t('labib.tasks.remove')}>
               <button
                 type="button" className="lb-tasks-act" aria-label={t('labib.tasks.remove')}
@@ -173,8 +185,8 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub, drag }
           </span>
         </div>
         <div role="cell" className="lb-tasks-cell">
-          <AssigneeMenu task={task} bots={bots} kit={kit} onPick={(assignee) => change({ assignee })}>
-            <Assignee task={task} bots={bots} />
+          <AssigneeMenu task={task} bots={bots} kit={kit} team={people} onPick={(assignee) => change({ assignee })}>
+            <Assignee task={task} bots={bots} team={people} />
           </AssigneeMenu>
         </div>
         <div role="cell" className="lb-tasks-cell">

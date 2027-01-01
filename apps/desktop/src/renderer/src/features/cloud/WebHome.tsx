@@ -20,6 +20,7 @@ import { emailSupport } from '../support/support';
 import { buyCloud, forgetCloudLink, loadCloud, signOutOfCloud, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { cloudPhase, teamAsView, type CloudPhase } from './cloudView';
+import { InviteCard } from './CloudTeams';
 import { PlanCards, usePlanChoice } from './Paywall';
 import { comingUp, webScreen, type WebScreen } from './webRules';
 
@@ -51,7 +52,8 @@ export function WebHome({ children }: { children: ReactNode }) {
   const switching = useCloudLink((s) => s.switching);
   const repairing = useCloudLink((s) => !!s.repairing);
   const [paid, setPaid] = useState<boolean | 'confirming'>(false);
-  const screen = webScreen(view, { computer, team }, { saved: savedComputer(), paid });
+  const [notNow, setNotNow] = useState(false);
+  const screen = webScreen(view, { computer, team }, { saved: savedComputer(), paid, notNow });
 
   useEffect(() => {
     const came = takeCheckout();
@@ -96,7 +98,7 @@ export function WebHome({ children }: { children: ReactNode }) {
       ? <WebFront head={<Head view={view} />} pair="failed" title={t('labib.web.notOpened')} line={t('labib.web.notOpenedLine')} actions={<><Again onClick={() => location.reload()} /><Support /><FrontButton onClick={() => useSeen.setState({ look: true })}>{t('labib.web.moreFixes')}</FrontButton></>} />
       : <Opening view={view} waking={waiting === 'waking'} />;
   }
-  return <Screen screen={screen} view={view} opening={repairing || (target !== null && (switching || done !== target))} onRetry={() => { if (target !== null) void open(target); }} onPlans={() => setPaid(false)} />;
+  return <Screen screen={screen} view={view} opening={repairing || (target !== null && (switching || done !== target))} onRetry={() => { if (target !== null) void open(target); }} onPlans={() => { setPaid(false); setNotNow(true); }} />;
 }
 
 /** before the window has started at all: the page's own first paint, with words (App.tsx) */
@@ -193,6 +195,21 @@ function Screen({ screen, view, opening, onRetry, onPlans }: { screen: Exclude<W
     case 'suspended': return <WebFront head={head} pair="paused" title={t('labib.web.suspended')} line={t('labib.web.suspendedLine')} actions={<Support />} />;
     case 'failed': return <WebFront head={head} pair="failed" title={t('labib.web.failed')} line={t('labib.web.notOpenedLine')} actions={<><Again /><Support /></>} />;
     case 'stopped': return <Stopped screen={screen} view={view!} />;
+    case 'invited': return (
+      <FrontGround>
+        <div className="mx-auto flex min-h-full w-full max-w-[640px] flex-col px-4 py-4">
+          <header className="flex items-center justify-between gap-3">{head}</header>
+          <main className="flex flex-1 flex-col items-center justify-center gap-6 py-8 text-center">
+            <div className="flex flex-col items-center gap-2">
+              <Title>{t('labib.web.invited')}</Title>
+              <Line>{t('labib.web.invitedLine')}</Line>
+            </div>
+            <div className="flex w-full flex-col gap-2.5 text-start">{(view?.account?.invites ?? []).map((i) => <InviteCard key={i.id} invite={i} />)}</div>
+            <FrontButton onClick={onPlans}>{t('labib.web.ownPlan')}</FrontButton>
+          </main>
+        </div>
+      </FrontGround>
+    );
     case 'plans': return (
       <FrontGround>
         <div className="mx-auto flex min-h-full w-full max-w-[1100px] flex-col px-4 py-4">
@@ -200,6 +217,7 @@ function Screen({ screen, view, opening, onRetry, onPlans }: { screen: Exclude<W
           <main className="flex flex-1 flex-col items-center justify-center gap-5 py-8 text-center">
             <div className="flex flex-col items-center gap-2">
               <Title>{t('labib.web.plans')}</Title>
+              {screen.leftTeam ? <p role="status" className="max-w-[460px] rounded-card bg-surface-2 px-4 py-3 text-copy leading-relaxed text-fg">{t('labib.web.leftTeam')}</p> : null}
               <Line>{t(screen.onComputer ? 'labib.web.plansMoves' : 'labib.web.plansLine')}</Line>
             </div>
             <Plans view={view!} soldOut={screen.soldOut} />
@@ -241,7 +259,7 @@ function Plans({ view, soldOut }: { view: CloudAccountView; soldOut?: boolean })
   const busy = useCloud((s) => !!s.busy.checkout);
   const [asked, setAsked] = useState<string | null>(null);
   if (!view.catalog) return <Button variant="secondary" onClick={() => void loadCloud(true)}>{t('labib.web.tryAgain')}</Button>;
-  const pick = (id: CloudPlanId, interval: CloudInterval, members: number) => { setAsked(id); void buyCloud(id, interval, choice.kind === 'work' ? members : undefined); };
+  const pick = (id: CloudPlanId, interval: CloudInterval, members: number) => { setAsked(id); void buyCloud(id, interval, choice.kind === 'work' ? members : undefined, choice.company.trim()); };
   return (
     <div className="w-full text-start">
       <PlanCards view={view} choice={choice} mode="buy" soldOut={soldOut} loadingId={busy ? asked : null}

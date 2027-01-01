@@ -202,7 +202,7 @@ export const en = {
   'sidebar.bots': 'Agents',
   /** the sidebar's headings over your bots and over the groups */
   'sidebar.yourBots': 'Your Agents',
-  'sidebar.groups': 'Teams',
+  'sidebar.groups': 'Rooms',
   'sidebar.pinned': 'Pinned agents',
   'sidebar.noMatch': 'No agents match',
   'sidebar.noBots': 'No agents yet',
@@ -214,7 +214,7 @@ export const en = {
   'sidebar.pin': 'Pin to top',
   'sidebar.unpin': 'Unpin',
   'sidebar.botSettings': 'Agent settings',
-  'sidebar.makeGroup': 'New team',
+  'sidebar.makeGroup': 'New agent room',
   'sidebar.openWorkspace': 'Open workspace folder',
   'sidebar.deleteBot': 'Delete agent',
   'sidebar.deleteBot.body': 'Its threads are removed from Labib. The workspace folder (files, memory, skills) stays on disk.',

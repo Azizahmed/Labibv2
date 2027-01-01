@@ -325,3 +325,7 @@ button.lb-tasks-meta { cursor: pointer; }
 .lb-tasks-waitdot { inline-size: 6px; block-size: 6px; border-radius: 50%; background: currentColor; animation: lb-tasks-wait 1.2s ease-in-out infinite; }
 @keyframes lb-tasks-wait { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
 @media (prefers-reduced-motion: reduce) { .lb-tasks-waitdot { animation: none; opacity: 0.6; } }
+
+/* a colleague on a team's computer: their letters in place of the person mark */
+.lb-tasks-person[data-other] { background: color-mix(in srgb, var(--ab-fg) 12%, transparent); color: var(--ab-fg); }
+.lb-tasks-initials { font-size: 9px; font-weight: 600; line-height: 1; letter-spacing: 0; }

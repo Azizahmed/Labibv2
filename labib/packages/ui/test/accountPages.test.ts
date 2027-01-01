@@ -80,7 +80,7 @@ describe('account pages’ words', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     expect(planWords('pro', 'Pro')).toBe('احترافي');
-    expect(planWords('team', 'Team')).toBe('فريق');
+    expect(planWords('team', 'Team')).toBe('شركة صغيرة');
     expect(planWords('enterprise', 'Enterprise')).toBe('Enterprise'); // a plan the site doesn't name keeps the catalog's
     setLocale('en');
   });

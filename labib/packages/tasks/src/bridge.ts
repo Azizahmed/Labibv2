@@ -37,10 +37,13 @@ export function whenOf(a: { time?: string | null | undefined; minutes?: number |
   return out;
 }
 
+/** how many finished tasks one reading gives */
+const DONE_SHOWN = 20;
+
 const line = (t: Task): string => {
   const who = t.assignee.kind === 'bot' ? 'you' : 'the person';
   const at = t.due ? `due ${t.due}${t.time ? ` at ${t.time}${t.duration ? ` for ${t.duration} min` : ''}` : ''}` : '';
-  const bits = [t.status, `for ${who}`, at, t.review === 'pending' ? 'not yet kept by the person' : t.review === 'dismissed' ? 'dismissed by the person' : ''];
+  const bits = [t.status, `for ${who}`, at, t.shared ? 'shared with the team' : '', t.review === 'pending' ? 'not yet kept by the person' : t.review === 'dismissed' ? 'dismissed by the person' : ''];
   return `- ${t.id}: ${t.title} (${bits.filter(Boolean).join(', ')})`;
 };
 
@@ -64,7 +67,12 @@ export async function runTaskTool(name: TaskToolName, args: Record<string, unkno
     }
     case 'task_list': {
       const { items } = await call('tasks.list', {}) as { items: Task[] };
-      return items.length ? items.map(line).join('\n') : 'No tasks yet: none you captured, none assigned to you.';
+      if (!items.length) return 'The person has no tasks in My tasks, and none are assigned to you.';
+      // what is open first; only the last finished ones, so a long list stays short
+      const open = items.filter((t) => t.status !== 'done');
+      const done = items.filter((t) => t.status === 'done');
+      const more = done.length - DONE_SHOWN;
+      return [...open, ...done.slice(-DONE_SHOWN)].map(line).join('\n') + (more > 0 ? `\n…and ${more} more finished.` : '');
     }
     case 'task_update': {
       const { id, time, minutes, end, ...rest } = args as z.output<typeof TASK_TOOLS.task_update.input>;

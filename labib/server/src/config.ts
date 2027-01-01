@@ -141,6 +141,12 @@ const EnvSchema = z.object({
    */
   TEST_CHECKOUT_EMAILS: z.string().default(''),
   SIGNUPS_OPEN: bool(true),
+  /**
+   * Company plans (Work): `soon` shows them as "coming soon" everywhere and refuses their first checkout; `open` sells
+   * them. Closed until a real company has been through it whole (the hands-on review of 2027-01-01, decision 2). Teams
+   * there already are untouched: they pay, change seats and come back as ever.
+   */
+  COMPANY_PLANS: z.enum(['open', 'soon']).default('soon'),
   /** a first plan's free trial in days (0: none), on the plans that have one (plans.ts `TRIAL_PLANS`: Starter); `TRIAL_PRICE_HALALAS` is charged to put the card on file */
   TRIAL_DAYS: int(0),
   TRIAL_PRICE_HALALAS: int(100),

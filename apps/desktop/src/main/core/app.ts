@@ -340,7 +340,7 @@ export function createCore(deps: CoreDeps): Core {
       // starts with Labib alone (no separate Assistant bot). Where no office host exists (cloud or bare tests),
       // ensureDefault() seeds a single starter bot.
       s.office = deps.office?.(ctx);
-      if (!s.office) s.bots.ensureDefault();
+      if (!s.office || deps.cloud) s.bots.ensureDefault(); // LABIB: a cloud computer's office host makes no agent of its own
       // LABIB: the host of a bot's cards (labib/packages/genui)
       s.genui = deps.genui?.(ctx);
       // LABIB: learning from conversations (labib/packages/learning) watches the chats once they stand

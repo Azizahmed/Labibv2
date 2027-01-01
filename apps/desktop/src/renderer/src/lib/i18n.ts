@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 // LABIB: decision 12: two languages only
 import { LOCALES as ALL_LOCALES, addTranslations, getLocale, hasTranslations, isLocaleCode, isRtl, localeInfo, matchLocale, onLocaleChange, resolveLocale, setLocale, t, tn, type LanguageSetting, type LocaleCode } from '@appubot/chat-core';
-import { PLATFORM } from './platform';
+import { IS_WEB /* LABIB */, PLATFORM } from './platform';
 
 /*
  * The interface's language, a device-local preference like the appearance ones (not synced to the computer: the
@@ -117,6 +117,8 @@ export function useI18n(): void {
 
 /** The kind of computer this is, in the current language, for `{machine}` / `{thisMachine}` in strings. */
 export function machineParams(): { machine: string; thisMachine: string } {
+  // LABIB: in a browser it may be a phone as well, and the computer the agents work on is not this one
+  if (IS_WEB) return { machine: t('labib.machine.device'), thisMachine: t('labib.machine.thisDevice') };
   if (PLATFORM === 'darwin') return { machine: t('machine.mac'), thisMachine: t('machine.thisMac') };
   if (PLATFORM === 'win32') return { machine: t('machine.pc'), thisMachine: t('machine.thisPc') };
   return { machine: t('machine.computer'), thisMachine: t('machine.thisComputer') };

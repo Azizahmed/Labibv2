@@ -92,7 +92,7 @@ export function CloudSetupStep({ stage, pick, trialDays, offerNote, opening, onO
           title: t('labib.setup.cloud.checkout'),
           body: t('labib.setup.cloud.checkoutLine'),
           note: [trialTerms(trialDays), offerNote].filter(Boolean).join(' '), // LABIB: and the offer's price, months and later price
-          primary: <Button size="lg" variant="primary" loading={!!busy.checkout} onClick={() => void buyCloud(pick.plan, pick.interval, pick.members)}>{t('labib.setup.cloud.checkoutAgain')}</Button>,
+          primary: <Button size="lg" variant="primary" loading={!!busy.checkout} onClick={() => void buyCloud(pick.plan, pick.interval, pick.members, pick.company)}>{t('labib.setup.cloud.checkoutAgain')}</Button>,
           second: <Button size="lg" variant="ghost" onClick={onPlans}>{t('labib.setup.cloud.otherPlan')}</Button>,
           quiet: true,
         } : {

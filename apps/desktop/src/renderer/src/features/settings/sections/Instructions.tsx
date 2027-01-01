@@ -11,6 +11,7 @@ import { useT } from '../../../lib/i18n';
 import { SectionLoading, SETTINGS_ROW, SettingsCard, SettingsGroup, updateSettings } from './shared';
 import { LearningSwitch } from '@labib/ui/learning'; // LABIB: the one switch for learning from conversations (labib/packages/ui)
 import { AboutYouEditor } from './AboutYou';
+import { useTeamMember } from '../../cloud/teamMember'; // LABIB
 import { call } from '../../../lib/actions'; // LABIB: its call
 import { activeComputer } from '../../../lib/gateway'; // LABIB: only this computer learns (an AppuBot Cloud computer has no learning)
 
@@ -18,6 +19,7 @@ export { GLOBAL_INSTRUCTIONS_MAX };
 
 export function InstructionsSection() {
   const t = useT();
+  const member = useTeamMember(); // LABIB: what every agent of a company is told is its managers' to write; an employee has their own below
   const saved = useStore((s) => s.settings?.globalInstructions);
   const [draft, setDraft] = useState(saved ?? '');
   const [busy, setBusy] = useState(false);
@@ -39,7 +41,7 @@ export function InstructionsSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={t('instructions.title')} description={t('instructions.desc')} bare>
+      {member ? null : <SettingsGroup title={t('instructions.title')} description={t('instructions.desc')} bare>
         <MarkdownEditor
           value={draft}
           onChange={setDraft}
@@ -62,7 +64,7 @@ export function InstructionsSection() {
             </div>
           )}
         />
-      </SettingsGroup>
+      </SettingsGroup>}
       <AboutYouEditor title={t('settings.page.about-you')} />
       {/* LABIB: learning from conversations, inside a SettingsCard */}
       {activeComputer() === 'local' ? (

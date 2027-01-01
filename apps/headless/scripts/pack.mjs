@@ -5,6 +5,8 @@
  *   <out>/bin/labib-headless      the command (`labib-headless --data … --bots …`), a shell script around node
  *   <out>/lib/headless.mjs        the core, the control API and the heartbeat, bundled (apps/desktop/src/main/core with them)
  *   <out>/lib/bridge.mjs          the MCP bridge the agents are started with (packages/mcp-bridge)
+ *   <out>/lib/office-mcp.mjs      the office tools of Labib's own agent (labib/packages/office-mcp), and <out>/catalogue the
+ *                                 teams it hires from
  *   <out>/lib/voiceHost.cjs       the process that hears voice notes (voiceHost.mjs), TinyASR's .wasm files beside it
  *   <out>/package.json            what stays outside the bundle: Cua's driver (native) and the two ACP adapters, which
  *                                 the agent runtime starts as programs of their own
@@ -41,6 +43,10 @@ mkdirSync(join(out, 'bin'), { recursive: true });
 // the bridge the agents are started with: built by its own package
 execFileSync('node', ['build.mjs'], { cwd: join(root, 'packages/mcp-bridge'), stdio: 'inherit' });
 copyFileSync(join(root, 'packages/mcp-bridge/dist/bridge.mjs'), join(out, 'lib/bridge.mjs'));
+
+execFileSync('node', ['build.mjs'], { cwd: join(root, 'labib/packages/office-mcp'), stdio: 'inherit' });
+copyFileSync(join(root, 'labib/packages/office-mcp/dist/office-mcp.mjs'), join(out, 'lib/office-mcp.mjs'));
+cpSync(join(root, 'labib/packages/catalogue/data'), join(out, 'catalogue'), { recursive: true });
 
 await build({
   ...BUNDLE, entryPoints: [join(pkgDir, 'src/main.ts')], outfile: join(out, 'lib/headless.mjs'),

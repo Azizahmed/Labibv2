@@ -17,7 +17,7 @@ import { mediaShapes } from '../../lib/imageCache';
 import { basename, bytes } from '@appubot/chat-core';
 import { fileUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
-import { openInApp } from '../files/FileViewer';
+import { openInApp, viewerKind } from '../files/FileViewer';
 import { ClipPlayer } from '../files/ClipPlayer';
 import { useEffect, useState } from 'react';
 import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
@@ -139,10 +139,12 @@ function FileCard({ file, sending }: { file: FileAttachment; sending?: string })
   const progress = progressLabel(useFileProgress(sending !== undefined ? {} : file));
   const busy = sending !== undefined ? sending : progress;
   const media = playable(file);
+  // LABIB: a browser can't open a Word file: there Open only saved it, so Download alone is offered
+  const opens = !remote || !!viewerKind(file) || typeof native().remoteFile === 'function';
   const actions = (
     <>
       {/* LABIB: in the interface's language */}
-      <Button size="xs" variant="ghost" icon={ExternalLink} onClick={() => openInApp(file)}>{t('labib.app.file.open')}</Button>
+      {opens ? <Button size="xs" variant="ghost" icon={ExternalLink} onClick={() => openInApp(file)}>{t('labib.app.file.open')}</Button> : null}
       {remote ? (
         <Button size="xs" variant="ghost" icon={Download} title={t('labib.app.file.downloadTitle')} onClick={() => void downloadRemoteFile(file)}>{t('labib.app.file.download')}</Button>
       ) : file.path ? <Button size="xs" variant="ghost" icon={FolderOpen} onClick={() => void native().showInFolder(file.path!)}>{t('labib.app.file.reveal')}</Button> : null}

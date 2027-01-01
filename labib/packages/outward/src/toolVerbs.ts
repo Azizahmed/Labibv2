@@ -64,6 +64,25 @@ export const TOOL_VERBS: [string, string][] = [
   ['Asked you to fill in a card', 'طلب منك تعبئة بطاقة'], ['Asking you to fill in a card', 'يطلب منك تعبئة بطاقة'],
   ['Proposed a goal', 'اقترح هدفا'], ['Proposing a goal', 'يقترح هدفا'],
   ['Finished its goal', 'أنهى هدفه'], ['Finishing its goal', 'ينهي هدفه'],
+  // Labib's own tools (chat-core workTrail LABIB_TOOLS)
+  ['Opened a web page', 'فتح صفحة ويب'], ['Opening a web page', 'يفتح صفحة ويب'],
+  ['Read a web page', 'قرأ صفحة ويب'], ['Reading a web page', 'يقرأ صفحة ويب'],
+  ['Clicked on a web page', 'ضغط في صفحة ويب'], ['Clicking on a web page', 'يضغط في صفحة ويب'],
+  ['Typed on a web page', 'كتب في صفحة ويب'], ['Typing on a web page', 'يكتب في صفحة ويب'],
+  ['Moved through a web page', 'تصفح صفحة ويب'], ['Moving through a web page', 'يتصفح صفحة ويب'],
+  ['Looked at a web page', 'نظر إلى صفحة ويب'], ['Looking at a web page', 'ينظر إلى صفحة ويب'],
+  ['Closed a web page', 'أغلق صفحة ويب'], ['Closing a web page', 'يغلق صفحة ويب'],
+  ['Checked what a web page can do', 'اطّلع على ما تتيحه صفحة ويب'], ['Checking what a web page can do', 'يطّلع على ما تتيحه صفحة ويب'],
+  ['Used a web page', 'استخدم صفحة ويب'], ['Using a web page', 'يستخدم صفحة ويب'],
+  ['Read your tasks', 'قرأ مهامك'], ['Reading your tasks', 'يقرأ مهامك'],
+  ['Added a task', 'أضاف مهمة'], ['Adding a task', 'يضيف مهمة'],
+  ['Changed a task', 'عدّل مهمة'], ['Changing a task', 'يعدّل مهمة'],
+  ['Read your notes', 'قرأ ملاحظاتك'], ['Reading your notes', 'يقرأ ملاحظاتك'],
+  ['Wrote a note', 'كتب ملاحظة'], ['Writing a note', 'يكتب ملاحظة'],
+  ['Changed a note', 'عدّل ملاحظة'], ['Changing a note', 'يعدّل ملاحظة'],
+  ['Read a meeting', 'قرأ اجتماعا'], ['Reading a meeting', 'يقرأ اجتماعا'],
+  ['Looked in your meetings', 'بحث في اجتماعاتك'], ['Looking in your meetings', 'يبحث في اجتماعاتك'],
+  ['Saved a meeting summary', 'حفظ ملخص اجتماع'], ['Saving a meeting summary', 'يحفظ ملخص اجتماع'],
 ];
 
 const AR_VERB = new Map(TOOL_VERBS);

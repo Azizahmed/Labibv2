@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   PAYWALL_WHERE, clampMembers, getLocale, paywallCss, paywallIconPaths, stepPeople, trialDaysOf,
   type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PaywallWhere, type PlanRow,
@@ -14,7 +14,9 @@ import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
 import { t } from '@appubot/chat-core';
 import { Segmented as SegmentedBar } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 import { emailSupport } from '../support/support'; // LABIB: support is email only (no Crisp chat), its label through t()
-import { paywallStart } from './cloudAccount';
+import { keptChoice, paywallStart } from './cloudAccount';
+import { Input } from '../../components/ui/Input'; // LABIB
+import { cn } from '../../components/ui/cn'; // LABIB
 // LABIB: the home: what this computer holds has to fit the plan it goes to (docs/HOME-DESIGN.md)
 import { localGateway } from '../../lib/gateway';
 import { IS_WEB } from '../../lib/platform';
@@ -42,13 +44,17 @@ export interface PlanChoice {
   interval: CloudInterval; setInterval: (i: CloudInterval) => void;
   /** the team size the Work cards are priced for (kept while Personal shows) */
   members: number; setMembers: (n: number) => void;
+  /** LABIB: the company's name, asked with a Work plan */
+  company: string; setCompany: (name: string) => void;
 }
 
 export function usePlanChoice(start: { kind?: PaywallKind; interval?: CloudInterval; members?: number } = {}): PlanChoice {
-  const [kind, setKind] = useState<PaywallKind>(start.kind ?? paywallStart.kind ?? 'personal');
-  const [interval, setInterval] = useState<CloudInterval>(start.interval ?? paywallStart.interval ?? 'monthly');
-  const [members, setMembersRaw] = useState(() => clampMembers(start.members ?? paywallStart.members ?? CLOUD_TEAM_MEMBERS.min));
-  return { kind, setKind, interval, setInterval, members, setMembers: (n) => setMembersRaw(clampMembers(n)) };
+  const [kept] = useState(keptChoice); // LABIB: after a payment that didn't go through
+  const [kind, setKind] = useState<PaywallKind>(start.kind ?? paywallStart.kind ?? kept.kind ?? 'personal');
+  const [interval, setInterval] = useState<CloudInterval>(start.interval ?? paywallStart.interval ?? kept.interval ?? 'monthly');
+  const [members, setMembersRaw] = useState(() => clampMembers(start.members ?? paywallStart.members ?? kept.members ?? CLOUD_TEAM_MEMBERS.default));
+  const [company, setCompany] = useState(paywallStart.company ?? kept.company ?? '');
+  return { company, setCompany: (name) => setCompany(name.slice(0, 60)), kind, setKind, interval, setInterval, members, setMembers: (n) => setMembersRaw(clampMembers(n)) };
 }
 
 /**
@@ -141,6 +147,15 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   const v = labibPaywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays }); // LABIB
   const movingUp = useMovingUp(mode !== 'team' && v.kind === 'personal'); // LABIB
   const tooBig = useTooBig(view, movingUp); // LABIB
+  // LABIB: company plans: "coming soon" until the backend sells them, and the company's name with the first one
+  const company = mode === 'buy' && v.kind === 'work';
+  const soon = company && !!view.catalog?.work?.soon;
+  const nameBox = useRef<HTMLInputElement>(null);
+  const [nameless, setNameless] = useState(false);
+  const picked = (c: PaywallCell): void => {
+    if (company && !choice.company.trim()) { setNameless(true); nameBox.current?.focus(); return; }
+    onPick(c, v.interval, v.members);
+  };
   const bounds = view.catalog?.work?.members ?? CLOUD_TEAM_MEMBERS;
   const setPeople = (n: number) => {
     const next = stepPeople(mode, v.kind, n, bounds);
@@ -151,11 +166,29 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   return (
     <div className="pw" data-row={IS_WEB ? undefined : ''}> {/* LABIB: the desktop keeps one row at any width; a phone's browser stacks the cards */}
       <style>{STYLE}</style>
+      {/* LABIB: who it is for is asked first, in two plain cards, in place of a small Personal | Work switch */}
+      {v.showKinds ? <WhoFor value={v.kind} onChange={choice.setKind} soon={!!view.catalog?.work?.soon} /> : null}
+      {soon ? (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 squircle rounded-card bg-surface-2 px-4 py-3.5 text-start">
+          <div className="min-w-0 flex-1 basis-[280px]">
+            <p className="text-copy font-medium text-fg">{t('labib.pw.soonTitle')}</p>
+            <p className="mt-0.5 text-ui leading-relaxed text-muted">{t('labib.pw.soonLine')}</p>
+          </div>
+          <button type="button" className="pw-btn" style={{ width: 'auto', paddingInline: 16 }} onClick={emailSupport}>{t('labib.support.email')}</button>
+        </div>
+      ) : company ? (
+        <label className="mb-5 block max-w-[420px] text-start">
+          <span className="text-ui font-medium text-fg">{t('labib.pw.company')}</span>
+          <Input
+            ref={nameBox} className="mt-1.5" value={choice.company} maxLength={60} autoComplete="organization" dir="auto"
+            aria-invalid={nameless || undefined} aria-describedby="labib-company-hint"
+            onChange={(e) => { choice.setCompany(e.target.value); setNameless(false); }}
+          />
+          <span id="labib-company-hint" role={nameless ? 'alert' : undefined} className={nameless ? 'mt-1.5 block text-ui text-danger' : 'mt-1.5 block text-ui text-muted'}>{t(nameless ? 'labib.pw.companyMissing' : 'labib.pw.companyHint')}</span>
+        </label>
+      ) : null}
       <div className="pw-controls">
-        {v.showKinds ? (
-          // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-          <Segmented label={t('labib.pw.plansFor')} value={v.kind} onChange={choice.setKind} options={(['personal', 'work'] as const).map((k) => ({ value: k, label: paywallKindWords(k) }))} />
-        ) : <span />}
+        <span />
         <div className="pw-controls-end">
           {v.showStepper ? (
             // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
@@ -197,12 +230,12 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
                   type="button"
                   className="pw-btn"
                   data-primary={c.button.primary || undefined}
-                  disabled={c.button.disabled || loadingId === c.id}
+                  disabled={soon || c.button.disabled || loadingId === c.id}
                   aria-busy={loadingId === c.id || undefined}
                   aria-label={c.button.aria}
-                  onClick={() => onPick(c, v.interval, v.members)}
+                  onClick={() => picked(c)}
                 >
-                  {c.button.label}
+                  {soon ? t('labib.pw.soon') : c.button.label}
                 </button>
               )}
               rows={c.rows}
@@ -237,6 +270,28 @@ function Icon({ name, size = 16 }: { name: PaywallIcon; size?: number }) {
  */
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; extra?: ReactNode }[]; onChange: (v: T) => void }) {
   return <SegmentedBar label={label} value={value} onChange={onChange} items={options.map((o) => ({ id: o.value, label: o.label, extra: o.extra }))} />;
+}
+
+/** LABIB: "For me" or "For my company", asked before any price (the hands-on review of 2027-01-01, #13) */
+function WhoFor({ value, onChange, soon }: { value: PaywallKind; onChange: (k: PaywallKind) => void; soon: boolean }) {
+  const kinds = ['personal', 'work'] as const;
+  return (
+    <fieldset className="mb-5 grid grid-cols-1 gap-3 text-start sm:grid-cols-2">
+      <legend className="sr-only">{t('labib.pw.plansFor')}</legend>
+      {kinds.map((k) => (
+        <label
+          key={k}
+          className={cn('flex cursor-pointer items-start gap-3 squircle rounded-card border px-4 py-3.5 hover:bg-surface-2 focus-within:shadow-[0_0_0_2px_var(--ab-ring)]', value === k ? 'border-[var(--ab-primary)] bg-surface-2' : 'border-[var(--ab-hairline)] bg-surface')}
+        >
+          <input type="radio" name="labib-plan-for" value={k} checked={value === k} onChange={() => onChange(k)} className="mt-1 size-4 shrink-0 accent-[var(--ab-primary)]" />
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-2 text-copy font-medium text-fg">{paywallKindWords(k)}{k === 'work' && soon ? <span className="pw-badge">{t('labib.pw.soon')}</span> : null}</span>
+            <span className="mt-0.5 block text-ui leading-relaxed text-muted">{t(`labib.pw.kind.${k}Line`)}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
 }
 
 /* ---------- one plan's cell ---------- */

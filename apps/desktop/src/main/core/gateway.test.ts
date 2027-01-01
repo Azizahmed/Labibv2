@@ -457,10 +457,10 @@ describe('gateway', () => {
     expect(t).toMatchObject({ botId: helper.id, status: 'complete' });
     const intro = runtime.prompts[prompts]!.blocks.map((b) => (b.type === 'text' ? b.text : '')).join('\n');
     expect(intro).toContain('This message is from Labib, not from the user');
-    // it asks only what it doesn't know yet: a named bot with a job asks one or two questions that fit that job (never
+    // it asks only what it doesn't know yet: a named bot with a job asks one question that fits that job (never
     // its name or what it's for), then offers a first task
     expect(intro).toContain('Greet them as Helper');
-    expect(intro).toContain('fit your job');
+    expect(intro).toContain('fits your job');
     expect(intro).toContain('one concrete first task');
     expect(intro).not.toContain('What to call you');
     expect(intro).not.toContain("What they'd like you for");

@@ -99,7 +99,7 @@ describe('the backend’s own words in Arabic', () => {
     const billing = read('billing.ts');
     const table = billing.slice(billing.indexOf('BILLING_WORDS = {'), billing.indexOf('};', billing.indexOf('BILLING_WORDS = {')));
     const names = new Map([...table.matchAll(/^ {2}(\w+): '([^']+)'/gm)].map((m) => [m[1]!, m[2]!]));
-    expect(names.size).toBe(7);
+    expect(names.size).toBe(8);
     const leaving = /LEAVING_WORDS = '([^']+)'/.exec(read('leaving.ts'))![1]!;
     const spaces = [...read('workspaces.ts').matchAll(/E\.conflict\('([^']+)'\)/g)].map((m) => m[1]!);
     expect(spaces).toHaveLength(3);

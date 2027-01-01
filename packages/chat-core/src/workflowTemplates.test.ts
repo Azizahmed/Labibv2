@@ -19,7 +19,7 @@ describe('workflow templates', () => {
     const board = templateBoard(byId('report'), { botId: 'bot_1' })!;
     expect(board.nodes.map((n) => n.kind)).toEqual(['trigger', 'agent', 'approval', 'output']);
     const [start, sum, check, send] = board.nodes;
-    expect(start!.kind === 'trigger' && start!.trigger).toEqual({ type: 'schedule', cron: '0 16 * * 5' });
+    expect(start!.kind === 'trigger' && start!.trigger).toEqual({ type: 'schedule', cron: '0 16 * * 4' });
     expect(sum!.kind === 'agent' && sum!.botId).toBe('bot_1');
     expect(check!.kind === 'approval' && check!.question).toBeTruthy();
     expect(send!.kind === 'output' && send!.title).toBeTruthy();

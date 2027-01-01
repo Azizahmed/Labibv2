@@ -5,6 +5,10 @@ import { TaskCheck, TaskLabel } from '../../components/rare/TaskCheck';
 import { LearnedNotice, isLearnedPart } from '@labib/ui/learning'; // LABIB: the line about what the bot learned, with Undo (labib/packages/ui)
 import { call } from '../../lib/actions'; // LABIB: Undo's call
 import { Sparkles } from '../../components/ui/icons'; // LABIB: the learned line's mark
+import { iso } from '@labib/ui/appWords'; // LABIB
+import { modelDisplayName } from '@appubot/protocol'; // LABIB
+import { getState, ui } from '../../lib/store'; // LABIB
+import { settingAnchorId } from '../settings/nav'; // LABIB
 import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
@@ -30,15 +34,23 @@ export function PlanChecklist({ part, live }: { part: P<'plan'>; live: boolean }
   );
 }
 
+/** LABIB: a model's name as the pickers show it */
+const modelName = (providerId: string, id: string): string =>
+  getState().threads.find((x) => x.providerId === providerId && x.models.some((m) => m.id === id))?.models.find((m) => m.id === id)?.name ?? modelDisplayName(id);
+
 /** A one-line system notice; warnings and errors carry a tinted icon. */
 export function Notice({ part }: { part: P<'system'> }) {
   // LABIB: what the bot learned from the chat on its own (`learned`): Labib's line, with Undo
   if (isLearnedPart(part)) return <LearnedNotice part={part} call={call} icon={<Icon icon={Sparkles} size={14} />} />;
+  const gone = part.model?.gone; // LABIB: the model the person chose is no longer there
   const tone = { info: { icon: Info, cls: 'text-muted' }, warning: { icon: AlertTriangle, cls: 'text-warning' }, error: { icon: AlertCircle, cls: 'text-danger' } }[part.level];
   return (
     <p className="flex items-start gap-2 text-ui leading-5 text-muted">
       <Icon icon={tone.icon} size={14} className={cn('mt-[3px]', tone.cls)} />
-      <span dir="auto" className="selectable min-w-0 break-words">{part.text /* LABIB: dir=auto */}</span>
+      <span dir="auto" className="selectable min-w-0 break-words">
+        {gone ? say('labib.chat.modelGone', { asked: iso(gone), model: iso(part.model?.modelId ? modelName(part.model.providerId, part.model.modelId) : say('labib.chat.modelGone.other')) }) : part.text /* LABIB: dir=auto */}
+        {gone ? <> <button type="button" className="font-medium text-fg-2 underline underline-offset-2 hover:text-fg" onClick={() => ui.openSettings('general', settingAnchorId(say('general.agents')))}>{say('labib.chat.modelGone.pick')}</button></> : null}
+      </span>
     </p>
   );
 }

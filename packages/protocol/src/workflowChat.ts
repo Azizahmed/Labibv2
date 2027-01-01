@@ -72,7 +72,7 @@ export const WorkflowChatMethods = {
   'workflows.chat.pick': { params: z.object({ id: Id, pick: WorkflowChatPickSchema }), result: WorkflowChatSchema },
   /** the chat's bot changes the board (its own workflow only, from its chat only) */
   'agent.workflows.edit': {
-    params: z.object({ id: Id, edits: z.array(WorkflowEditSchema).min(1).max(WORKFLOW_CHAT_EDITS_MAX) }),
+    params: z.object({ id: Id, edits: z.array(WorkflowEditSchema).min(1).max(WORKFLOW_CHAT_EDITS_MAX), /* LABIB: its name, while it has none of its own */ name: z.string().max(200).optional() }),
     result: z.object({ text: z.string() }),
   },
 } as const;

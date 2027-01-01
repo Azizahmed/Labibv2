@@ -12,7 +12,8 @@ import { VOICE_OFFER, offersFastMode, type Bot } from '@appubot/protocol';
 // LABIB: whose logins a team bot uses is said by @labib/ui/appWords (botLoginsWords)
 import { AlertCircle, ChevronLeft, ChevronRight, Share2 } from '../../components/ui/icons';
 import { EmptyState, Icon, MarkdownEditor, Select, SettingsCard, Switch, cn } from '../../components/ui';
-import { updateBot } from '../../lib/actions';
+import { confirm, updateBot } from '../../lib/actions';
+import { standingOf, useTeamPeople } from './teamAgents'; // LABIB: agents the team shares
 import { useAutoSave } from '../../lib/hooks';
 import { t as tr, useT } from '../../lib/i18n'; // LABIB: the wizard row's words, and every row's own (release check 6cb8435, Found B)
 import { botLoginsWords, iso } from '@labib/ui/appWords';
@@ -112,6 +113,31 @@ function LoginsRow({ bot }: { bot: Bot }) {
           {members.map((m) => <option key={m.id} value={m.id}>{m.email}</option>)}
         </Select>
       ) : <span className="min-w-0 truncate text-ui text-muted">{botLoginsWords(cloud.logins, owner) /* LABIB: in the interface's language */}</span>}
+    </Row>
+  );
+}
+
+/**
+ * LABIB: on a team's computer, the agent's own person opens it to everyone on the team (`Bot.shared`): they chat with it
+ * and read its chats, and it keeps running on its person's sign-ins. Asked first, since its chats so far open with it.
+ */
+function ShareWithTeamRow({ bot }: { bot: Bot }) {
+  const team = useTeamPeople();
+  const t = useT();
+  if (!team) return null;
+  const standing = standingOf(bot, team);
+  if (standing.kind !== 'mine') return standing.by ? <Row label={t('labib.teamAgent.from')}><span dir="ltr" className="min-w-0 truncate text-ui text-muted">{standing.by}</span></Row> : null;
+  const set = (shared: boolean) => updateBot(bot, { shared }, { errorTitle: t('labib.app.bot.saveFailed') });
+  return (
+    <Row label={t('labib.teamAgent.share')}>
+      <Switch
+        checked={!!bot.shared}
+        label={t('labib.teamAgent.share')}
+        onChange={(v) => {
+          if (!v) { void set(false); return; }
+          confirm({ title: t('labib.teamAgent.shareTitle', { name: bot.name }), body: t('labib.teamAgent.shareBody'), confirmLabel: t('labib.teamAgent.shareGo'), onConfirm: async () => { await set(true); } });
+        }}
+      />
     </Row>
   );
 }
@@ -240,6 +266,7 @@ export function BotPanel() {
         <Row label={t('labib.app.bot.chief')}>
           <Switch checked={isLabib || !!bot.chief} disabled={isLabib} onChange={(v) => save({ chief: v })} label={t('labib.app.bot.chiefSwitch')} />
         </Row>
+        <ShareWithTeamRow bot={bot} />{/* LABIB */}
         <LoginsRow bot={bot} />
         {/* LABIB (item 87): the bot's own voice: hidden while Labib's server speaks and a person's own providers aren't offered (`VOICE_OFFER`) */}
         {VOICE_OFFER.providers ? (

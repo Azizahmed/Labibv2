@@ -914,6 +914,7 @@ export class Gateway {
       const lastFrame = missed.filter((e) => e.event === 'computer.frame').at(-1);
       const caller = this.callerOfConn(conn);
       for (const e of missed) {
+        if (this.hiddenBot(conn, e, caller)) continue; // LABIB
         if (!seesEvent(this.ctx, e.event, e.payload, caller) || !this.mayHear(conn, e.event, e.payload) /* LABIB: not every device hears every event */) continue;
         if (e.event !== 'computer.frame') this.deliver(conn, JSON.stringify({ type: 'event', event: e.event, payload: this.forConn(conn, e.event, e.payload), seq: e.seq }), e);
         else if (e === lastFrame) this.broadcastFrame(e, conn);
@@ -1078,6 +1079,17 @@ export class Gateway {
     return true;
   }
 
+  /**
+   * LABIB: an agent a team member's window may not see (any more): its person stopped sharing it, or an admin gave it
+   * to someone. The window is told its id is gone, and nothing else of it; true when that is what was said.
+   */
+  private hiddenBot(c: Conn, e: BusEvent, caller: Caller): boolean {
+    if (e.event !== 'bot.updated' || seesEvent(this.ctx, e.event, e.payload, caller)) return false;
+    const gone: BusEvent = { ...e, event: 'bot.deleted', payload: { id: (e.payload as { id: string }).id } };
+    this.deliver(c, JSON.stringify({ type: 'event', event: gone.event, payload: gone.payload, seq: gone.seq }), gone);
+    return true;
+  }
+
   private broadcast(e: BusEvent): void {
     // encoding frames for watchers waits until the bot has its answer (the emit happens inside its action)
     // (the payload is held now: the bus drops an older frame's pixels once a newer one comes)
@@ -1086,6 +1098,7 @@ export class Gateway {
     let lean: string | null = null;
     for (const c of this.conns) {
       if (!c.authed || c.role === 'agent') continue;
+      if (this.hiddenBot(c, e, this.callerOfConn(c))) continue; // LABIB
       if (!seesEvent(this.ctx, e.event, e.payload, this.callerOfConn(c))) continue;
       if (!this.mayHear(c, e.event, e.payload)) continue; // LABIB
       if (c.isPairedDevice && e.event === 'thread.updated') {

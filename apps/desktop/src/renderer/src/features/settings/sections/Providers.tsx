@@ -29,7 +29,7 @@ import { KeysDialog } from '../../providers/KeysDialog';
 import { gateway } from '../../../lib/gateway';
 import { t } from '../../../lib/i18n';
 import { useCloudLink } from '../../cloud/cloudClient';
-import { useCloud } from '../../cloud/cloudAccount';
+import { useTeamMember } from '../../cloud/teamMember'; // LABIB
 // LABIB: the page in the interface's language (labib.set.prov.*, العربية 6)
 import { dateWords, here as hereWords, keep, st, stn } from '../settingsWords';
 
@@ -44,11 +44,6 @@ const LABIB_ACCOUNTS_BRIDGE: AccountsBridge = {
   checkUpdates: () => checkUpdates(), update: (p) => updateProvider(p),
   ...(native().authRelay ? { catchRelay: (r) => native().authRelay!(r), cancelRelay: (port) => void native().authRelayCancel?.(port).catch(() => undefined) } : {}),
 };
-/** LABIB: a team's member, on the team's computer: their own accounts are theirs to manage; the computer's settings only show */
-function useTeamMember(): boolean {
-  const team = useCloudLink((s) => (s.computer === 'cloud' ? s.team : undefined));
-  return useCloud((s) => !!team && s.view?.teams?.find((x) => x.team.id === team)?.team.role === 'member');
-}
 
 /** where an agent that only installs with npm sends someone without Node.js */
 const NODE_DOWNLOAD = 'https://nodejs.org/en/download';

@@ -95,18 +95,18 @@ describe('the other cards’ core words in Arabic', () => {
   it('reads the core’s other answer lines back, names kept whole', () => {
     expect(plain(answerLineWords('Saved “GitHub” to the Vault'))).toBe('حُفظ «GitHub» في الخزنة');
     expect(plain(answerLineWords('Connected Gmail'))).toBe('رُبط Gmail');
-    expect(plain(answerLineWords('Allowed: Weekly digest, Weekdays at 9:00 AM'))).toBe('سُمح: Weekly digest، من الاثنين إلى الجمعة الساعة 9:00 AM');
+    expect(plain(answerLineWords('Allowed: Weekly digest, Weekdays at 9:00 AM'))).toBe('سُمح: Weekly digest، من الاثنين إلى الجمعة الساعة 9:00 ص');
     expect(answerLineWords('Something the bot said')).toBe('Something the bot said');
   });
 });
 
 describe('a schedule in Arabic (chat-core cronToHuman)', () => {
   it('says each shape the core writes', () => {
-    expect(plain(scheduleTextWords('Sunday to Thursday at 9:00 AM'))).toBe('من الأحد إلى الخميس الساعة 9:00 AM');
-    expect(plain(scheduleTextWords('Monday to Friday at 9:00 AM'))).toBe('من الاثنين إلى الجمعة الساعة 9:00 AM');
-    expect(plain(answerLineWords('Allowed: Weekly digest, Sunday to Thursday at 9:00 AM'))).toBe('سُمح: Weekly digest، من الأحد إلى الخميس الساعة 9:00 AM');
+    expect(plain(scheduleTextWords('Sunday to Thursday at 9:00 AM'))).toBe('من الأحد إلى الخميس الساعة 9:00 ص');
+    expect(plain(scheduleTextWords('Monday to Friday at 9:00 AM'))).toBe('من الاثنين إلى الجمعة الساعة 9:00 ص');
+    expect(plain(answerLineWords('Allowed: Weekly digest, Sunday to Thursday at 9:00 AM'))).toBe('سُمح: Weekly digest، من الأحد إلى الخميس الساعة 9:00 ص');
     // as an older computer said it
-    expect(plain(scheduleTextWords('Weekdays at 9:00 AM'))).toBe('من الاثنين إلى الجمعة الساعة 9:00 AM');
+    expect(plain(scheduleTextWords('Weekdays at 9:00 AM'))).toBe('من الاثنين إلى الجمعة الساعة 9:00 ص');
     expect(plain(scheduleTextWords('Every Thursday at 17:00'))).toBe('كل يوم الخميس الساعة 17:00');
     expect(plain(scheduleTextWords('Mon, Wed and Fri at 9:00'))).toBe('الاثنين، الأربعاء والجمعة الساعة 9:00');
     expect(scheduleTextWords('Every 2 hours')).toBe('كل ساعتين');
@@ -159,11 +159,11 @@ describe('the suggestion pills', () => {
 
   it('say agents and a team in English, and are Arabic in an English window when the chat is held in Arabic', () => {
     setLocale('en');
-    expect(suggestionWords('team-ask', 'Labib')).toBe('Put my agents in a team');
-    expect(suggestionWords('group', 'Labib')).toBe('Make a team of agents');
+    expect(suggestionWords('team-ask', 'Labib')).toBe('Put my agents in a room together');
+    expect(suggestionWords('group', 'Labib')).toBe('Make a room for several agents');
     for (const id of ['team-ask', 'group', 'import', 'cloud', 'morning', 'inbox-bot'] as const) expect(suggestionWords(id, 'Labib'), id).not.toMatch(/\bbots?\b|\bgroup\b/i);
-    expect(suggestionWords('team-ask', 'Labib', 'en', true)).toBe('اجمع وكلائي في فريق');
-    expect(suggestionWords('group', 'Labib', 'en', true)).toBe('إنشاء فريق وكلاء');
+    expect(suggestionWords('team-ask', 'Labib', 'en', true)).toBe('اجمع وكلائي في غرفة واحدة');
+    expect(suggestionWords('group', 'Labib', 'en', true)).toBe('إنشاء غرفة لعدة وكلاء');
     expect(plain(suggestionWords('telegram', 'Labib', 'en', true)!)).toBe('تحدّث مع Labib على Telegram');
     expect(writtenInArabic('اعرض لي نتيجة المباراة')).toBe(true);
     expect(writtenInArabic('show me the score')).toBe(false);

@@ -81,6 +81,9 @@ export class LoginsService {
     // LABIB: with a folder of the agents' own (`CorePaths.agentDir`) the home goes there, apart from the scope's keys
     const agents = this.ctx.paths.agentDir;
     const home = agents ? join(agents, 'members', this.slug(scope), 'home') : join(this.dirOf(scope), 'home');
+    // LABIB: the folders above the home are the core's, and the agents' user must pass through them to reach it: 0711
+    // lets it pass without listing who is there (0700 stopped every agent of a team's computer at its first message)
+    if (agents) for (const d of [join(agents, 'members'), join(agents, 'members', this.slug(scope))]) this.ensureDir(d, 0o711);
     this.ensureDir(home);
     // LABIB: B.4: agents' folders outside the core's data, owned by their user
     if (agents) this.ctx.deps.agentOwn?.(home);
@@ -126,7 +129,7 @@ export class LoginsService {
   // LABIB: B.4: agents' folders outside the core's data, owned by their user
   private slug(scope: LoginScope): string { return scope.replace(/^member:/, '').replace(/[^A-Za-z0-9_-]/g, '_'); }
 
-  private ensureDir(dir: string): void {
-    try { mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700); } catch { /* exists, or a read-only disk: the next write says */ }
+  private ensureDir(dir: string, mode = 0o700): void {
+    try { mkdirSync(dir, { recursive: true, mode }); chmodSync(dir, mode); } catch { /* exists, or a read-only disk: the next write says */ }
   }
 }

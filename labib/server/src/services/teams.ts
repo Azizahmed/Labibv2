@@ -248,7 +248,7 @@ export class TeamService {
 
   async leave(account: AccountRow, teamId: string): Promise<void> {
     const { me } = await this.member(account, teamId);
-    if (me.role === 'admin' && !(await this.isSuspended(teamId, account.id)) && (await this.admins(teamId)) === 1) throw E.lastAdmin('Make someone else an admin first: a team always has one.');
+    if (me.role === 'admin' && !(await this.isSuspended(teamId, account.id)) && (await this.admins(teamId)) === 1) throw E.lastAdmin();
     await this.dropMember(teamId, me);
   }
 
@@ -272,6 +272,14 @@ export class TeamService {
     }
     await this.ctx.repo.teamInvites.update(inv.id, { status: 'accepted' });
     return teamView(this.ctx, team, account.id);
+  }
+
+  /** what the invite page says: an open invite by the emailed link's secret, or nothing */
+  async inviteByToken(token: string): Promise<{ team: string; by: string; email: string; admin: boolean; expiresAt: number } | undefined> {
+    const inv = await this.ctx.repo.teamInvites.one({ tokenHash: sha256hex(token) });
+    if (!inv || inv.status !== 'open' || inv.expiresAt < this.ctx.clock()) return undefined;
+    const team = await this.ctx.repo.teams.get(inv.teamId);
+    return team && !team.deletedAt ? { team: team.name, by: inv.invitedBy, email: inv.email, admin: inv.role === 'admin', expiresAt: inv.expiresAt } : undefined;
   }
 
   async declineInvite(account: AccountRow, inviteId: string): Promise<void> {

@@ -37,7 +37,7 @@ export const TASK_TOOLS = {
     }),
   },
   task_list: {
-    description: 'The tasks you captured for the person and the tasks assigned to you, with their ids, state, due day and time. Read only.',
+    description: 'The person\'s My tasks as they see them, whoever added them, and the tasks assigned to you: ids, state, due day and time. Read it before you say what they have to do, what is late or what today looks like. Read only.',
     input: z.object({}),
   },
   task_update: {

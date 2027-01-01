@@ -80,8 +80,9 @@ function policy(config: Config): string {
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
     `connect-src 'self' blob: data: ${computers.join(' ')} https://raw.githubusercontent.com`,
-    // a PDF the person opens; agent-made HTML is never framed in the web version
-    'frame-src blob:',
+    // a PDF the person opens, and an agent's page from the person's own cloud computer: another origin than this site's,
+    // in a sandboxed frame, with a policy of its own that keeps it off the network (the core's pageDocument.ts)
+    `frame-src blob: ${computers.filter((c) => c.startsWith('https:')).join(' ')}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",

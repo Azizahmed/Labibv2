@@ -132,6 +132,8 @@ export function stepWords(step: string, lang: Lang = getLocale()): string {
     const m = re.exec(step);
     if (m) return t(key, { [param]: iso(m[1]!.replace(/”$/, ''), lang) });
   }
+  // chat-core has these sentences in Arabic too, and says them so in an Arabic window: they stand as they are
+  if (/^[\u0600-\u06FF]/.test(step)) return step;
   return t('labib.app.work.working');
 }
 

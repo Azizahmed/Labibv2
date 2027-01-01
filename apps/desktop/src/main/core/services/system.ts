@@ -195,7 +195,7 @@ export class SystemService {
       groupPins: true,
       botShapes: [...BotShape.options],
       // LABIB: which bot is the Office manager, asked of its host, so the window and the phone put its pinned tile first
-      ...(this.ctx.s.office ? { officeManagerId: this.ctx.s.bots.list().find((b) => this.ctx.s.office!.isManager(b.id))?.id } : this.ctx.s.sync?.officeManager() ? { officeManagerId: this.ctx.s.sync.officeManager() } : {}),
+      ...(this.ctx.s.office && !this.ctx.deps.cloud ? { officeManagerId: this.ctx.s.bots.list().find((b) => this.ctx.s.office!.isManager(b.id))?.id } : this.ctx.s.sync?.officeManager() ? { officeManagerId: this.ctx.s.sync.officeManager() } : {}),
       messageSearch: true,
       rosterFolders: true,
       backupModels: true,

@@ -20,6 +20,8 @@ import { createChatChannels } from '@labib/channels';
 import { createAccountsHost } from '@labib/accounts';
 import { createTasksHost } from '@labib/tasks/host';
 import { createNotesHost } from '@labib/notes/host';
+import { createOfficeHost } from '@labib/office-mcp';
+import { hasTeam } from '../../desktop/src/main/core/memberAccess';
 import { createMeetingsHost } from '@labib/meetings/host'; // LABIB: Meetings (text store only)
 import { createKnowledgeHost } from '@labib/knowledge/host';
 import { createPhotosHost, labibServer } from '@labib/photos/host';
@@ -102,9 +104,12 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     chatChannels: (ctx) => createChatChannels(ctx),
     // shared agent accounts (contract 4): on a team's computer each member's own, used only by that member's bots
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
-    // My tasks (@labib/tasks): on a team's computer each member sees their own and the team's shared ones, admins all
+    // Labib's own agent keeps its office tools when the person's Labib works here (it came from their computer): never on
+    // a team's computer, where they would open every colleague's chats to one person
+    office: (ctx) => createOfficeHost(ctx, { agreed: () => (hasTeam(ctx) ? undefined : ctx.s.sync?.officeManager()) }),
+    // My tasks (@labib/tasks): on a team's computer each member sees their own and the team's shared ones, an admin too
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
-    // Notes (@labib/notes): on a team's computer each member sees their own and the shared ones, admins all
+    // Notes (@labib/notes): on a team's computer each member sees their own and the shared ones, an admin too
     notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // Meetings (@labib/meetings): plain-text transcripts and minutes only (zero audio/WASM load on cloud computer)
     meetings: (ctx) => createMeetingsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),

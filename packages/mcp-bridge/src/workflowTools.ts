@@ -39,7 +39,11 @@ export const WORKFLOW_TOOLS = {
   },
   edit_workflow: {
     description: 'Only in a workflow\'s own chat (the person asks for changes on its board): change that workflow a few edits at a time, each one showing on the board as it lands, with no Allow. edits, in order: {op: "add", node} (a new step; give it an id of your own to use in later edits, and leave x and y out to have it placed after what feeds it), {op: "update", id, patch} (fields of a step, not its id or kind; patch.name renames it), {op: "remove", id}, {op: "connect", from, to} (the first step\'s result goes into the second), {op: "disconnect", from, to}. Locked steps stay as they are. ' + STEPS_HELP,
-    input: z.object({ workflow_id: z.string(), edits: z.array(WorkflowEditSchema).min(1).max(WORKFLOW_CHAT_EDITS_MAX) }),
+    input: z.object({
+      workflow_id: z.string(), edits: z.array(WorkflowEditSchema).min(1).max(WORKFLOW_CHAT_EDITS_MAX),
+      // LABIB: so a built workflow isn't left as "New workflow"
+      name: z.string().max(WORKFLOW_NAME_MAX).optional().describe('A short name for what it does, in the person\'s language: give it the first time, while the workflow still has no name of its own'),
+    }),
   },
   run_workflow: {
     description: 'Run a workflow now. A real run waits for the user\'s "Allow" in your chat, then starts (or waits its turn behind a run that is going); read list_workflow_runs later for how it went. dry_run walks it at once without asking any bot or telling anyone, and shows the text each step would get: use it to check a workflow you made or changed.',
@@ -74,7 +78,7 @@ export function addWorkflowTools(server: McpServer, call: Call): string[] {
   add('get_workflow', (a) => call('agent.workflows.get', { id: a.workflow_id }));
   add('create_workflow', (a) => call('agent.workflows.create', { name: a.name, nodes: a.nodes, ...(a.edges !== undefined ? { edges: a.edges } : {}), ...(a.enabled !== undefined ? { enabled: a.enabled } : {}) }));
   add('update_workflow', ({ workflow_id, ...patch }) => call('agent.workflows.update', { id: workflow_id, patch }));
-  add('edit_workflow', (a) => call('agent.workflows.edit', { id: a.workflow_id, edits: a.edits }));
+  add('edit_workflow', (a) => call('agent.workflows.edit', { id: a.workflow_id, edits: a.edits, ...(a.name ? { name: a.name } : {}) }));
   add('run_workflow', (a) => call('agent.workflows.run', { id: a.workflow_id, ...(a.input !== undefined ? { input: a.input } : {}), ...(a.dry_run !== undefined ? { dryRun: a.dry_run } : {}) }));
   add('list_workflow_runs', (a) => call('agent.workflows.runs', { id: a.workflow_id, ...(a.limit !== undefined ? { limit: a.limit } : {}) }));
   return names;

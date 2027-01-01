@@ -25,7 +25,7 @@ const RULES: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^Goal on: (.+)$/s, (m) => `بدأ العمل على الهدف: ${m[1]}`],
   [/^Goal done\.$/, () => 'تحقّق الهدف.'],
   [/^Goal done: (.+)$/s, (m) => `تحقّق الهدف: ${m[1]}`],
-  [/^Goal on hold: the group needs you$/, () => 'الهدف معلّق: الفريق يحتاج إليك'],
+  [/^Goal on hold: the group needs you$/, () => 'الهدف معلّق: الوكلاء يحتاجون إليك'],
   [/^Goal on hold: (.+)$/s, (m) => `الهدف معلّق: ${m[1]}`],
   [/^Goal paused: it (.+)\. Resume it to carry on\.$/s, (m) => `أُوقف الهدف مؤقتا: ${goalWhyWords(m[1]!, 'ar')}. استأنفه للمتابعة.`],
   [/^Stopped\.$/, () => 'أُوقف.'],

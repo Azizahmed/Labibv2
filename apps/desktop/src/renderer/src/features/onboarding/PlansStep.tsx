@@ -13,7 +13,7 @@ import type { CloudStage } from './setupFlow';
 import { StepShell } from './StepShell';
 
 /** a plan picked here: what the next screen opens the checkout for again */
-export interface PlanPick { plan: CloudPlanId; interval: CloudInterval; members?: number }
+export interface PlanPick { plan: CloudPlanId; interval: CloudInterval; members?: number; /** LABIB */ company?: string }
 
 /**
  * Setup's plans: the one paywall (features/cloud/Paywall.tsx, the site's cards), with its Free card as the way on
@@ -41,9 +41,9 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
   }, [view]);
 
   const pick = async (plan: CloudPlanId, interval: CloudInterval, members: number): Promise<void> => {
-    const chosen: PlanPick = { plan, interval, ...(choice.kind === 'work' ? { members } : {}) };
+    const chosen: PlanPick = { plan, interval, ...(choice.kind === 'work' ? { members, company: choice.company.trim() } : {}) };
     setAsking(plan);
-    await buyCloud(chosen.plan, chosen.interval, chosen.members);
+    await buyCloud(chosen.plan, chosen.interval, chosen.members, chosen.company);
     setAsking(null);
     onPicked(chosen);
   };

@@ -35,6 +35,8 @@ import { DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { t as tr, tn as trn, useT, useLocale } from '../../lib/i18n'; // LABIB: the live line's words
 import { sentenceWords, toolMetaWords, turnHeaderWords, workSummaryWords } from '@labib/ui/appWords'; // LABIB: the settled header too, and the trail's sentences
+import { getLocale } from '@appubot/chat-core'; // LABIB
+import { writtenInArabic } from '@labib/ui/chatWords'; // LABIB
 import { ChatMarkdown } from './Markdown';
 import { PlanChecklist } from './Notices';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
@@ -285,9 +287,11 @@ const ROW = 'flex min-w-0 items-center gap-1.5 py-1';
 /** Reasoning as one dim line; it opens only on purpose, onto the whole thought (MonoCode's `ActivityThinkingRow`). */
 function ThoughtStep({ text, streaming }: { text: string; streaming: boolean }) {
   const [open, setOpen] = useState(false);
-  const line = proseSummary(text) || tr('labib.app.step.thinking'); // LABIB: in the interface's language
+  // LABIB: in the interface's language; the AI's English notes to itself stay one press away in an Arabic window
+  const foreign = getLocale() === 'ar' && !writtenInArabic(text);
+  const line = (foreign ? '' : proseSummary(text)) || tr('labib.app.step.thinking');
   const pulse = streaming ? 'wt-thinking-pulse' : '';
-  if (!hasMoreThanSummary(text)) return <div className={ROW}><span className={cn('wt-dim min-w-0 flex-1 truncate text-copy', pulse)}>{line}</span></div>;
+  if (!foreign && !hasMoreThanSummary(text)) return <div className={ROW}><span className={cn('wt-dim min-w-0 flex-1 truncate text-copy', pulse)}>{line}</span></div>;
   return (
     <div className="flex min-w-0 flex-col">
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-start')}>

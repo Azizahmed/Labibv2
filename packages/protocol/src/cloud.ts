@@ -383,7 +383,7 @@ export type CloudWorkCatalogPlan = z.infer<typeof CloudWorkCatalogPlanSchema>;
  */
 export const CloudCatalogSchema = z.object({
   plans: z.array(CloudCatalogPlanSchema), asOf: Ms,
-  work: z.object({ plans: z.array(CloudWorkCatalogPlanSchema), members: z.object({ min: z.number().int(), max: z.number().int(), default: z.number().int() }) }).optional(),
+  work: z.object({ plans: z.array(CloudWorkCatalogPlanSchema), members: z.object({ min: z.number().int(), max: z.number().int(), default: z.number().int() }), /** LABIB: shown, but not sold yet ("coming soon"); the backend refuses their checkout */ soon: z.boolean().optional() }).optional(),
   /**
    * The free trial a first plan starts with, in days (the plans in `trialPlans`, a card on file, the first charge when it ends);
    * 0 or absent: none. What a signed-out visitor is offered; a signed-in person's own is `CloudAccount.trialDays`.

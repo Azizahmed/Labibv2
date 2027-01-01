@@ -389,7 +389,7 @@ export interface TasksHost {
   syncSet(p: MethodParams<'tasks.sync.set'>, who: TaskCaller): Promise<MethodResult<'tasks.sync.set'>>;
 }
 /** LABIB: who calls `tasks.*`, as the core knows it */
-export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; member?: string; agent?: { botId: string; threadId: string } }
+export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; member?: string; /** the computer's own account on a team's computer */ account?: boolean; agent?: { botId: string; threadId: string } }
 // LABIB: Notes (labib/packages/notes), given by the app (`CoreDeps.notes`): the person's notes in this workspace's data
 // folder, and who may see and change which (the caller's role, team member, bot id and the turn's origin, `who`, the
 // same caller as My tasks'). Absent (tests, an app that gave none): `notes.*` answers `unavailable`.

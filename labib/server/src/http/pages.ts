@@ -158,6 +158,14 @@ const T = {
   // invites
   inviteTitle: { ar: 'دعوة للانضمام إلى فريق', en: 'You’re invited to a team' },
   inviteWhat: { ar: 'يشترك الأعضاء في الوكلاء والملفات في مساحة عمل واحدة.', en: 'You’ll share agents and files with its members in one workspace.' },
+  inviteBy: { ar: '{who} يدعوك إلى الانضمام إلى {team}', en: '{who} invited you to join {team}' },
+  inviteAs: { ar: 'تنضم بصفة {role}. الدعوة صالحة حتى {date}.', en: 'You join as {role}. The invitation is open until {date}.' },
+  inviteAdmin: { ar: 'مشرف', en: 'an admin' },
+  inviteMember: { ar: 'عضو', en: 'a member' },
+  inviteHelpFor: { ar: 'ادخل بالبريد {email} لقبولها.', en: 'Sign in with {email} to accept it.' },
+  inviteWeb: { ar: 'المتابعة في المتصفح', en: 'Continue in the browser' },
+  inviteGoneTitle: { ar: 'هذه الدعوة لم تعد صالحة', en: 'This invitation is no longer open' },
+  inviteGone: { ar: 'قُبلت من قبل أو أُلغيت أو انتهت مدتها. اطلب دعوة جديدة ممن دعاك.', en: 'It was accepted already, taken back, or ran out. Ask the person who invited you for a new one.' },
   inviteHelp: { ar: 'اقبلها في لبيب بالبريد الذي وصلت إليه الدعوة.', en: 'Accept it in Labib with the email it was sent to.' },
   inviteOpen: { ar: 'فتح لبيب لقبول الدعوة', en: 'Open Labib and accept' },
   noApp: { ar: 'إذا لم يكن لبيب على جهازك، {download} ثم ارجع إلى هذا الرابط.', en: 'Don’t have Labib? {download}, then come back to this link.' },
@@ -326,9 +334,20 @@ export function errorPage(at: Shown, status: number, retry?: string): string {
 
 const noApp = (at: Shown): string => fill(tr('noApp', at.lang), { download: `<a href="${esc(`${at.webUrl}${at.lang === 'ar' ? '' : '/en'}/download`)}">${esc(tr('noAppLink', at.lang))}</a>` });
 /** a team invite's link: it is accepted in the app, by whoever has the address it was sent to */
-export const invitePage = (at: Shown, appLink: string): string => messagePage(at, {
-  title: tr('inviteTitle', at.lang), text: `${tr('inviteWhat', at.lang)} ${tr('inviteHelp', at.lang)}`, link: { href: appLink, label: tr('inviteOpen', at.lang) }, more: noApp(at),
-});
+export function invitePage(at: Shown, appLink: string, inv: { team: string; by: string; email: string; admin: boolean; expiresAt: number }): string {
+  const l = at.lang;
+  const set = (s: string) => `<bdi>${esc(s)}</bdi>`;
+  const date = new Intl.DateTimeFormat(l === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' }).format(inv.expiresAt);
+  const lines = [
+    `${fill(tr('inviteAs', l), { role: esc(tr(inv.admin ? 'inviteAdmin' : 'inviteMember', l)), date: set(date) })} ${esc(tr('inviteWhat', l))}`,
+    fill(tr('inviteHelpFor', l), { email: `<bdi dir="ltr">${esc(inv.email)}</bdi>` }),
+  ];
+  return layout(at, {
+    title: tr('inviteTitle', l), eyes: 'happy',
+    body: `<div class="head"><h1>${fill(tr('inviteBy', l), { who: `<bdi dir="ltr">${esc(inv.by)}</bdi>`, team: set(inv.team) })}</h1>${lines.map((x) => `<p>${x}</p>`).join('')}</div>${linkButton('/app/', tr('inviteWeb', l), 'main')}${linkButton(appLink, tr('inviteOpen', l), '', 'open')}<p class="hint">${noApp(at)}</p>`,
+  });
+}
+export const inviteGonePage = (at: Shown): string => messagePage(at, { title: tr('inviteGoneTitle', at.lang), text: tr('inviteGone', at.lang), eyes: 'closed', link: { href: '/app/', label: tr('openApp', at.lang) } });
 
 /**
  * A workspace's join link (`/j/<code>`): a button that opens Labib with the code filled in (`labib://cloud/join`), and

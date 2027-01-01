@@ -917,7 +917,7 @@ export class CloudFakeBackend {
     if (rest === '/computer/export-start' && method === 'POST') return this.json(200, this.teamComputer(t));
     if (rest === '/computer/backups' || rest === '/computer/repair') { if (!admin) return notAdmin(); return this.repairRoute(t.id, method, rest, body)!; }
     if (rest === '/leave' && method === 'POST') {
-      if (this.myRole(t) === 'admin' && admins() === 1) return this.error(409, 'last_admin', 'Make someone else an admin first: a team always has one.');
+      if (this.myRole(t) === 'admin' && admins() === 1) return this.error(409, 'last_admin', 'A team always keeps one admin: make someone else an admin first.');
       t.people = t.people.filter((p) => p.id !== ME);
       this.teams = this.teams.filter((x) => x !== t);
       this.o.onChange?.();

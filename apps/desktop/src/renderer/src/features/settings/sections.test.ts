@@ -28,11 +28,13 @@ describe('the four groups', () => {
     const label = (id: string) => SETTINGS_PAGES.find((p) => p.id === id)!.label;
     const named = (g: string) => SETTINGS_GROUPS.find((x) => x.id === g)!.pages.map(label);
     // About moved to the foot, What's new into About (wave 5 #7, #11)
-    expect(named('general')).toEqual(['General', 'Appearance', 'Keyboard']);
-    expect(named('account')).toEqual(['Account', 'Billing', 'Usage', 'Permissions', 'Workspace', 'Team']);
-    expect(named('agents')).toEqual(['Engines', 'Instructions', 'Voice', 'Photos', 'Computer use', 'Folders']); // LABIB: Photos, photos by API; Folders, the folders agents may use
+    expect(named('general')).toEqual(['General', 'Appearance']);
+    expect(named('account')).toEqual(['Account', 'Billing', 'Usage', 'Workspace', 'Team']);
+    expect(named('agents')).toEqual(['Engines', 'Instructions', 'Voice']);
     // LABIB: Telegram's page is Connectivity (wave 2, #12); Shared pages after Import, then any other page
-    expect(named('integrations')).toEqual(['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Backups', 'API', 'Import', 'Shared pages', 'Transfer']);
+    expect(named('integrations')).toEqual(['Apps', 'Connectivity', 'Devices']);
+    // the rest waits folded under Advanced
+    expect(named('advanced')).toEqual(['Permissions', 'Computer use', 'Folders', 'Vault', 'Shared pages', 'Storage', 'Backups', 'Import', 'Transfer', 'Photos', 'API', 'Keyboard']);
   });
 
   it('take every search result to a page in a group', () => {
@@ -47,7 +49,7 @@ describe('links into Settings', () => {
     // ⌘, and the menu's Settings
     expect(open(undefined)).toEqual(['general', 'general', null]);
     // the chat's "Open permissions", Teach mode's Set up, a bot's panel
-    expect(open('permissions', settingAnchorId(PERMISSIONS_TITLE))).toEqual(['account', 'permissions', 'setting-permissions']);
+    expect(open('permissions', settingAnchorId(PERMISSIONS_TITLE))).toEqual(['advanced', 'permissions', 'setting-permissions']);
     // the rail's Usage
     expect(open('usage')).toEqual(['account', 'usage', null]);
     // the plan's links (Billing › Plans), and the old Cloud page
@@ -59,12 +61,12 @@ describe('links into Settings', () => {
     // Sign in / Use your own account / an agent's page (Settings › Agents › <agent>), Voice, Computer use
     expect(open('providers')).toEqual(['agents', 'providers', null]);
     expect(open('voice')).toEqual(['agents', 'voice', null]);
-    expect(open('computer')).toEqual(['agents', 'computer', null]);
+    expect(open('computer')).toEqual(['advanced', 'computer', null]);
     // Telegram's Set up, Import from the suggestions, the Vault, Transfer
     expect(open('channels')).toEqual(['integrations', 'channels', null]);
-    expect(open('import')).toEqual(['integrations', 'import', null]);
-    expect(open('vault', 'setting-saved-items')).toEqual(['integrations', 'vault', 'setting-saved-items']);
-    expect(open('transfer')).toEqual(['integrations', 'transfer', null]);
+    expect(open('import')).toEqual(['advanced', 'import', null]);
+    expect(open('vault', 'setting-saved-items')).toEqual(['advanced', 'vault', 'setting-saved-items']);
+    expect(open('transfer')).toEqual(['advanced', 'transfer', null]);
     // About from the tray, and its What's new part from the tray's What's New and old links (wave 5 #7)
     expect(open('about')).toEqual(['foot', 'about', null]);
     expect(open('whats-new')).toEqual(['foot', 'about', 'setting-what-s-new']);

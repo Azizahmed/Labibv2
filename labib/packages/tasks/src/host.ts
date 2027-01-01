@@ -25,6 +25,8 @@ export interface TaskCaller {
   role: 'owner' | 'full' | 'limited' | 'agent';
   /** a team's computer: the member the device belongs to */
   member?: string;
+  /** the computer's own account on a team's computer: a person beside the members */
+  account?: boolean;
   /** an agent session: its bot and chat */
   agent?: { botId: string; threadId: string };
 }
@@ -81,7 +83,7 @@ export interface TasksHostOptions {
 }
 
 /** what the file keeps besides the tasks */
-export interface TaskFileSync { app: string | null }
+export interface TaskFileSync { app: string | null; /** the team member whose calendar it is (a team's computer) */ member?: string }
 export const TASKS_FILE_VERSION = 2;
 
 /** what is on disk, keeping every task that still reads (one bad entry never loses the others); any version so far */
@@ -89,10 +91,11 @@ export function readTaskFile(file: string): { items: Task[]; sync: TaskFileSync;
   const none = { items: [], sync: { app: null }, version: TASKS_FILE_VERSION };
   if (!existsSync(file)) return none;
   try {
-    const raw = JSON.parse(readFileSync(file, 'utf8')) as { version?: number; items?: unknown[]; sync?: { app?: unknown } };
+    const raw = JSON.parse(readFileSync(file, 'utf8')) as { version?: number; items?: unknown[]; sync?: { app?: unknown; member?: unknown } };
     const items = (raw.items ?? []).flatMap((x) => { const r = TaskSchema.safeParse(withStatus(x)); return r.success ? [r.data] : []; });
     const app = typeof raw.sync?.app === 'string' && raw.sync.app ? raw.sync.app : null;
-    return { items, sync: { app }, version: typeof raw.version === 'number' ? raw.version : 1 };
+    const member = typeof raw.sync?.member === 'string' && raw.sync.member ? raw.sync.member : undefined;
+    return { items, sync: { app, ...(member ? { member } : {}) }, version: typeof raw.version === 'number' ? raw.version : 1 };
   } catch {
     return none;
   }
@@ -125,9 +128,11 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
   const file = join(core.paths.dataDir, TASKS_FILE);
   const disk = readTaskFile(file);
   let syncApp = disk.sync.app;
+  let syncMember = disk.sync.member;
   let syncError: string | undefined;
+  const syncKept = (): TaskFileSync => ({ app: syncApp, ...(syncMember ? { member: syncMember } : {}) });
   const keep = (items: Task[]) => {
-    try { writeTasks(file, items, { app: syncApp }); } catch (e) { core.log.warn(`tasks: couldn’t keep the list: ${e instanceof Error ? e.message : String(e)}`); }
+    try { writeTasks(file, items, syncKept()); } catch (e) { core.log.warn(`tasks: couldn’t keep the list: ${e instanceof Error ? e.message : String(e)}`); }
   };
   let sync: CalendarSync | null = null;
   const book = new TaskBook(disk.items, {
@@ -153,7 +158,7 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
         next.set(id, t?.data);
       }
       book.put(next);
-      writeTasks(file, book.all(), { app: syncApp });
+      writeTasks(file, book.all(), syncKept());
       calSync.forget([...next].filter(([, t]) => !t).map(([id]) => id));
       changedNow();
       if (syncApp) void calSync.kick();
@@ -169,7 +174,7 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
       if (next === syncApp) return;
       syncApp = next;
       syncError = undefined;
-      writeTasks(file, book.all(), { app: syncApp });
+      writeTasks(file, book.all(), syncKept());
       changedNow();
       if (syncApp) void calSync.kick();
     },
@@ -178,7 +183,8 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
   const calendarOf = o.calendar ?? ((slug: string) => (core.s.composio ? appCalendar(core.s.composio, slug) : null));
   const calendarsNow = o.calendars ?? (() => connectedCalendars(core.s.composio));
   const calSync = createCalendarSync({
-    items: () => book.all(),
+    // the calendar is one person's: a colleague's private tasks never go to it
+    items: () => book.all().filter((t) => !t.owner || t.shared || t.owner === syncMember),
     link: (id, link) => book.link(id, link),
     calendar: async () => (syncApp ? calendarOf(syncApp) : null),
     today: () => dayKey(new Date((o.now ?? Date.now)())),
@@ -222,9 +228,9 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
       const member = core.s.bots.get(botId)?.memberId;
       return { kind: 'bot', botId, manager: !!core.s.office?.isManager(botId), ...(member ? { member } : {}), askedByPerson: () => askedByPerson(threadId) };
     }
-    // the computer's owner and a team's admin see everyone's; the owner's own phone too (a full device of no member)
+    // the computer's owner, a team's admin, and the owner's own phone (a full device of no member)
     const admin = who.role === 'owner' || (who.role === 'full' && !who.member);
-    return { kind: 'person', admin, ...(who.member ? { member: who.member } : {}) };
+    return { kind: 'person', admin, ...(who.member ? { member: who.member } : {}), ...(who.account ? { account: true } : {}) };
   };
 
   const run = <T>(fn: () => T): T => {
@@ -248,8 +254,9 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
         const apps = await calendarsNow();
         if (!apps.some((a) => a.slug === p.app)) throw o.fail('invalid_params', 'That calendar isn’t connected. Connect it in Apps first.');
       }
-      if (p.app !== syncApp) {
+      if (p.app !== syncApp || (p.app && who.member !== syncMember)) {
         syncApp = p.app;
+        syncMember = who.member;
         syncError = undefined;
         keep(book.all());
         calendarChoice.onWrite?.();

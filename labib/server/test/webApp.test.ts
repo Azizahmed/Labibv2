@@ -98,7 +98,7 @@ describe('the web app: its page and files', () => {
     expect(of('default-src')).toBe("'none'");
     expect(of('script-src')).toBe("'self' 'wasm-unsafe-eval'");
     expect(of('connect-src')).toBe("'self' blob: data: https://*.c.labib.bot wss://*.c.labib.bot https://raw.githubusercontent.com");
-    expect(of('frame-src')).toBe('blob:');
+    expect(of('frame-src')).toBe('blob: https://*.c.labib.bot');
     for (const d of ['frame-ancestors', 'object-src', 'base-uri', 'form-action']) expect(of(d), d).toBe("'none'");
     // CranL's sandboxes only when computers are made there
     const cranl = await web({ COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'k' });

@@ -21,7 +21,7 @@ import { galleryProps, openGalleryAt } from '../chat/imageGallery';
 import { usePageSrc } from '../chat/PagePart';
 import { useCloudFiles } from '../cloud/cloudClient';
 import { downloadRemoteFile, progressLabel, useFileProgress, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
-import { openInApp } from './FileViewer';
+import { openInApp, viewerKind } from './FileViewer';
 import { ClipPlayer } from './ClipPlayer';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
@@ -249,9 +249,11 @@ function FileRow({ f, keep }: { f: FileAttachment; keep?: ReactNode }) {
       {/* under the pointer only, and taking no room until then: the row runs to the panel's edge */}
       <div className="hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
         {/* LABIB: Arabic */}
-        <Tooltip label={t('labib.ft.files.open')}>
-          <Button variant="ghost" size="icon-sm" icon={ExternalLink} aria-label={t('labib.ft.files.openName', { name: f.name })} onClick={open} />
-        </Tooltip>
+        {!remote || viewerKind(f) || typeof native().remoteFile === 'function' ? (
+          <Tooltip label={t('labib.ft.files.open')}>
+            <Button variant="ghost" size="icon-sm" icon={ExternalLink} aria-label={t('labib.ft.files.openName', { name: f.name })} onClick={open} />
+          </Tooltip>
+        ) : null}
         {keep /* LABIB: make it a reference file of the agent on screen */}
         {remote ? (
           <Tooltip label={t('labib.ft.files.download')}>

@@ -29,7 +29,13 @@ import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type Pal
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
 import { openMessage, searchMessages } from '../../features/search/messageSearch';
-import type { MessageSearchHit } from '@appubot/protocol';
+import type { LibraryItem, MessageSearchHit } from '@appubot/protocol';
+// LABIB: files in the search
+import { fileTitle } from '@appubot/chat-core';
+import { File } from '../ui/icons';
+import { rpc } from '../../lib/gateway';
+import { openInApp } from '../../features/files/FileViewer';
+import { chatOf, goToChat } from '../../features/library/library';
 import { listWords } from '@labib/ui/appWords'; // LABIB: names joined in the interface's language
 
 /** a sub-page of the palette: a list to pick from, which the root search reaches too ("Theme: Dark") */
@@ -87,6 +93,8 @@ const THREAD_LIMIT = 12;
 const SETTINGS_LIMIT = 6;
 /** chats found by their messages, under the rest */
 const MESSAGE_LIMIT = 8;
+/** LABIB: files, under the rest */
+const FILE_LIMIT = 6;
 /** how long a search runs with nothing found before grey rows stand in for its results */
 const SKELETON_AFTER_MS = 120;
 
@@ -260,8 +268,9 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   // the sub-pages gone into, each with the query it left behind (back restores it, as T3's does)
   const [stack, setStack] = useState<{ id: PageId; parentQuery: string }[]>([]);
   const [active, setActive] = useState(0);
-  const [filter, setFilter] = useState<'all' | 'messages' | 'bots' | 'threads' | 'actions'>('all');
+  const [filter, setFilter] = useState<'all' | 'messages' | 'files' | 'bots' | 'threads' | 'actions'>('all');
   const [ftsHits, setFtsHits] = useState<MessageSearchHit[]>([]);
+  const [files, setFiles] = useState<LibraryItem[]>([]); // LABIB: files a query finds
   const [picks, setPicks] = useState<PalettePick[]>([]);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -280,7 +289,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   }, [searching]);
   const pageId = stack[stack.length - 1]?.id ?? null;
 
-  useEffect(() => { if (open) { setQ(''); setStack([]); setActive(0); setFilter('all'); setFtsHits([]); setPicks(loadPicks()); } }, [open]);
+  useEffect(() => { if (open) { setQ(''); setStack([]); setActive(0); setFilter('all'); setFtsHits([]); setFiles([]); setPicks(loadPicks()); } }, [open]);
 
   // Live FTS5 global message search (`search.messages`) across every chat on the computer
   useEffect(() => {
@@ -291,6 +300,18 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       void searchMessages(trimmed, filter === 'messages' ? 24 : MESSAGE_LIMIT).then((r) => {
         if (live) setFtsHits(r?.hits ?? []);
       }).catch(() => { if (live) setFtsHits([]); });
+    }, 120);
+    return () => { live = false; clearTimeout(timer); };
+  }, [open, pageId, query, filter]);
+
+  // LABIB: files shared in any chat, by name or the words beside them (the Library's own search)
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!open || pageId || trimmed.length < 2) { setFiles([]); return; }
+    let live = true;
+    const timer = setTimeout(() => {
+      void rpc('files.library', { query: trimmed, limit: filter === 'files' ? 24 : FILE_LIMIT })
+        .then((r) => { if (live) setFiles(r.items); }, () => { if (live) setFiles([]); });
     }, 120);
     return () => { live = false; clearTimeout(timer); };
   }, [open, pageId, query, filter]);
@@ -373,10 +394,17 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       rows: rows.slice(0, group.limit).map(({ item, match }) => ({ ...item, ranges: match.ranges })),
     }));
 
+    // LABIB: files, before the messages that mention them: a press opens the file, or its chat for a picture kept in one
+    const fileRows: Row[] = files.slice(0, filter === 'files' ? 24 : FILE_LIMIT).map((f) => ({
+      key: `file:${f.key}`, icon: File, label: f.file ? fileTitle(f.file) : f.link?.name || t('labib.app.qs.files'), sub: botName(f.botId), time: f.createdAt,
+      run: () => { if (f.file) openInApp(f.file, chatOf(f)); else void goToChat(chatOf(f)); }, verb: 'Open',
+    }));
+    if (fileRows.length) out.push({ id: 'files', label: t('labib.app.qs.files'), rows: fileRows });
+
     // In messages (T3's message search, over what this app holds: the chats opened or fetched ahead, ≤ 40): the
     // chats whose messages say it that aren't listed already, the best match of each, the closest and newest first
     const matcher = open ? messageMatcher(query) : null;
-    if (!matcher) return out;
+    if (!matcher) return filter === 'all' ? out : out.filter((g) => g.id === filter);
     const listed = new Set(out.flatMap((g) => g.rows.map((r) => r.key)));
     const found: { t: Thread; who: string; quality: number; at: number; text: string; ranges: SearchRange[] }[] = [];
     const you = t('labib.app.qs.you'); // LABIB: in the interface's language
@@ -418,7 +446,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     const allGroups = messageRows.length ? [...out, { id: 'messages', label: t('labib.app.qs.inMessages') /* LABIB: Arabic */, rows: messageRows }] : out;
     if (filter === 'all') return allGroups;
     return allGroups.filter((g) => (filter === 'bots' ? g.id === 'bots' || g.id === 'groups' : filter === 'actions' ? g.id === 'actions' || g.id === 'settings' : g.id === filter));
-  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, open, ftsHits, filter]);
+  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, open, ftsHits, files, filter]);
 
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
   // the list changes under the highlight as chats move: it stays in range
@@ -484,7 +512,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       enter(current.page);
     } else if (e.key === 'Tab' && !page && q.trim()) {
       e.preventDefault();
-      const tabs = ['all', 'messages', 'bots', 'threads', 'actions'] as const;
+      const tabs = ['all', 'messages', 'files', 'bots', 'threads', 'actions'] as const;
       const idx = tabs.indexOf(filter);
       setFilter(tabs[(idx + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length]!);
       setActive(0);
@@ -537,8 +565,9 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       {!page && q.trim() ? (
         <div className="hairline-b flex shrink-0 items-center gap-1 px-3 py-1.5">
           {([
-            ['all', t('common.all')],
+            ['all', t('labib.app.qs.all')], // LABIB
             ['messages', t('labib.app.qs.inMessages')],
+            ['files', t('labib.app.qs.files')], // LABIB
             ['bots', t('labib.app.qs.bots')],
             ['threads', t('labib.app.qs.threads')],
             ['actions', t('labib.app.qs.actions')],

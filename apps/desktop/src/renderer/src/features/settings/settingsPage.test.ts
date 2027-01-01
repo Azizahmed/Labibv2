@@ -59,19 +59,29 @@ describe('Settings, a page in the main area', () => {
   it('lists every page directly under its group’s heading, in the owner’s order', () => {
     expect(listed(draw('general'))).toEqual([
       // About sits alone under the groups, and What's new is a part of it (wave 5 #7, #11: aboutPage.test.ts)
-      ['General settings & info', ['General', 'Appearance', 'Keyboard']],
-      ['Agent capabilities', ['Engines', 'Instructions', 'Voice', 'Photos', ...(SHOW_COMPUTER_SETTINGS ? ['Computer use'] : []), 'Folders']],
-      ['Integrations & data', ['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Backups', 'API', 'Import']],
-      ['Account & administration', ['Account', 'Billing', 'Usage', 'Permissions']],
+      ['General settings & info', ['General', 'Appearance']],
+      ['Agent capabilities', ['Engines', 'Instructions', 'Voice']],
+      ['Integrations & data', ['Apps', 'Connectivity', 'Devices']],
+      ['Account & administration', ['Account', 'Billing', 'Usage']],
     ]);
   });
 
+  it('folds what people rarely open under Advanced, open while one of its pages is', () => {
+    const closed = column(draw('general'));
+    expect(closed).toMatch(/aria-expanded="false"[^>]*data-settings-advanced[^>]*>.*Advanced/s);
+    expect(closed).not.toContain('data-settings-page="vault"');
+    const open = column(draw('vault'));
+    expect(open).toMatch(/aria-expanded="true"[^>]*data-settings-advanced/);
+    const inside = [...open.slice(open.indexOf('data-settings-advanced')).matchAll(/data-settings-page="([a-z-]+)"/g)].map((m) => m[1]);
+    expect(inside).toEqual(['permissions', ...(SHOW_COMPUTER_SETTINGS ? ['computer'] : []), 'folders', 'vault', 'storage', 'backups', 'import', 'photos', 'api', 'keyboard', 'about']);
+  });
+
   it('gives each page its icon, and marks the open one', () => {
-    const nav = column(draw('voice'));
+    const nav = column(draw('vault'));
     const rows = [...nav.matchAll(/<button type="button"[^>]*data-settings-page="([a-z-]+)"[^>]*>(.*?)<\/button>/gs)];
     expect(rows.length).toBe(SHOW_COMPUTER_SETTINGS ? 22 : 21);
     for (const [, id, inner] of rows) expect(inner, id).toMatch(/^<svg/);
-    expect(nav).toMatch(/aria-current="page" data-settings-page="voice"/);
+    expect(nav).toMatch(/aria-current="page" data-settings-page="vault"/);
     expect(nav.match(/aria-current="page"/g)).toHaveLength(1);
   });
 

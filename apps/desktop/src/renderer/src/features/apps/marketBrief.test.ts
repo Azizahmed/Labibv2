@@ -33,7 +33,7 @@ describe('a team\'s brief', () => {
     const html = panel({ kind: 'team', id: 'operations-office' });
     const text = words(html);
     for (const part of ['What it does', 'The team’s agents', 'Skills it comes with', 'Apps it connects to', 'Routines']) expect(text).toContain(part);
-    expect(text).toContain('Team · by Labib');
+    expect(text).toContain('Agent team · by Labib');
     expect(text).toContain('Add');
     expect(text).toMatch(/Gmail/);
     expect(text).toMatch(/Run by \S+/);

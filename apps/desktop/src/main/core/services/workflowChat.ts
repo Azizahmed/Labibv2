@@ -7,7 +7,7 @@
  * `edit_workflow` (`edit`), which needs no Allow from that chat alone, and each change is told to the board as it lands.
  */
 import { join } from 'node:path';
-import { WORKFLOW_CHAT_KEPT, WORKFLOW_CHAT_RUN, WorkflowChatSchema, WorkflowEditSchema, type Bot, type MethodParams, type MethodResult, type Thread, type WorkflowChat, type WorkflowChatPick } from '@appubot/protocol';
+import { WORKFLOW_CHAT_KEPT, WORKFLOW_CHAT_RUN, WorkflowChatSchema, WorkflowEditSchema, type Bot, type MethodParams, type MethodResult, type Thread, type WorkflowChat, type WorkflowChatPick, type WorkflowNode } from '@appubot/protocol';
 import { applyWorkflowEdits, changeItems, workflowChatPreface } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
@@ -19,6 +19,14 @@ import type { TurnCompleted } from './chat';
 import { stepName } from './workflows';
 
 const FILE = 'workflow-chats.json';
+
+/** LABIB: a new board's name, in both languages */
+const UNNAMED = new Set(['New workflow', 'سير عمل جديد']);
+/** LABIB: the first five words of the first task a board gives a bot or a model ('' for none yet) */
+const openingWords = (nodes: readonly WorkflowNode[]): string => {
+  const task = nodes.map((n) => (n.kind === 'agent' ? n.task : n.kind === 'llm' ? n.prompt : '')).find((x) => x?.trim()) ?? '';
+  return task.replace(/\{\{[^}]*\}\}/g, '').trim().split(/\s+/).slice(0, 5).join(' ').replace(/[.,،:;]+$/, '').slice(0, 60);
+};
 
 export class WorkflowChatService {
   private file: JsonFile<WorkflowChat[]>;
@@ -143,7 +151,9 @@ export class WorkflowChatService {
     const before = { nodes: w.nodes, edges: w.edges, groups: w.groups };
     const r = applyWorkflowEdits(before, WorkflowEditSchema.array().parse(p.edits), { defaultBot: th.botId });
     if (!r) return { text: 'Nothing changed: each edit named a step that isn\'t there, a locked step, or a connection the board refuses. Read get_workflow again.' };
-    const next = this.ctx.s.workflows.update(w.id, { nodes: r.doc.nodes, edges: r.doc.edges, groups: r.doc.groups });
+    // LABIB: a workflow still called "New workflow" takes the bot's name for it, or its first task's opening words
+    const name = UNNAMED.has(w.name) ? p.name?.trim() || openingWords(r.doc.nodes) : undefined;
+    const next = this.ctx.s.workflows.update(w.id, { nodes: r.doc.nodes, edges: r.doc.edges, groups: r.doc.groups, ...(name ? { name } : {}) });
     this.ctx.bus.emit('workflow.chat.edit', { workflowId: w.id, before: { nodes: before.nodes, edges: before.edges }, after: { nodes: next.nodes, edges: next.edges } });
     const items = changeItems(before, next, stepName);
     const said = items.map((i) => `${i.op} ${i.name} (${i.id})`).join(', ');

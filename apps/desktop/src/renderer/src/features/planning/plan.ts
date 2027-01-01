@@ -26,8 +26,8 @@ export const DAY_CAP = 288;
 export const UPCOMING = 6;
 /** the upcoming list looks this far ahead */
 const UPCOMING_DAYS = 45;
-/** Weeks start on Monday. */
-export const WEEK_START = 1;
+/** LABIB: weeks start on Sunday, as they do in Saudi Arabia and as My tasks has them. */
+export const WEEK_START = 0;
 
 /** midnight of a time's day, here */
 export function dayStart(ts: number): number {

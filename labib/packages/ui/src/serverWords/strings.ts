@@ -34,6 +34,7 @@ export const SERVER_WORDS_EN: Table = {
   'labib.server.message.changeDeclined': 'The card saved for this plan was declined, so nothing was charged and the plan is as it was. Check the card with your bank, then try again. You can pay with another card only if a renewal isn’t paid, or after the plan ends.',
   // the other refusals of the billing's buttons (billing.ts, BILLING_WORDS; leaving.ts, LEAVING_WORDS)
   'labib.server.message.billingHavePlan': 'You already have a Labib Cloud plan. Change it from your account page.',
+  'labib.server.message.billingCompanySoon': 'Company plans aren’t open yet. Write to us, and we’ll tell you the day they open.',
   'labib.server.message.billingNothingOwed': 'There’s nothing to pay for this plan now.',
   'labib.server.message.billingFree': 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.',
   'labib.server.message.billingOwed': 'Settle the last payment first (Manage billing), then change the plan.',
@@ -153,6 +154,7 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.message.changeNoCard': 'لا توجد بطاقة محفوظة لهذه الباقة. لم يُخصم أي مبلغ ولم تتغير الباقة. يمكن الدفع ببطاقة في موعد التجديد، ثم تغيير الباقة.',
   'labib.server.message.changeDeclined': 'رُفضت البطاقة المحفوظة لهذه الباقة. لم يُخصم أي مبلغ وبقيت الباقة كما هي. راجع البنك ثم أعد المحاولة. ولا يمكن الدفع ببطاقة أخرى إلا إذا لم يُدفع التجديد، أو بعد انتهاء الباقة.',
   'labib.server.message.billingHavePlan': 'لديك باقة سحابية. يمكن تغييرها من صفحة الحساب.',
+  'labib.server.message.billingCompanySoon': 'باقات الشركات لم تُفتح بعد. راسلنا لنخبرك يوم افتتاحها.',
   'labib.server.message.billingNothingOwed': 'لا يوجد مبلغ مستحق لهذه الباقة الآن.',
   'labib.server.message.billingFree': 'الباقة مجانية، ولا يوجد ما يُدفع أو يُلغى. لتغييرها راسل الدعم.',
   'labib.server.message.billingOwed': 'ادفع المبلغ المستحق أولا من إدارة الفوترة، ثم غيّر الباقة.',

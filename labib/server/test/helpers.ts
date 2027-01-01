@@ -34,7 +34,7 @@ export interface Harness extends Built {
 export async function harness(env: Record<string, string> = {}, repo?: Repo, over: Partial<Ctx> = {}): Promise<Harness> {
   const config = loadConfig({
     MEMORY_DB: '1', SERVER_SECRET: SECRET, PUBLIC_URL: 'https://api.test', WEB_URL: 'https://web.test', APP_SCHEME: 'labib',
-    RATE_LIMIT_IP_PER_MIN: '100000', RATE_LIMIT_ACCOUNT_PER_MIN: '100000', ...env,
+    RATE_LIMIT_IP_PER_MIN: '100000', RATE_LIMIT_ACCOUNT_PER_MIN: '100000', COMPANY_PLANS: 'open', ...env,
   });
   const payments = new FakePaymentProvider();
   const compute = new FakeComputerProvider();

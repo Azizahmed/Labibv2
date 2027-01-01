@@ -16,8 +16,10 @@ export type WebScreen =
   | { kind: 'app' }
   /** a cloud computer can work: the window goes to it by itself */
   | { kind: 'open'; team?: string }
+  /** a team asked them in, and there is no computer to open yet: the invitation before anything to buy */
+  | { kind: 'invited' }
   /** no plan: what a plan gives. `onComputer`: their Labib works on their computer already */
-  | { kind: 'plans'; soldOut: boolean; onComputer?: boolean }
+  | { kind: 'plans'; soldOut: boolean; onComputer?: boolean; /** the last computer used here was a team's they are no longer on */ leftTeam?: boolean }
   /** paid, and the computer isn't there yet */
   | { kind: 'setting-up' }
   /** back from the payment page, and the payment service hasn't confirmed the payment yet */
@@ -32,7 +34,7 @@ export type WebScreen =
  * `on`: the computer the window is on. `saved`: the one used last (cloudClient's memory of it). `paid`: the browser just
  * came back from a payment that went through, or (`confirming`) from one that isn't confirmed yet.
  */
-export function webScreen(view: CloudAccountView | null, on: { computer: ComputerId; team?: string }, o: { saved?: string | null; paid?: boolean | 'confirming' } = {}): WebScreen {
+export function webScreen(view: CloudAccountView | null, on: { computer: ComputerId; team?: string }, o: { saved?: string | null; paid?: boolean | 'confirming'; /** the person put the invitation aside to see the plans */ notNow?: boolean } = {}): WebScreen {
   const a = view?.account;
   if (!view || !a) return view?.error ? { kind: 'error' } : { kind: 'wait' };
   const home = a.home?.where;
@@ -44,6 +46,8 @@ export function webScreen(view: CloudAccountView | null, on: { computer: Compute
     return { kind: 'open', ...(to.team ? { team: to.team } : {}) };
   }
   const phase = cloudPhase(view);
+  const invited = !!a.invites?.length && !o.notNow && !o.paid;
+  if (invited && (phase === 'export-only' || phase === 'on-hold')) return { kind: 'invited' };
   if (phase === 'export-only' || phase === 'on-hold') {
     const until = view.computer?.exportUntil ?? a.exportUntil;
     const plan = view.computer?.plan ?? view.catalog?.plans.find((p) => p.id === a.plan);
@@ -55,7 +59,10 @@ export function webScreen(view: CloudAccountView | null, on: { computer: Compute
   if (canWork(phase)) return home === 'computer' ? { kind: 'on-computer', ...(a.home?.name ? { name: a.home.name } : {}) } : { kind: 'setting-up' };
   if (a.subscription?.status === 'active' || o.paid === true) return { kind: 'setting-up' };
   if (o.paid) return { kind: 'confirming' };
-  return { kind: 'plans', soldOut: phase === 'sold-out', ...(home === 'computer' ? { onComputer: true } : {}) };
+  if (invited) return { kind: 'invited' };
+  const was = o.saved?.startsWith('cloud:') ? o.saved.slice('cloud:'.length) : '';
+  const leftTeam = !!was && !view.teams?.some((t) => t.team.id === was);
+  return { kind: 'plans', soldOut: phase === 'sold-out', ...(home === 'computer' ? { onComputer: true } : {}), ...(leftTeam ? { leftTeam } : {}) };
 }
 
 /**
@@ -79,3 +86,7 @@ export function inertType(mime: string): string {
 
 /** where a link in a chat may point in the web version: out to another page or a heading, never a path on this site */
 export const webHref = (href: string | undefined): string | undefined => (href && /^(https?:|mailto:|#)/i.test(href) ? href : undefined);
+
+/** a team with room that nobody was invited to yet, for a person who can invite (`used` counts invitations too) */
+export const asksToInvite = (t: { role: string; used: number; seats?: number | undefined; status?: string | undefined }): boolean =>
+  t.role === 'admin' && t.used <= 1 && (t.seats ?? 0) > 1 && t.status !== 'ended';

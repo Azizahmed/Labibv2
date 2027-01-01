@@ -155,9 +155,19 @@ export function localGatewayUrl(path: string): string | null {
   return client instanceof GatewayClient ? new URL(path, client.baseUrl + '/').toString() : null;
 }
 
+/**
+ * LABIB: in the web version there is no computer behind the tab: an agent's page loads from the cloud computer on screen
+ * itself (its own address, so never this site's origin), with the page's viewing key and never the computer's token. The
+ * frame is sandboxed, and so is the page by its own policy.
+ */
+export function webPageUrl(path: string): string | null {
+  if (!IS_WEB || active !== 'cloud' || !(cloud instanceof GatewayClient) || !safeGatewayPath(path)) return null;
+  return new URL(path, cloud.baseUrl + '/').toString();
+}
+
 /** URL for a sandboxed page iframe served by the local gateway (or the mock's own pageUrl). */
 export function pageFrameUrl(path: string, dark: boolean): string | null {
-  const url = localGatewayUrl(path);
+  const url = IS_WEB ? webPageUrl(path) : localGatewayUrl(path); // LABIB
   if (url) return `${url}&theme=${dark ? 'dark' : 'light'}&font=app`;
   return (client as { pageUrl?: (path: string, dark: boolean) => string | null } | null)?.pageUrl?.(path, dark) ?? null;
 }

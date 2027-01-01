@@ -58,12 +58,12 @@ describe('the web version and the account’s email', () => {
     } finally { setLocale('en'); }
   });
 
-  it('keeps the refusal’s code, so its notice can lead to the code entry; any other stays general', async () => {
+  it('keeps every refusal’s own code: its notice leads to the code entry, and its Arabic is found by it', async () => {
     const w = await web({
       '/billing/checkout': () => ({ status: 403, body: { error: { code: 'email_unverified', message: 'Verify your email first.' } } }),
       '/computer/start': () => ({ status: 409, body: { error: { code: 'on_hold', message: 'On hold.' } } }),
     });
     await expect(w.core.call('cloudAccount.checkout', { plan: 'starter', interval: 'monthly' })).rejects.toMatchObject({ code: 'email_unverified' });
-    await expect(w.core.call('cloudAccount.start', {})).rejects.toMatchObject({ code: 'cloud_error' });
+    await expect(w.core.call('cloudAccount.start', {})).rejects.toMatchObject({ code: 'on_hold' });
   });
 });

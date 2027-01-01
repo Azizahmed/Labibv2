@@ -17,6 +17,14 @@ function hostOf(url: string): string | undefined {
   try { return new URL(url).hostname.replace(/^www\./, '') || undefined; } catch { return undefined; }
 }
 
+/** the document a command names last (what it writes comes after what it reads), by its name alone */
+function madeFile(cmd: string): string | undefined {
+  const all = [...cmd.matchAll(/([^\s'"`=<>|;&()/\\]+\.(?:docx|xlsx|pptx|pdf|csv|html))(?![\w.])/gi)];
+  const name = all[all.length - 1]?.[1];
+  return name && !name.includes('*') && !name.includes('$') ? name : undefined;
+}
+const INSTALLS = /\b(pip3?|uv|npm|pnpm|yarn|apt(-get)?|brew|cargo)\s+(-\S+\s+)*(pip\s+)?(install|add|i)\b/;
+
 /** One call as the step it is, or undefined when there are no plain words for it (the row then says "Working"). */
 export function stepLabel(t: ToolCallPart): string | undefined {
   const r = t.rawInput && typeof t.rawInput === 'object' ? (t.rawInput as Record<string, unknown>) : {};
@@ -37,7 +45,13 @@ export function stepLabel(t: ToolCallPart): string | undefined {
     case 'search': return tr('shared.step.searchingFiles');
     case 'execute': {
       const reads = commandReadTargets(rawCommand(t.rawInput) ?? t.title);
-      return reads ? named('shared.step.reading', reads.map(basename)) : tr('shared.step.runningCommand');
+      if (reads) return named('shared.step.reading', reads.map(basename));
+      // LABIB: a command that makes or checks a document says which, and one that fetches a tool says that: minutes of
+      // "Running a command" told the person nothing (hands-on review 2027-01-01, #7)
+      const cmd = rawCommand(t.rawInput) ?? t.title;
+      const made = madeFile(cmd);
+      if (made) return truncate(tr('shared.step.workingOn', { name: made }), MAX);
+      return tr(INSTALLS.test(cmd) ? 'shared.step.gettingTool' : 'shared.step.runningCommand');
     }
     case 'fetch': {
       const host = str('url') ? hostOf(str('url')!) : undefined;

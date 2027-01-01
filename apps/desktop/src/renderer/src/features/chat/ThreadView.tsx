@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { LeftAgent } from '../bots/LeftAgent'; // LABIB
+import { standingOf, useTeamPeople } from '../bots/teamAgents'; // LABIB
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
@@ -34,6 +36,7 @@ import { AgentHealthSlot } from '../agentHealth/AgentHealthHost'; // LABIB: a li
 import { PlaceBar } from './PlaceBar'; // LABIB
 import { iso } from '@labib/ui/appWords'; // LABIB: the waiting line in the interface's language (release check 6cb8435)
 import { machineParams, t as tr, tn, useT } from '../../lib/i18n'; // LABIB: in the interface's language
+import { plusActions } from '../rail/PlusMenu'; // LABIB: New agent, the + button's own action
 import { ConversationView } from './ConversationView'; // LABIB: the Conversation tab with no call on (wave 4)
 import { useLiveCallAvailable } from '../voice/macVoice'; // LABIB: whether a call can start there
 
@@ -176,7 +179,7 @@ export function ThreadView() {
   }, [connected, needsWarm, bot?.id, bot?.providerId, thread?.id]);
 
   const send = useCallback(async (text: string, images: { mimeType: string; data: string }[], files?: File[]) => {
-    if (!bot) { ui.openModal({ kind: 'new-bot' }); return false; }
+    if (!bot) { plusActions.newAgent(); return false; } // LABIB: the same page as the + button's
     // files for a bot on a remote computer go over first, in the background (lib/outbox.ts)
     return sendMessage(bot.id, thread?.id ?? null, text, images, files?.length ? { blobs: files } : {});
   }, [bot, thread?.id]);
@@ -194,13 +197,15 @@ export function ThreadView() {
   const [openTries, retryOpen] = useReducer((n: number) => n + 1, 0);
   const botId = bot?.id;
   const threadId = thread?.id;
+  const onTeam = useTeamPeople(); // LABIB
+  const leftBehind = !!bot && standingOf(bot, onTeam).kind === 'left'; // LABIB: nothing to open in it (LeftAgent)
   const idle = !thread || thread.status === 'idle';
   // LABIB (wave 5 fix): a thread the new tab started ("+", Ctrl+N, New thread) waits for the person (`Thread.quiet`;
   // the core won't open it either)
   const quietTab = !!thread?.quiet;
   const isCurrent = useStore((s) => !!botId && (!threadId || currentChat(s.threads, botId)?.id === threadId));
   useEffect(() => {
-    if (!botId || !connected || !idle || quietTab || !isCurrent || !(isEmpty || !threadId)) return;
+    if (!botId || leftBehind || !connected || !idle || quietTab || !isCurrent || !(isEmpty || !threadId)) return;
     // a thread still on its way to the computer (New thread just pressed) is opened by that very call
     if (threadId?.startsWith('local:')) return;
     const key = threadId ?? `bot:${botId}`;
@@ -212,7 +217,7 @@ export function ThreadView() {
       opened.current.delete(key);
       if (!connectionDropped(e)) setOpenFailed(key);
     });
-  }, [botId, threadId, connected, idle, quietTab, isCurrent, isEmpty, openTries]);
+  }, [botId, threadId, connected, idle, quietTab, isCurrent, isEmpty, openTries, leftBehind]);
   const openProblem = openFailed && openFailed === (threadId ?? `bot:${botId}`) ? (
     <div role="alert" className="flex flex-col items-center gap-3 text-center">
       <span className="text-ui text-muted">{tr('app.error.openThread')}</span>
@@ -231,11 +236,14 @@ export function ThreadView() {
           // LABIB: in the interface's language
           title={tr('labib.chat.noBot.title')}
           body={tr('labib.chat.noBot.body', { machine: machineParams().thisMachine })}
-          action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })}>{tr('labib.chat.noBot.new')}</Button>}
+          action={<Button variant="primary" icon={Plus} onClick={() => plusActions.newAgent()}>{tr('labib.chat.noBot.new')}</Button>}
         />
       </div>
     );
   }
+
+  // LABIB: an agent left by someone no longer on the team: whose it was and what to do with it, never a chat that can't open
+  if (onTeam && leftBehind) return <LeftAgent key={bot.id} bot={bot} team={onTeam} />;
 
   // what the system still has to allow, as pills under the latest message: only under a reply that has finished
   // (never under the working row, a reply still streaming or your own message waiting for one), and only while

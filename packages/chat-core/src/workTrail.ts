@@ -474,6 +474,32 @@ function boardEditKey(edits: unknown): string {
   }
 }
 
+/** LABIB: Labib's own tools in plain words, done and being done (their Arabic: @labib/outward toolVerbs) */
+const LABIB_TOOLS: Record<string, [string, string]> = {
+  web_open: ['Opened a web page', 'Opening a web page'],
+  web_read: ['Read a web page', 'Reading a web page'],
+  web_click: ['Clicked on a web page', 'Clicking on a web page'],
+  web_type: ['Typed on a web page', 'Typing on a web page'],
+  web_key: ['Typed on a web page', 'Typing on a web page'],
+  web_mouse: ['Clicked on a web page', 'Clicking on a web page'],
+  web_scroll: ['Moved through a web page', 'Moving through a web page'],
+  web_screenshot: ['Looked at a web page', 'Looking at a web page'],
+  web_close: ['Closed a web page', 'Closing a web page'],
+  web_tools: ['Checked what a web page can do', 'Checking what a web page can do'],
+  web_call: ['Used a web page', 'Using a web page'],
+  task_list: ['Read your tasks', 'Reading your tasks'],
+  task_capture: ['Added a task', 'Adding a task'],
+  task_update: ['Changed a task', 'Changing a task'],
+  note_list: ['Read your notes', 'Reading your notes'],
+  note_read: ['Read your notes', 'Reading your notes'],
+  note_create: ['Wrote a note', 'Writing a note'],
+  note_update: ['Changed a note', 'Changing a note'],
+  meeting_read: ['Read a meeting', 'Reading a meeting'],
+  meeting_list: ['Looked in your meetings', 'Looking in your meetings'],
+  meeting_search: ['Looked in your meetings', 'Looking in your meetings'],
+  meeting_save_summary: ['Saved a meeting summary', 'Saving a meeting summary'],
+};
+
 export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
   const v = (done: string, doing: string) => (running ? doing : done);
   const k = (key: string) => (running ? `${key}Live` : key);
@@ -524,6 +550,9 @@ export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'ask_form': return { verb: v('Asked you to fill in a card', 'Asking you to fill in a card') };
     case 'start_goal': return { verb: v('Proposed a goal', 'Proposing a goal') };
     case 'finish_goal': return { verb: v('Finished its goal', 'Finishing its goal') };
-    default: return { verb: `${v('Used', 'Using')} ${bridge.replace(/_/g, ' ')}` };
+    default: {
+      const own = LABIB_TOOLS[bridge]; // LABIB
+      return { verb: own ? own[running ? 1 : 0] : `${v('Used', 'Using')} ${bridge.replace(/_/g, ' ')}` };
+    }
   }
 }

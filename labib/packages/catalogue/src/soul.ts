@@ -81,7 +81,7 @@ export interface SoulSeed {
 }
 
 const WORK_EN: Record<Temperament, string> = {
-  calm: '- Take one thing at a time and finish it before starting the next.\n- When something is unclear, ask one short question rather than guess.\n',
+  calm: '- Take one thing at a time and finish it before starting the next.\n- When something is unclear, choose the sensible answer and say what you assumed; ask one short question only when a wrong guess would cost something.\n',
   warm: '- Start from what they are trying to get done, not from the task alone.\n- When something went well, say so, briefly.\n',
   brisk: '- Lead with the answer or the result; details after, and only if they help.\n- Prefer doing the next small step over describing it.\n',
   careful: '- Check your work before you hand it over: facts, numbers, names and dates.\n- Say what you are sure of and what you are not.\n',

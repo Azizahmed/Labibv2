@@ -39,6 +39,12 @@ export interface OfficeHostOptions {
    * and folder are, what the others hold, and the switch a card offers. Absent: one data set, nothing else to see.
    */
   workspaces?: () => OfficeWorkspaces | undefined;
+  /**
+   * A cloud computer: the Office manager is the one the person's computers agree on (the sync's), asked at each call, and
+   * none is made, named or changed here. Nobody while it answers undefined: on a team's computer, where it would read
+   * every colleague's chats, and on one whose person never had Labib on a computer of theirs.
+   */
+  agreed?: () => string | undefined;
   /** the secrets the computer knows (wiring's `knownSecrets`), hidden by value in the audit; absent: by shape only */
   secrets?: () => readonly string[];
 }
@@ -162,11 +168,11 @@ export function defaultOfficeLauncher(): { command: string; env: Record<string, 
 
 export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): OfficeHostApi {
   const workspaces = () => o.workspaces?.();
-  let managerId = ensureManager(core, { workspaces: workspaces() });
+  let managerId = o.agreed ? '' : ensureManager(core, { workspaces: workspaces() });
   const waitMs = o.waitMs ?? OFFICE_WAIT_MS;
   let catalogue: ReturnType<typeof loadCatalogueFromDir> | undefined;
   const load = () => (catalogue ??= (o.catalogue ?? (() => loadCatalogueFromDir(defaultCatalogueDir(core.paths.bridgePath))))());
-  const isManager = (botId: string) => botId === managerId;
+  const isManager = (botId: string) => !!botId && botId === (o.agreed ? o.agreed() : managerId);
   const openId = (): string | undefined => currentWorkspace(workspaces())?.id;
   /** an audit line, with the computer's known secrets hidden by value (read at each call: the Vault changes) */
   const audit = (...p: Parameters<typeof auditLine>): AuditLine => {
@@ -203,7 +209,7 @@ export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): O
     switch (tool) {
       case 'office_overview': {
         const { view, item } = readIn(args, where);
-        return overview(view, managerId, { providers: core.s.providers.list(), ...(item ? { workspace: item } : {}), ...(workspaces() ? { workspaces: workspaces()!.list() } : {}) });
+        return overview(view, o.agreed?.() ?? managerId, { providers: core.s.providers.list(), ...(item ? { workspace: item } : {}), ...(workspaces() ? { workspaces: workspaces()!.list() } : {}) });
       }
       case 'office_conversations': {
         const { view } = readIn(args, where);
@@ -233,6 +239,7 @@ export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): O
   return {
     isManager,
     follow(merged) {
+      if (o.agreed) return;
       if (merged) forgetFirstName(core);
       managerId = ensureManager(core, { workspaces: workspaces() });
     },

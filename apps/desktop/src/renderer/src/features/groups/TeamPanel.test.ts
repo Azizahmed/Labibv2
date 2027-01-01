@@ -1,8 +1,8 @@
 /**
  * LABIB: a team's side panel (the owner's item 3, 2026-12-07). The team's name in its room's header opens it as a bot's
  * name opens the bot's panel, instead of a ⋯ menu; it is the agent panel's layout (picture, name, who is in it, the
- * panel's tabs) with the team's threads and New thread, its members (each opens that agent's own panel), Edit team,
- * Delete team and, on a remote computer, the computer's screen. It says team (فريق), never group (مجموعة).
+ * panel's tabs) with the team's threads and New thread, its members (each opens that agent's own panel), Edit room,
+ * Delete room and, on a remote computer, the computer's screen. It says room (غرفة), never group (مجموعة).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -41,7 +41,7 @@ describe('a team\'s side panel', async () => {
 
   it('opens beside a team\'s room with its picture, name, members line and tabs', () => {
     const html = panel();
-    expect(html).toContain('aria-label="Team name: Customer care');
+    expect(html).toContain('aria-label="Room name: Customer care');
     expect(html).toContain('Adel, Rana and Hisham, led by Rana');
     expect(html).toMatch(/role="tab"[^>]*>.*Threads/);
     expect(html).toMatch(/role="tab"[^>]*>.*Members/);
@@ -77,13 +77,13 @@ describe('a team\'s side panel', async () => {
     expect(line).toContain('بقيادة');
   });
 
-  it('lists the members, each opening its own panel, with Edit team and Delete team', () => {
+  it('lists the members, each opening its own panel, with Edit room and Delete room', () => {
     const html = renderToStaticMarkup(createElement(TeamMembers, { group, members: teamMembers(group, bots) }));
     for (const name of ['Adel', 'Rana', 'Hisham']) expect(html).toContain(`aria-label="Open ${name}’s panel"`);
     expect(html).toContain('Drafts customer replies');
     expect(html).toContain('>Lead<');
-    expect(html).toContain('Edit team');
-    expect(html).toContain('Delete team');
+    expect(html).toContain('Edit room');
+    expect(html).toContain('Delete room');
   });
 
   it('cuts an English name, job or message at its own end in the Arabic panel', async () => {
@@ -114,14 +114,14 @@ describe('a team\'s side panel', async () => {
     expect(html).not.toContain('Delete group');
   });
 
-  it('says team, never group, in English and Arabic', async () => {
+  it('says room, never group or team, in English and Arabic', async () => {
     const { t } = await import('../../lib/i18n');
-    expect(t('labib.ft.gr.delete')).toBe('Delete team');
-    expect(t('labib.ft.gr.editTitle')).toBe('Edit team');
+    expect(t('labib.ft.gr.delete')).toBe('Delete room');
+    expect(t('labib.ft.gr.editTitle')).toBe('Edit room');
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 30));
-    expect(t('labib.ft.gr.delete')).toBe('حذف الفريق');
-    expect(t('labib.ft.gr.deleteBody')).toContain('الفريق');
+    expect(t('labib.ft.gr.delete')).toBe('حذف الغرفة');
+    expect(t('labib.ft.gr.deleteBody')).toContain('الغرفة');
     const html = panel();
     expect(html).toContain('الأعضاء');
     expect(html).toContain('بقيادة');
