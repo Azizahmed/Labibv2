@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 // LABIB: a room's own hop limit and the folder a team works in
 import { isAbsolute, join } from 'node:path';
 import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_MESSAGES_MAX, groupHopsMax, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Bot, type FileAttachment, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
-import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, splitGist, type GroupBot } from '@appubot/chat-core';
+import { changedTeamFiling /* LABIB */, cleanFolderName, newTeamFiling /* LABIB */, type TeamFiling /* LABIB */, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, splitGist, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
@@ -194,7 +194,10 @@ export class GroupsService {
     if (p.leadId && !botIds.includes(p.leadId)) throw new RpcError('invalid_params', 'The lead must be one of the members');
     const now = Date.now();
     const folder = p.folder !== undefined ? roomFolder(p.folder) : undefined; // LABIB: the folder the room works in
-    return this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), ...(p.hopsMax ? { hopsMax: p.hopsMax, hopsChosen: true as const } : {} /* LABIB: this room's own hop limit */), ...(folder ? { folder } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
+    const made = this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), ...(p.hopsMax ? { hopsMax: p.hopsMax, hopsChosen: true as const } : {} /* LABIB: this room's own hop limit */), ...(folder ? { folder } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
+    // LABIB: its members get a sidebar section of its name; a restore or a transfer asks for none (they keep their own)
+    if (!p.noSection) this.fileSections(() => newTeamFiling(this.ctx.s.settings.get().rosterFolders, made));
+    return made;
   }
 
   update(id: string, patch: MethodParams<'groups.update'>['patch']): Group {
@@ -223,7 +226,21 @@ export class GroupsService {
       if (patch.effort !== undefined) { if (patch.effort) next.effort = patch.effort; else delete next.effort; }
     }
     // a bot that left keeps its thread for the group (history), but no longer works on it
-    return this.save(next);
+    this.save(next);
+    // LABIB: its sidebar section follows it: a member added goes in, a new name renames it
+    this.fileSections(() => changedTeamFiling(this.ctx.s.settings.get().rosterFolders, g, next, { bots: this.ctx.s.bots.list(), groups: this.list() }));
+    return this.require(id);
+  }
+
+  /** LABIB: files the sidebar rows a team's change asks for (chat-core rosterFolders.ts). A label: it never fails the team's change. */
+  private fileSections(plan: () => TeamFiling | null): void {
+    try {
+      const f = plan();
+      if (!f) return;
+      if (f.folders) this.ctx.s.settings.update({ rosterFolders: f.folders });
+      for (const botId of f.bots) this.ctx.s.bots.fileUnder(botId, f.name);
+      for (const g of this.list().filter((x) => f.groups.includes(x.id))) this.save({ ...g, rosterFolder: f.name, updatedAt: Date.now() });
+    } catch (e) { this.ctx.log.warn('groups: the team’s sidebar section could not be kept', errMsg(e)); }
   }
 
   async delete(id: string): Promise<{ ok: true }> {

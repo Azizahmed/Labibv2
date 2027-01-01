@@ -560,6 +560,21 @@ export class BotsService {
     return copy;
   }
 
+  /**
+   * LABIB: files a bot in a sidebar section ('' takes it out), for a team's section (groups.ts). Only a label: nothing of
+   * `update` runs, so its instructions, agent and chats are left alone.
+   */
+  fileUnder(id: string, section: string): void {
+    const prev = this.require(id);
+    const name = cleanFolderName(section);
+    if ((prev.rosterFolder ?? '') === name) return;
+    const next: Bot = { ...prev, updatedAt: Date.now() };
+    if (name) next.rosterFolder = name;
+    else delete next.rosterFolder;
+    this.ctx.store.bots.update((l) => l.map((b) => (b.id === id ? next : b)));
+    this.ctx.bus.emit('bot.updated', next);
+  }
+
   update(id: string, patch: MethodParams<'bots.update'>['patch']): Bot {
     const prev = this.require(id);
     if (patch.name !== undefined && !cleanBotName(patch.name)) throw new RpcError('invalid_params', 'Bot name is required');

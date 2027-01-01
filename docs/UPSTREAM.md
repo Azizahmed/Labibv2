@@ -748,6 +748,7 @@
 | `apps/desktop/src/renderer/src/features/cloud/ComputerPanel.tsx`, `ComputerPromo.tsx` | حُذفا | لا شاشة للكمبيوتر السحابي في لبيب | feat/pc-control (‏2027-01-01) |
 | `apps/desktop/src/renderer/src/components/layout/RightPanel.tsx`, `features/chat/{HeaderTools,ChatHeader}.tsx`, `features/groups/{GroupView,TeamPanel}.tsx`, `features/cloud/cloudView.ts`, `lib/store.ts` واختباراتها | إزالة زر شاشة الكمبيوتر السحابي وتبويبها، وإخفاء التعليم بالمشاهدة هناك | قرار المالك: لا استخدام للكمبيوتر السحابي، والوكلاء يستخدمون كمبيوتر الشخص نفسه | feat/pc-control (‏2027-01-01) |
 | `apps/desktop/src/renderer/src/dev/{MockGateway,mockData,mockHandlers}.ts` | أجوبة `pcUse.*` و`macLink.create {for}` في البيانات التجريبية | لتجربة الشاشة دون حساب | feat/pc-control (‏2027-01-01) |
+| `packages/chat-core/src/rosterFolders.ts`، `packages/protocol/src/wire.ts`، `apps/desktop/src/main/core/services/{groups,bots}.ts`، `core/sync/mergeBackup.ts`، `renderer/src/features/transfer/transferPlan.ts`، `renderer/src/dev/mockHandlers.ts` | فاصل جديد باسم الفريق يضم أعضاءه دون غرفته (`newTeamFiling`/`changedTeamFiling`، `BotsService.fileUnder`، `groups.create {noSection}` للاستعادة والنقل)؛ يتبع إضافة الأعضاء وتغيير الاسم | طلب المالك: أعضاء الفريق الجديد يظهرون تحت فاصل باسمه | feat/team-sections (‏2027-01-01) |
 
 ## سجل الدمج
 

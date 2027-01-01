@@ -105,7 +105,7 @@ Gotchas:
 | `bots` | Workspaces, the generated `CLAUDE.md`/`AGENTS.md`, and **memory** (`MEMORY.md`). There is no separate memory service. |
 | `skills`, `skillInstall` | `<ws>/.claude/skills/<name>/SKILL.md`. Labib's `skillInstall.ts` answers `skills.install` (Marketplace › Upload skill): a SKILL.md or a `.skill` zip sent as base64 in the call, checked again on the computer by `@labib/ui/skillPackage` (frontmatter name and description, `SKILL_UPLOAD` sizes, no `..`, absolute path or symlink), staged in `.claude/.skill-incoming-*` and moved into place; a taken name is `conflict` unless `replace`. `from` copies one agent's skill folder whole. |
 | `teach` | Records what the person does, then the bot writes a skill from it. |
-| `groups`, `handoffs` | Rooms with a lead, `hopsMax`, and @mentions. |
+| `groups`, `handoffs` | Rooms with a lead, `hopsMax`, and @mentions. A new team's members are filed under a sidebar section of its name (`Bot.rosterFolder`, never the room itself; `newTeamFiling`/`changedTeamFiling` in chat-core `rosterFolders.ts`, the browser mock uses the same); `groups.create {noSection}` for restore and transfer. |
 | `routines` | Croner schedules. |
 | `goals`, `agentBridge` | `agent.*` and goal loops. |
 | `providers`, `acpRegistry`, `freeAgent`, `nativeInstall`, `limits`, `logins` | Which agents are available, installing them and signing in. OpenCode is the free default. Its sign-in is read from `opencode auth list` and from its own files together (agent-runtime `openCodeStore.ts`: plan names and the email, never keys), so a slow or empty list never signs anyone out; only both saying "nobody" shows "Free models". One OpenCode account holds several plans (`ProviderAuth.plans`). |
