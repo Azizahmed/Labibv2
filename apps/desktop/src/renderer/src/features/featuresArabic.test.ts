@@ -136,7 +136,7 @@ describe('the cloud', () => {
     expect(controlPillWords(watching, undefined)).toMatchObject({ label: 'تشاهد', action: { label: 'بدء التحكم' } });
     const other = controlPill({ control: { name: 'Sara', left: 100_000 } as never, mine: false, canControl: true, now: NOW });
     expect(controlPillWords(other, 'Sara').label).toBe('يتحكم ⁨Sara⁩ الآن');
-    expect(controlNoteWords(other, 'Their agents wait until they give it back.')).toBe('ينتظر وكلاؤهم حتى يعيدوا التحكم.');
+    expect(controlNoteWords(other, 'Their agents wait until they give it back.')).toBe('يمكنك بدء التحكم بعد أن ينتهي.');
     expect(controlPillWords(watching, undefined, 'en')).toBe(watching);
   });
   it('says its chat notices in Arabic', () => {
@@ -155,7 +155,9 @@ describe('the screens keep no English where a person reads it', () => {
     ['memory/MemoryPanel.tsx', ['} entr{']],
     ['cloud/CloudDevicesDialog.tsx', ['Remove a device to connect', 'Reading its devices…', '>Not now<']],
     ['cloud/CloudStateNotice.tsx', ['Payment on hold', 'Your plan has ended']],
+    ['cloud/ComputerPanel.tsx', ['>Wake<', '>Keep watching<', '>Try again<']],
     ['cloud/DesktopView.tsx', ['aria-label="Watching or in control"', '> Reconnecting…']],
+    ['cloud/ComputerPromo.tsx', ['CLOUD_PROMO.title', 'Your agents there have a screen of their own']],
     ['bots/BotHero.tsx', ['"Add what it does"', 'label="Name"']],
     ['groups/GroupView.tsx', ['conversationSeparators(', 'text-muted">{m.text}</span>']],
     ['whatsNew/WhatsNew.tsx', ["'All updates'", '>Close<']],
