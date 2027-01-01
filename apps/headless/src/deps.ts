@@ -10,7 +10,8 @@ import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/co
 import desktopPackage from '../../desktop/package.json';
 import type { Logger } from '../../desktop/src/main/core/util';
 import type { HeadlessConfig } from './config';
-import { giveToAgentUser, resolveNetLeases } from './agentUser';
+import { resolveNetLeases, resolvePeople, userIds } from './agentUser';
+import { People, guardLinks } from './people';
 import { GidPool, leaseSessions, netTrust, readyFile, startNetHold } from './netHold';
 import { SECRET_ENV, agentBin } from './env';
 import type { LocaleState } from './locale';
@@ -65,6 +66,15 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
   // the network hold (`netHold.ts`): each agent session's programs in a group of their own, and the egress's socket
   const pool = cfg.netHold ? new GidPool() : undefined;
   resolveNetLeases(pool ? (key) => pool.groupOf(key) : undefined);
+  // a company's people, each a user of their own (`people.ts`); nobody on a personal computer
+  const people = cfg.agentUser ? new People({
+    file: join(cfg.systemDir, 'people.json'), membersDir: join(cfg.agentDir, 'members'), botsRoot: cfg.botsRoot, coreDirs: [cfg.dataDir, cfg.systemDir], shared: userIds(cfg.agentUser),
+  }) : undefined;
+  if (people) {
+    resolvePeople({ byKey: (key) => people.byKey(key), homes: join(cfg.agentDir, 'members') });
+    guardLinks(people);
+  }
+  const own = people ? (path: string) => people.own(path) : undefined;
   let leased: ReturnType<typeof leaseSessions> | undefined;
   // on once the start script's network check has passed, which may be after this core started (`startNetHold`)
   let hold: ReturnType<typeof startNetHold> | undefined;
@@ -72,11 +82,12 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     paths: { dataDir: cfg.dataDir, systemDir: cfg.systemDir, agentDir: cfg.agentDir, botsRoot: cfg.botsRoot, filesDir: cfg.filesDir, logsDir: cfg.logsDir, bridgePath: cfg.bridgePath, ...(cfg.voiceHostPath ? { voiceHostPath: cfg.voiceHostPath } : {}) },
     // the runtime's folder holds only the agents' own (their sign-in homes, scratch, the browser catcher)
     runtime: (hooks) => {
-      const rt = createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV], ...(cfg.agentUser ? { own: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}) });
+      const rt = createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV], ...(own ? { own } : {}) });
       return pool ? (leased = leaseSessions(rt, pool, o.log, netTrust(cfg.netHold!.caDir), () => hold?.on() ?? false, () => hold?.waitReady() ?? Promise.resolve())) : rt;
     },
     homeDir: cfg.home,
-    ...(cfg.agentUser ? { agentOwn: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}),
+    ...(own ? { agentOwn: own } : {}),
+    ...(people ? { people } : {}),
     openExternal: (url) => openOnDisplay(cfg, url),
     openTerminal: () => { throw new Error('A cloud computer has no terminal window: Labib runs the install command itself.'); },
     nativeNotify: async () => ({ shown: false, error: 'headless' }),
@@ -115,7 +126,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     meetings: (ctx) => createMeetingsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // an agent's reference files (@labib/knowledge): read with the image's `labib-doc read` and `pdftotext`, which run as
     // the agents' user on a copy given to it
-    knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'cloud', ...(cfg.agentUser ? { own: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}) }),
+    knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'cloud', ...(own ? { own } : {}) }),
     // photos by API (@labib/photos), as on the desktop: the person's own key or the photos the owner's account includes, and generate_photo for the agents that need it
     photos: (ctx) => createPhotosHost(ctx, { fail: (code, message) => new RpcError(code, message), server: labibServer(ctx.s.voice.speech) }),
     // learning from conversations (@labib/learning), as on the desktop: lessons and skills wait for the person. Not once the
@@ -134,7 +145,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     web: (ctx) => createWebMcpHost(ctx, createCdpBrowser({
       launch: () => launchChromium({
         userDataDir: join(cfg.agentDir, 'labib-web'),
-        ...(cfg.agentUser ? { prepare: (dir: string) => giveToAgentUser(dir, cfg.agentUser!) } : {}),
+        ...(own ? { prepare: own } : {}),
         // the image's start script leaves this where the host can't give Chromium's sandbox its namespaces (no gVisor)
         noSandbox: existsSync('/run/labib/chromium-no-sandbox'),
         log: (level, msg) => o.log[level](msg),

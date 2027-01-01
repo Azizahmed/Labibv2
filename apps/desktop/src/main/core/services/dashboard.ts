@@ -278,7 +278,7 @@ export class DashboardService {
   private removed = new Map<string, { card: StoredCard; index: number; allowed?: string; allowedNetwork?: string; at: number }>();
   private timer: ReturnType<typeof setInterval> | null = null;
   /** how a command runs and a URL is read (tests put their own in) */
-  run = async (command: string, cwd: string): Promise<string> => runCommand(command, cwd, await commandEnv());
+  run = async (command: string, cwd: string, as: Record<string, string> = {} /* LABIB: whose it runs as */): Promise<string> => runCommand(command, cwd, { ...(await commandEnv()), ...as });
   read = (url: string): Promise<string> => readUrl(this.ctx.deps.fetch ?? fetch, url);
   now = (): number => Date.now();
 
@@ -586,6 +586,15 @@ export class DashboardService {
     }
   }
 
+  /** LABIB: on a company's computer a card's command runs as the person whose agent made it, and never as anyone else */
+  private personEnvOf(c: StoredCard): Record<string, string> {
+    if (!this.ctx.deps.people || !this.ctx.s.logins.own()) return {};
+    const bot = c.botId ? this.ctx.s.bots.get(c.botId) : undefined;
+    if (!bot) throw new Error('The agent that made this card is gone');
+    const { loginHome, personEnv } = this.ctx.s.logins.loginEnv(this.ctx.s.logins.scopeOfBot(bot));
+    return { ...(loginHome ? { HOME: loginHome } : {}), ...personEnv };
+  }
+
   private cwdOf(c: StoredCard): string {
     const bot = c.botId ? this.ctx.s.bots.get(c.botId) : undefined;
     return bot?.workspace && existsSync(bot.workspace) ? bot.workspace : homedir();
@@ -601,7 +610,7 @@ export class DashboardService {
     let data: Record<string, unknown> | null = null;
     let error: string | null = null;
     try {
-      const raw = source.kind === 'url' ? await this.read(source.target) : await this.run(source.target, this.cwdOf(c));
+      const raw = source.kind === 'url' ? await this.read(source.target) : await this.run(source.target, this.cwdOf(c), this.personEnvOf(c));
       if (raw.length > ANSWER_MAX) throw new Error('The answer is too big');
       data = answerData(c.kind, c.data as Record<string, unknown>, raw, source.pick);
     } catch (e) {

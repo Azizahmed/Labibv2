@@ -270,7 +270,9 @@ export class DeviceLoginService {
     if (process.platform === 'win32') return { BROWSER: 'rundll32' };
     try {
       // LABIB: B.4: agents' folders outside the core's data, owned by their user
-      const dir = join(agentDirOf(this.ctx.paths), 'login-links');
+      // (a person's own on a company's computer, where their sign-in runs as them)
+      const mine = run.scope && this.ctx.deps.people ? this.ctx.s.logins.homeOf(run.scope) : undefined;
+      const dir = mine ? join(mine, '.labib-login-links') : join(agentDirOf(this.ctx.paths), 'login-links');
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       this.ctx.deps.agentOwn?.(dir);
       const script = join(dir, 'browser.sh');

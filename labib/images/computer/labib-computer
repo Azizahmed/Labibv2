@@ -83,11 +83,9 @@ prepare() {
   touch "$LOG/headless.log"; chown labib-core:labib-core "$LOG/headless.log"; chmod 0600 "$LOG/headless.log"
 }
 
-# The core's umask: without ACLs, group write must survive it in the agents' setgid folders (group labib, one member).
-core_umask() {
-  local share=${DATA_SHARE:-$(cat "$RUN/agents-share" 2>/dev/null || echo acl)}
-  if [ "$share" = group ]; then echo 0002; else echo 0022; fi
-}
+# The core's umask: without ACLs, group write must survive it in the agents' setgid folders (group labib, one member), and
+# in a company's people's folders, which carry no ACL anywhere (each group has its one person).
+core_umask() { echo 0002; }
 
 # gVisor's netstack can't reach Docker's own resolver on a user-defined network (127.0.0.11: Docker reaches it through
 # DNAT rules in the container's namespace, which gVisor never passes through; host1 2026-12-05: no name resolved for
@@ -126,11 +124,13 @@ acl_works() {
 # hard link made in the agents' folders must not hand them a file from elsewhere).
 share_by_group() {
   local d=$1
-  find "$d" -xdev -type d ! -group labib -print0 | xargs -0r chgrp labib || return 1
+  # a company's people (setup.sh: labib-p000 to labib-p199, 4000 to 4199): what is theirs stays theirs alone
+  local theirs=(-type d -gid +3999 -gid -4200 -prune -o)
+  find "$d" -xdev "${theirs[@]}" -type d ! -group labib -print0 | xargs -0r chgrp labib || return 1
   # the kernel (and gVisor) drops setgid from a chmod by a caller outside the folder's group that lacks CAP_FSETID, which
   # hostd doesn't give (host1, 2026-12-05: 0 of 652 folders); with labib among root's groups for the chmod it sticks
-  find "$d" -xdev -type d ! -perm -2000 -print0 | xargs -0r setpriv --groups=labib chmod g+s || return 1
-  find "$d" -xdev ! -user labib ! -type l \( -type d -o -links 1 \) \( ! -group labib -o ! -perm -0060 -o -type d ! -perm -0010 \) -print0 |
+  find "$d" -xdev "${theirs[@]}" -type d ! -perm -2000 -print0 | xargs -0r setpriv --groups=labib chmod g+s || return 1
+  find "$d" -xdev "${theirs[@]}" ! -user labib ! -type l \( -type d -o -links 1 \) \( ! -group labib -o ! -perm -0060 -o -type d ! -perm -0010 \) -print0 |
     xargs -0r sh -c 'chgrp labib "$@" && chmod g+rwX "$@"' _ || return 1
 }
 

@@ -27,6 +27,7 @@ import { DOC_OUTPUT_INSTRUCTION } from '@labib/doc-output/instructions';
 // LABIB: Labib's design skills, in every bot's skills folder and named in its instructions (feedback 2026-12-21 #6)
 import { DESIGN_SKILLS_INSTRUCTION, installDesignSkills } from '@labib/doc-output/design-skills';
 import { hasTeam } from '../memberAccess'; // LABIB: whose computer it is
+import { NOT_THEIR_FOLDER } from './fileAccess'; // LABIB
 // LABIB: a new bot's MEMORY.md in the window's language (an Arabic window: «# الذاكرة - لبيب» and its Arabic intro)
 import { memoryTemplateWords } from '@labib/ui/chatWordsCore';
 
@@ -526,7 +527,7 @@ export class BotsService {
     if (!bot.avatarStyle) delete bot.avatarStyle; // LABIB: no face chosen (or an unreadable one): derived from the id
     if (!bot.role) delete bot.role; // LABIB: no role line yet (wave 2 item 3): the bot writes one with set_role
     if (!bot.shared || !this.ctx.deps.cloud) delete bot.shared;
-    if (p.folder?.trim()) bot.folder = this.workFolder(p.folder); else delete bot.folder; // LABIB: the folder it works in
+    if (p.folder?.trim()) bot.folder = this.workFolder(p.folder, bot); else delete bot.folder; // LABIB: the folder it works in
     this.scaffold(bot, true);
     this.ctx.store.bots.update((l) => [...l, bot]);
     this.ctx.bus.emit('bot.updated', bot);
@@ -611,7 +612,7 @@ export class BotsService {
     next.workspace = prev.workspace;
     next.slug = prev.slug;
     // LABIB: the folder it works in ('' takes it off: it works in its own folder again)
-    if (patch.folder !== undefined) { if (patch.folder.trim()) next.folder = this.workFolder(patch.folder); else delete next.folder; }
+    if (patch.folder !== undefined) { if (patch.folder.trim()) next.folder = this.workFolder(patch.folder, next); else delete next.folder; }
     if (next.folder === next.workspace) delete next.folder;
     if (!next.role) delete next.role; // LABIB: its role line ('' takes it off)
     this.ctx.store.bots.update((l) => l.map((b) => (b.id === id ? next : b)));
@@ -656,7 +657,7 @@ export class BotsService {
    * LABIB: a bot's working folder as given: absolute, made when missing (on a Labib computer, what was made belongs to
    * the agents' user, as their own folders do: `CoreDeps.agentOwn`).
    */
-  private workFolder(folder: string): string {
+  private workFolder(folder: string, bot: Pick<Bot, 'memberId'>): string {
     if (!isAbsolute(folder.trim())) throw new RpcError('invalid_params', 'A bot\'s folder must be a full path');
     const dir = resolve(folder.trim());
     let made: string | undefined;
@@ -664,6 +665,12 @@ export class BotsService {
     if (made && this.ctx.deps.agentOwn) {
       // each folder made on the way, from the folder itself up to the first one made
       for (let d = dir; ; d = join(d, '..')) { this.ctx.deps.agentOwn(d); if (d === made || d.length <= made.length) break; }
+    }
+    // on a company's computer: one just made is its person's, and one that is someone else's is refused
+    const scope = this.ctx.s.logins.scopeOfBot(bot);
+    if (scope && this.ctx.deps.people) {
+      if (made) this.ctx.deps.people.keep(made, scope);
+      if (!this.ctx.deps.people.may(scope, dir, true)) throw new RpcError('forbidden', NOT_THEIR_FOLDER);
     }
     return dir;
   }
@@ -715,6 +722,8 @@ export class BotsService {
     } catch (e) {
       this.ctx.log.error(`could not scaffold workspace ${ws}`, String(e));
     }
+    // LABIB: on a company's computer the folder is its person's alone, from the moment it is there
+    try { this.ctx.s.logins.keepBotFolder(bot); } catch (e) { this.ctx.log.error(`could not close ${ws} to the others`, String(e)); }
   }
 
   /* ------------------------------------------------------------- memory */

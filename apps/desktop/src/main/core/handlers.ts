@@ -655,7 +655,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'shares.setPassword': (p, cx) => shareOf(s).setPassword(p, taskCaller(cx)),
     'providers.profiles': () => s.providers.profiles(),
     // LABIB: a team member's new profile is their own (labib/packages/accounts): no one else's bot runs on it
-    'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },
+    'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p, scopeOf(cx)); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },
     'vault.list': (_p, cx) => s.vault.list(scopeOf(cx)),
     'vault.save': (p, cx) => s.vault.save(p, scopeOf(cx)),
     'vault.saveMany': (p, cx) => s.vault.saveMany(p.items, scopeOf(cx)),

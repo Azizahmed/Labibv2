@@ -341,6 +341,12 @@ export function createCore(deps: CoreDeps): Core {
       // ensureDefault() seeds a single starter bot.
       s.office = deps.office?.(ctx);
       if (!s.office || deps.cloud) s.bots.ensureDefault(); // LABIB: a cloud computer's office host makes no agent of its own
+      // LABIB: a company's computer: each bot's folder is its person's alone, before any turn runs, and from the moment
+      // the backend says the computer is a company's (apps/headless/src/people.ts)
+      if (deps.people) {
+        s.logins.keepBotFolders();
+        s.system.onCloudState((now, prev) => { if (now.logins && !prev?.logins) s.logins.keepBotFolders(); });
+      }
       // LABIB: the host of a bot's cards (labib/packages/genui)
       s.genui = deps.genui?.(ctx);
       // LABIB: learning from conversations (labib/packages/learning) watches the chats once they stand
