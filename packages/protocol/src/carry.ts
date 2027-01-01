@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Id, Timestamp } from './entities';
+import { BotSchema, ComputerActionSchema, ComputerFrameSchema, Id, Timestamp } from './entities';
 
 /**
  * What a person's own computer lends their AppuBot computer (Settings › Transfer), beside bots:
@@ -92,6 +92,8 @@ export const MacLinkStatusSchema = z.object({
   links: z.array(MacLinkSchema),
   /** why the other computer can't reach this one right now (AppuBot Connect off, signed out…); absent when it can */
   blocked: z.string().optional(),
+  // LABIB: the link the person's cloud agents use this computer's screen with (`pcControl.ts`); absent: switched off
+  computer: MacLinkSchema.optional(),
 });
 export type MacLinkStatus = z.infer<typeof MacLinkStatusSchema>;
 
@@ -114,6 +116,50 @@ export const MacFilesLinkParamsSchema = z.object({
   /** the lending computer's name ("Sarthak’s MacBook Pro") */
   name: z.string().trim().min(1).max(120),
 });
+
+/* LABIB: ---------- this computer's screen, used by the person's agents in the cloud ---------- */
+
+/**
+ * `POST`: a step for this computer's apps from an agent on the person's cloud computer. Its own token only (made with
+ * `macLink.create {for: 'computer'}`): a token that reads lent folders never reaches the screen, nor this one a file.
+ */
+export const LINK_COMPUTER_PATH = '/api/link/computer';
+/** the longest request it takes */
+export const LINK_COMPUTER_MAX_BYTES = 1024 * 1024;
+
+/** the agent, as the sign on the screen and its pointer show it */
+export const LinkAgentSchema = BotSchema.pick({ id: true, name: true, color: true, shape: true, characterId: true, avatarStyle: true, chief: true });
+export type LinkAgent = z.infer<typeof LinkAgentSchema>;
+
+/**
+ * `grant`: the person's yes in that chat (made on the cloud computer); Stop on this screen ends that grant for good.
+ * `confirmed`: the button the person confirmed there after this computer answered `confirm`.
+ */
+const linkStep = { grant: Id, threadId: Id, agent: LinkAgentSchema, confirmed: z.string().max(500).optional() };
+export const LinkComputerRequestSchema = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('hello') }),
+  z.object({ op: z.literal('act'), ...linkStep, action: ComputerActionSchema }),
+  z.object({ op: z.literal('batch'), ...linkStep, steps: z.array(ComputerActionSchema).min(1).max(60), look: z.enum(['window', 'picture', 'none']) }),
+  /** the agent's turn is over: its sign and pointer leave the screen */
+  z.object({ op: z.literal('end'), grant: Id, threadId: Id }),
+]);
+export type LinkComputerRequest = z.infer<typeof LinkComputerRequestSchema>;
+
+/** the answer to `hello`: what this computer is, and whether an agent may use it now (`why` not, in words) */
+export const LinkComputerHelloSchema = z.object({ hostName: z.string(), platform: z.string(), ready: z.boolean(), why: z.string().optional() });
+export type LinkComputerHello = z.infer<typeof LinkComputerHelloSchema>;
+/** `confirm`: nothing was pressed: this button spends money, so the person is asked in the chat first */
+export const LinkComputerResultSchema = z.object({
+  ok: z.boolean(), done: z.number().int().optional(), frame: ComputerFrameSchema.optional(), text: z.string().optional(), confirm: z.string().optional(),
+});
+export type LinkComputerResult = z.infer<typeof LinkComputerResultSchema>;
+
+/** the person's computer as their cloud computer knows it (never the token) */
+export const PcUseStatusSchema = z.object({
+  linked: z.object({ linkId: Id, name: z.string(), platform: z.string(), since: Timestamp }).optional(),
+});
+export type PcUseStatus = z.infer<typeof PcUseStatusSchema>;
+export const PcUseCheckSchema = z.object({ ok: z.boolean(), name: z.string().optional(), error: z.string().optional() });
 
 /** the lending computer as the reading one knows it (never the token) */
 export const MacFilesStatusSchema = z.object({

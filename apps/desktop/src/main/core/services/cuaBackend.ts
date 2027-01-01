@@ -1,7 +1,7 @@
 /** Computer use through Cua Driver (in-process): window snapshots with element tokens, input sent to a window in the background. */
 import type { ComputerAction, ComputerTarget } from '@appubot/protocol';
 import { errMsg, sleep, truncate, type Logger } from '../util';
-import { AGENT_CURSOR_TITLE } from './agentCursor';
+import { AGENT_CURSOR_TITLE, PC_SIGN_TITLE /* LABIB */ } from './agentCursor';
 import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
 import { WindowsWindows, coveredInBackground, staleToken, watchSettle, type WalkedElement } from './cuaWindows';
 import { LinuxRoutes, WHEEL_REST_MS, frontPastPanels } from './cuaLinux';
@@ -441,13 +441,20 @@ export class CuaBackend implements ComputerBackend {
     return this.screen;
   }
 
+  /** LABIB: Labib's own sign as last listed (see `windowsOnScreen`) */
+  private over: CuaWindowInfo[] = [];
+
   /** Layer-0 windows on screen, front first. Reused for a quarter second within a step (see restacked). */
   private windowsOnScreen(): Promise<CuaWindowInfo[]> {
     if (this.onScreen && Date.now() - this.onScreen.at < 250) return this.onScreen.windows;
+    const over: CuaWindowInfo[] = []; // LABIB
+    this.over = over;
     const windows = this.call('list_windows', { on_screen_only: true })
       .then((r) => (this.structured<{ windows?: CuaWindowInfo[] }>(r)?.windows ?? [])
         .filter((w) => (w.layer ?? 0) === 0 && w.is_on_screen !== false && (w.bounds?.width ?? 0) > 1 && (w.bounds?.height ?? 0) > 1)
         .filter((w) => this.os === 'darwin' || !(w.pid === process.pid && w.title === AGENT_CURSOR_TITLE))
+        // LABIB: the sign that an agent in the cloud works here is on top too: never the window in front, but what it covers can't be clicked through it
+        .filter((w) => { const sign = w.pid === process.pid && w.title === PC_SIGN_TITLE; if (sign) over.push(w); return !sign; })
         .sort((a, b) => (b.z_index ?? 0) - (a.z_index ?? 0)))
       // Windows and Linux report every window on layer 0, the agent cursor's always-on-top overlay among them (left out
       // above); and where they can't tell the stacking order (a null z_index) nothing counts as in front
@@ -477,7 +484,8 @@ export class CuaBackend implements ComputerBackend {
 
   /** The topmost window at a global screen point. */
   private async windowAt(pt: { x: number; y: number }): Promise<CuaWindowInfo | undefined> {
-    return (await this.windowsOnScreen()).find((w) => pt.x >= w.bounds!.x && pt.x < w.bounds!.x + w.bounds!.width && pt.y >= w.bounds!.y && pt.y < w.bounds!.y + w.bounds!.height);
+    const windows = await this.windowsOnScreen();
+    return [...this.over, ...windows].find((w) => pt.x >= w.bounds!.x && pt.x < w.bounds!.x + w.bounds!.width && pt.y >= w.bounds!.y && pt.y < w.bounds!.y + w.bounds!.height);
   }
 
   async visibleAt(pid: number, windowId: number, pt?: { x: number; y: number }): Promise<boolean> {

@@ -19,26 +19,18 @@ import { PanelTabs } from '../../components/ui/PanelTabs';
 import { NEW_CHAT_ROW, PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
 import { GroupTile } from '../../components/layout/Sidebar';
 import { InlineField, RoleField } from '../bots/BotHero';
-import { ComputerPanel } from '../cloud/ComputerPanel';
 import { useNow } from '../../lib/hooks';
 import { t } from '../../lib/i18n';
 import { updateBot } from '../../lib/actions';
-import { getState, ui, useStore } from '../../lib/store';
+import { ui, useStore } from '../../lib/store';
 import { deleteGroup, newGroupChat, openGroupChat, updateGroup } from './groups';
 
-export type TeamTab = 'threads' | 'members' | 'computer';
+export type TeamTab = 'threads' | 'members';
 const NAME_MAX = 80; // groups.update's own limit
 
-/** the panel's tabs: the computer's screen only on a remote computer (a room had nothing else beside it before) */
-export function teamTabs(remote: boolean): TeamTab[] {
-  return remote ? ['threads', 'members', 'computer'] : ['threads', 'members'];
-}
-const TAB_WORD: Record<TeamTab, string> = { threads: 'labib.app.panel.threads', members: 'labib.ft.team.members', computer: 'labib.app.panel.computer' };
-
-/** the tab the panel opens on: the computer's screen when that was asked for, else the threads */
-export function firstTeamTab(asked: string, remote: boolean): TeamTab {
-  return asked === 'computer' && remote ? 'computer' : 'threads';
-}
+/** the panel's tabs */
+const TABS: readonly TeamTab[] = ['threads', 'members'];
+const TAB_WORD: Record<TeamTab, string> = { threads: 'labib.app.panel.threads', members: 'labib.ft.team.members' };
 
 /** a member tapped in the team's panel: that agent's chat, with its own panel open on its threads */
 export function openMember(botId: string): void {
@@ -165,18 +157,14 @@ export function TeamMembers({ group, members }: { group: Group; members: Bot[] }
 }
 
 /** The team's panel, for the room on screen. */
-export function TeamPanel({ remote }: { remote: boolean }) {
+export function TeamPanel() {
   const group = useStore((s) => s.groups.find((g) => g.id === s.selectedGroupId));
   const bots = useStore((s) => s.bots);
-  const tabs = teamTabs(remote);
-  const [tab, setTab] = useState<TeamTab>(() => firstTeamTab(getState().rightTab, remote));
-  // another team, or the computer's screen asked for again: start where it was asked
-  const asked = useStore((s) => s.rightTab);
-  useEffect(() => { setTab(firstTeamTab(asked, remote)); }, [group?.id, asked, remote]);
+  const [tab, setTab] = useState<TeamTab>('threads');
+  useEffect(() => { setTab('threads'); }, [group?.id]);
   if (!group) return null;
   const members = teamMembers(group, bots);
-  const shown: TeamTab = tabs.includes(tab) ? tab : 'threads';
-  const items: TabItem<TeamTab>[] = tabs.map((id) => ({ id, label: t(TAB_WORD[id]) }));
+  const items: TabItem<TeamTab>[] = TABS.map((id) => ({ id, label: t(TAB_WORD[id]) }));
   return (
     <>
       <div className="-mt-3 flex shrink-0 flex-col items-center px-4 pb-4">
@@ -198,10 +186,10 @@ export function TeamPanel({ remote }: { remote: boolean }) {
           </div>
         </div>
         {/* never wider than the panel: a row too wide for it scrolls inside its bar (RightPanel's does the same) */}
-        <div className="-mx-3 mt-3 max-w-[calc(100%+24px)]"><PanelTabs label={t('labib.app.panel.tabs')} items={items} value={shown} onChange={setTab} /></div>
+        <div className="-mx-3 mt-3 max-w-[calc(100%+24px)]"><PanelTabs label={t('labib.app.panel.tabs')} items={items} value={tab} onChange={setTab} /></div>
       </div>
       <div className="min-h-0 flex-1">
-        {shown === 'threads' ? <TeamThreads group={group} /> : shown === 'members' ? <TeamMembers group={group} members={members} /> : <ComputerPanel />}
+        {tab === 'threads' ? <TeamThreads group={group} /> : <TeamMembers group={group} members={members} />}
       </div>
     </>
   );

@@ -233,7 +233,7 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method.startsWith('mcpApps.')) deny();
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
       // through the computer's own window only, like the Vault's secrets
-      if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink') deny();
+      if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink' || /* LABIB */ method === 'pcUse.link' || method === 'pcUse.unlink') deny();
       if (method === 'vault.saveMany' && ((params as { items?: unknown[] } | undefined)?.items ?? []).some((i) => carriesSecret(i, 'secrets'))) deny();
       // whose logins a bot runs on is an admin's call (§6.11)
       if (cx.member && method === 'bots.update' && params && typeof params === 'object' && 'memberId' in ((params as { patch?: object }).patch ?? {})) deny();
@@ -672,7 +672,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // this computer's folders lent to the bots on another of the person's computers, and the other end
     'macLink.status': () => s.macLink.status(),
     'macLink.setFolders': (p) => s.macLink.setFolders(p.folders),
-    'macLink.create': (p) => s.macLink.create(p.name),
+    'macLink.create': (p) => s.macLink.create(p.name, p.for /* LABIB */),
     'macLink.revoke': (p) => s.macLink.revoke(p.id),
     'macLink.setWritable': (p) => s.macLink.setWritable(p.folder, p.on),
     'macFiles.status': () => s.macFiles.status(),
@@ -683,6 +683,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'macFiles.unlink': () => s.macFiles.unlink(),
     'macFiles.check': () => s.macFiles.check(),
+    // LABIB: the person's own computer, used by their agents here (`pcUse.ts`): never a team's
+    'pcUse.status': () => s.pcUse.status(),
+    'pcUse.link': (p, cx) => {
+      if (cx.member || s.system.cloudLogins()) throw new RpcError('forbidden', 'A team’s computer can’t use one person’s computer.');
+      return s.pcUse.link(p);
+    },
+    'pcUse.unlink': () => s.pcUse.unlink(),
+    'pcUse.check': () => s.pcUse.check(),
     'endpoints.list': () => s.endpoints.list(),
     'endpoints.probe': (p) => s.endpoints.probe(p),
     'endpoints.save': (p) => s.endpoints.save(p),
@@ -693,10 +701,19 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     // the app's own ask re-checks the grants (macOS applies a new one without a restart); a bot gets what is known
     'computer.status': (_p, cx) => (cx.agent ? s.computer.status() : s.computer.refreshPermissions()),
-    'computer.screenshot': (p) => s.computer.screenshot(p.maxWidth, p.quality),
+    'computer.screenshot': async (p, cx) => {
+      // LABIB: an agent in the cloud never sees the cloud computer's screen, only the person's own computer
+      if (cx.agent && ctx.deps.cloud) {
+        const r = await s.pcUse.act({ type: 'screenshot', ...(p.maxWidth ? { detail: String(p.maxWidth) } : {}) }, cx.agent.threadId);
+        if (!r.frame) throw new RpcError('screenshot_failed', r.text ?? 'There is no picture of the screen.');
+        return r.frame;
+      }
+      return s.computer.screenshot(p.maxWidth, p.quality);
+    },
     // a bot's steps go to its own screen where it has one (your AppuBot computer: `botScreens.ts`)
-    'computer.act': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).act(p.action, t); },
-    'computer.batch': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).batch(p.steps, p.look, t); },
+    // LABIB: in the cloud an agent's steps go to the person's own computer, and nowhere else (`pcUse.ts`)
+    'computer.act': async (p, cx) => { if (cx.agent && ctx.deps.cloud) return s.pcUse.act(p.action, cx.agent.threadId); const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).act(p.action, t); },
+    'computer.batch': async (p, cx) => { if (cx.agent && ctx.deps.cloud) return s.pcUse.batch(p.steps, p.look, cx.agent.threadId); const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).batch(p.steps, p.look, t); },
     'computer.pause': () => s.computer.pause(),
     'computer.resume': () => s.computer.resume(),
     'computer.setLiveView': (p) => s.computer.setLiveView(p.enabled),

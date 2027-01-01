@@ -9,7 +9,6 @@ type Table = Record<string, string>;
 export const APP_WORDS_EN: Table = {
   // the side panel's tabs (components/layout/RightPanel.tsx)
   'labib.app.panel.threads': 'Threads',
-  'labib.app.panel.computer': 'Computer',
   'labib.app.panel.advanced': 'Advanced',
   'labib.app.panel.details': 'Details',
   'labib.app.panel.skills': 'Skills',
@@ -271,7 +270,6 @@ export const APP_WORDS_EN: Table = {
 
 export const APP_WORDS_AR: Table = {
   'labib.app.panel.threads': 'المحادثات',
-  'labib.app.panel.computer': 'الكمبيوتر',
   'labib.app.panel.advanced': 'متقدّم',
   'labib.app.panel.details': 'التفاصيل',
   'labib.app.panel.skills': 'المهارات',

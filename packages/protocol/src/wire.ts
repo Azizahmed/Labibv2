@@ -27,7 +27,7 @@ import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflo
 import { WorkflowChatEvents, WorkflowChatMethods } from './workflowChat';
 import { ApiKeyGrantSchema, ApiStatusSchema } from './outside';
 import {
-  GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
+  GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema, PcUseCheckSchema, PcUseStatusSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
 } from './carry';
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
@@ -1124,7 +1124,8 @@ export const Methods = {
   'macLink.status': { params: Empty, result: MacLinkStatusSchema },
   'macLink.setFolders': { params: z.object({ folders: z.array(z.string().min(1).max(1024)).max(MAC_LINK_FOLDERS_MAX) }), result: MacLinkStatusSchema },
   /** a token for another computer to read the lent folders with; this starts AppuBot Connect for it */
-  'macLink.create': { params: z.object({ name: z.string().trim().min(1).max(120) }), result: MacLinkGrantSchema },
+  // LABIB: `for: 'computer'`: this computer's apps and screen for the agents there instead (one link; it replaces the one before)
+  'macLink.create': { params: z.object({ name: z.string().trim().min(1).max(120), for: z.enum(['files', 'computer']).optional() }), result: MacLinkGrantSchema },
   'macLink.revoke': { params: z.object({ id: Id }), result: MacLinkStatusSchema },
   /** a lent folder (as `status` lists it) switched to take the bots' changes, or back to read-only */
   'macLink.setWritable': { params: z.object({ folder: z.string().min(1).max(1024), on: z.boolean() }), result: MacLinkStatusSchema },
@@ -1134,6 +1135,12 @@ export const Methods = {
   'macFiles.unlink': { params: Empty, result: MacFilesStatusSchema },
   /** asks the lending computer now: is it on, and which folders does it lend */
   'macFiles.check': { params: Empty, result: MacFilesCheckSchema },
+  // LABIB: computer use is on the person's own computer, never on the cloud one: the cloud computer's end of that link
+  'pcUse.status': { params: Empty, result: PcUseStatusSchema },
+  'pcUse.link': { params: MacFilesLinkParamsSchema.extend({ platform: z.string().min(1).max(20) }), result: PcUseStatusSchema },
+  'pcUse.unlink': { params: Empty, result: PcUseStatusSchema },
+  /** asks that computer now: is it on, and may an agent use it */
+  'pcUse.check': { params: Empty, result: PcUseCheckSchema },
 
   /* computer use */
   'computer.status': { params: Empty, result: ComputerStatusSchema },

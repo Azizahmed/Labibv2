@@ -43,7 +43,7 @@ import { buildHandlers, buildSnapshot, checkHiddenTurn, checkOwnAccount /* LABIB
 import { checkAgentCall, checkMemberCall, filterResult, filterSnapshot, hasTeam, seesEvent, seesThread, type Caller } from './memberAccess';
 import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
-import { CHANNEL_FRAME_MAX, UPLOAD_MAX, CONNECT_PEER_HEADER, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, SECURE_PATH, SECURE_PEER_HEADER, addressKey, isPrivateLanAddress, type NetRoute, type Settings } from '@appubot/protocol';
+import { CHANNEL_FRAME_MAX, UPLOAD_MAX, CONNECT_PEER_HEADER, LINK_COMPUTER_MAX_BYTES, LINK_COMPUTER_PATH, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, LinkComputerRequestSchema, SECURE_PATH, SECURE_PEER_HEADER, addressKey, isPrivateLanAddress, type NetRoute, type Settings } from '@appubot/protocol';
 import { isLoopback, isTailscaleIp, normalizeIp } from './services/tailscale';
 import { isComputerHost } from '@appubot/client'; // LABIB: Labib's cloud computers' names (@labib/brand)
 import { FRAME_TIERS, addRtt, newLink, nextTier, type LinkState } from './liveFrames';
@@ -632,6 +632,31 @@ export class Gateway {
         const body = c.req.raw.body as unknown as AsyncIterable<Uint8Array> | null;
         return c.json(await this.ctx.s.macLink.put(c.req.query('path') ?? '', body, link.id, Number.isFinite(declared) && declared >= 0 && c.req.header('content-length') ? declared : undefined));
       } catch (e) { return linkError(c, e); }
+    });
+
+    // LABIB: an agent on the person's cloud computer using this one (`services/pcControl.ts`): a token of its own kind, as a
+    // Bearer only. An error comes back as its code and words, which the other end passes to the agent.
+    app.post(LINK_COMPUTER_PATH, async (c) => {
+      const h = c.req.header('authorization');
+      const link = this.ctx.s.macLink.verify(h?.toLowerCase().startsWith('bearer ') ? h.slice(7).trim() : undefined, 'computer');
+      if (!link) return c.json({ error: 'Unauthorized' }, 401);
+      c.set('authed', true);
+      const parts: Uint8Array[] = [];
+      let size = 0;
+      for await (const part of (c.req.raw.body ?? []) as unknown as AsyncIterable<Uint8Array>) {
+        size += part.byteLength;
+        if (size > LINK_COMPUTER_MAX_BYTES) return c.json({ error: 'That request is too large.', code: 'too_large' }, 413);
+        parts.push(part);
+      }
+      let body: unknown;
+      try { body = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { /* refused below */ }
+      const asked = LinkComputerRequestSchema.safeParse(body);
+      if (!asked.success) return c.json({ error: 'Labib on this computer couldn’t read that step. It may need an update.', code: 'invalid_params' }, 400);
+      try { return c.json(await this.ctx.s.pcControl.handle(asked.data)); } catch (e) {
+        const code = e instanceof RpcError ? e.code : 'internal';
+        if (code === 'internal') this.ctx.log.warn('pc control: a step failed', errMsg(e));
+        return c.json({ error: e instanceof RpcError ? e.message : 'That step failed on the user’s computer.', code }, 409);
+      }
     });
 
     app.notFound((c) => c.json({ error: 'Not found' }, 404));

@@ -315,6 +315,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'devices', title: 'Same Wi-Fi without Tailscale', keywords: 'wifi wi-fi local network lan home connection offline vpn' },
   { section: 'devices', title: 'How to set up Tailscale', keywords: 'guide help install phone anywhere remote connect troubleshoot' },
   ...(SHOW_COMPUTER_SETTINGS ? [
+    { section: 'computer' as const, title: 'Let your agents use this computer', keywords: 'control mouse keyboard screen apps pc mac remote my own' }, // LABIB
     { section: 'computer' as const, title: 'Allow computer use', keywords: 'control mouse keyboard screen' },
     { section: 'computer' as const, title: 'Live view', keywords: 'stream frames phone' },
     { section: 'computer' as const, title: WORK_IN_BACKGROUND_TITLE, keywords: 'background behind front focus window watch busy keep working interrupt steal' },

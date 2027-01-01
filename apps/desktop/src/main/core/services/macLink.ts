@@ -27,7 +27,7 @@ import { chmod, copyFile, lstat, mkdir, open, readdir, realpath, rename, stat, u
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
-  MAC_FILE_MAX_BYTES, MAC_FIND_MAX, MAC_LINK_FOLDERS_MAX, MAC_LIST_MAX, newId,
+  MAC_FILE_MAX_BYTES, MAC_FIND_MAX, MAC_LINK_FOLDERS_MAX, MAC_LIST_MAX, computerUseSupported, newId,
   type LinkPut, type MacEntry, type MacFolder, type MacLinkGrant, type MacLinkStatus,
 } from '@appubot/protocol';
 import { bytes } from '@appubot/chat-core';
@@ -35,7 +35,7 @@ import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, randomToken, RpcError, sha256 } from '../util';
 
-interface StoredLink { id: string; name: string; tokenHash: string; createdAt: number; lastUsedAt?: number; lastSavedAt?: number; lastSavedName?: string }
+interface StoredLink { id: string; name: string; tokenHash: string; createdAt: number; lastUsedAt?: number; lastSavedAt?: number; lastSavedName?: string; /* LABIB: this computer's screen, not its files (`pcControl.ts`) */ scope?: 'computer' }
 /** `writable`: the lent folders switched to take the bots' changes (absent in files from before: none) */
 interface LinkFile { folders: string[]; writable?: string[]; links: StoredLink[] }
 
@@ -113,6 +113,10 @@ export class MacLinkService {
   }
 
   hasLinks(): boolean { return this.file.get().links.length > 0; }
+  /** LABIB: the links that read lent folders; the one for this computer's screen is apart (`computerLink`) */
+  private fileLinks(): StoredLink[] { return this.file.get().links.filter((l) => l.scope !== 'computer'); }
+  /** LABIB: the link the person's cloud agents use this computer with, while it is switched on */
+  computerLink(): StoredLink | undefined { return this.file.get().links.find((l) => l.scope === 'computer'); }
 
   /** why the other computer can't reach this one now, or undefined when it can */
   private blocked(): string | undefined {
@@ -127,14 +131,16 @@ export class MacLinkService {
   status(): MacLinkStatus {
     const f = this.file.get();
     const blocked = this.blocked();
+    const screen = this.computerLink(); // LABIB
     return {
       folders: f.folders,
       writable: this.writable(),
-      links: f.links.map((l) => ({
+      links: this.fileLinks().map((l) => ({
         id: l.id, name: l.name, createdAt: l.createdAt, ...(l.lastUsedAt ? { lastUsedAt: l.lastUsedAt } : {}),
         ...(l.lastSavedAt ? { lastSavedAt: l.lastSavedAt, ...(l.lastSavedName ? { lastSavedName: l.lastSavedName } : {}) } : {}),
       })),
       ...(blocked && f.links.length ? { blocked } : {}),
+      ...(screen ? { computer: { id: screen.id, name: screen.name, createdAt: screen.createdAt, ...(screen.lastUsedAt ? { lastUsedAt: screen.lastUsedAt } : {}) } } : {}), // LABIB
     };
   }
 
@@ -188,13 +194,15 @@ export class MacLinkService {
   }
 
   /** A token for another computer, and where it finds this one. The token is answered this once; only its hash is kept. */
-  async create(name: string): Promise<MacLinkGrant> {
+  async create(name: string, scope?: 'files' | 'computer' /* LABIB */): Promise<MacLinkGrant> {
     const blocked = this.blocked();
     if (blocked) throw new RpcError('unavailable', blocked);
-    if (this.file.get().links.length >= LINKS_MAX) throw new RpcError('invalid_params', `At most ${LINKS_MAX} computers can be linked. Remove one first.`);
+    const screen = scope === 'computer'; // LABIB: one cloud computer uses this screen: a new link replaces the one before
+    if (screen && !computerUseSupported(process.platform)) throw new RpcError('unavailable', 'Agents can’t use the apps on this computer.');
+    if (!screen && this.fileLinks().length >= LINKS_MAX) throw new RpcError('invalid_params', `At most ${LINKS_MAX} computers can be linked. Remove one first.`);
     const token = randomToken(32);
-    const link: StoredLink = { id: newId('lnk'), name: name.trim(), tokenHash: sha256(token), createdAt: Date.now() };
-    this.file.update((f) => ({ ...f, links: [...f.links, link] }));
+    const link: StoredLink = { id: newId('lnk'), name: name.trim(), tokenHash: sha256(token), createdAt: Date.now(), ...(screen ? { scope: 'computer' as const } : {}) };
+    this.file.update((f) => ({ ...f, links: [...(screen ? f.links.filter((l) => l.scope !== 'computer') : f.links), link] }));
     this.file.flush();
     this.ctx.s.connect.linksChanged();
     const info = this.ctx.s.connect.connectInfo();
@@ -202,7 +210,8 @@ export class MacLinkService {
       this.drop(link.id);
       throw new RpcError('unavailable', 'Labib Connect couldn’t start on this computer, so your Labib computer has no way to reach it. Check Settings › Devices.');
     }
-    this.ctx.log.info(`mac link: ${link.name} may read ${this.file.get().folders.length} lent folder(s)`);
+    if (screen) this.ctx.log.info(`mac link: agents on ${link.name} may use this computer`); // LABIB
+    else this.ctx.log.info(`mac link: ${link.name} may read ${this.file.get().folders.length} lent folder(s)`);
     return { id: link.id, token, connectId: info.connectId, connectKey: info.connectKey, hostName: this.ctx.deps.hostName };
   }
 
@@ -213,16 +222,18 @@ export class MacLinkService {
   }
 
   revoke(id: string): MacLinkStatus {
+    if (this.computerLink()?.id === id) this.ctx.s.pcControl.stop(); // LABIB: switched off in the middle of an agent's work
     this.drop(id);
     return this.status();
   }
 
   /** The link a token belongs to (its last use noted, at most once a minute). */
-  verify(token: string | undefined | null): StoredLink | undefined {
+  // LABIB: `scope`: a token opens what it was made for and nothing else
+  verify(token: string | undefined | null, scope: 'files' | 'computer' = 'files'): StoredLink | undefined {
     if (!token || token.length < 16) return undefined;
     const hash = sha256(token);
     const link = this.file.get().links.find((l) => l.tokenHash === hash);
-    if (!link) return undefined;
+    if (!link || (link.scope ?? 'files') !== scope) return undefined;
     const now = Date.now();
     if (!link.lastUsedAt || now - link.lastUsedAt > 60_000) {
       this.file.update((f) => ({ ...f, links: f.links.map((l) => (l.id === link.id ? { ...l, lastUsedAt: now } : l)) }));

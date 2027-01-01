@@ -30,6 +30,8 @@ export interface BridgeOptions {
   photos?: boolean;
   /** one of the user's own computers lends this one its files: the bridge offers the `mac_files_*` tools (`APPUBOT_MAC_FILES`: its name) */
   macFiles?: string;
+  /** LABIB: computer use is on the person's own computer, of this kind (`process.platform` there), not on this one */
+  pcPlatform?: string;
   /** an AppuBot Cloud computer: the computer tools name the apps its image has (`APPUBOT_CLOUD=1`) */
   cloud?: boolean;
   // LABIB: less memory for the MCP bridge processes
@@ -185,6 +187,7 @@ export function buildBridgeServer(o: BridgeOptions): McpServerStdio {
       ...(o.photos ? { APPUBOT_PHOTOS: '1' } : {}), // LABIB: photos by API
       ...(o.cloud ? { APPUBOT_CLOUD: '1' } : {}),
       ...(o.macFiles ? { APPUBOT_MAC_FILES: o.macFiles } : {}),
+      ...(o.pcPlatform ? { APPUBOT_PC_PLATFORM: o.pcPlatform } : {}), // LABIB
     },
   };
 }

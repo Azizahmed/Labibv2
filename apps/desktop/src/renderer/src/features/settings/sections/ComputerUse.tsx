@@ -7,6 +7,8 @@ import { ui, useStore } from '../../../lib/store';
 import { refreshComputerStatus } from '../../computer/PermissionRows';
 import { PERMISSIONS_TITLE, WORK_IN_BACKGROUND_TITLE, settingAnchorId } from '../nav';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
+import { useCloudLink } from '../../cloud/cloudClient'; // LABIB
+import { PcControlGroup } from './PcControl'; // LABIB
 import { InfoRow, SectionLoading, SettingRow, SettingsGroup, updateSettings } from './shared';
 
 type ComputerSettings = Settings['computer'];
@@ -25,9 +27,12 @@ export function ComputerUseSection() {
   const status = useStore((s) => s.computer);
   // the cloud computer draws no cursor and has no system permissions to give (SystemInfo.cloud)
   const lacks = useCloudLacks();
+  const inCloud = useCloudLink((s) => s.computer === 'cloud'); // LABIB
 
   useEffect(() => { void refreshComputerStatus(); }, []);
 
+  // LABIB: agents in the cloud use the person's own computer, never the cloud one: its switch and its settings instead
+  if (inCloud) return <div className="space-y-6"><PcControlGroup /></div>;
   if (!settings) return <SectionLoading />;
   // Input Monitoring is only for Teach mode, so it counts once it's known to be missing
   const p = status?.permissions;

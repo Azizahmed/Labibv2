@@ -96,4 +96,5 @@ export function memoryTemplateWords(botName: string, english: string, lang: Wind
 // the core's own notices (NotificationsService.notify) and a goal's pause note, in the window's language
 export { goalWhyWords, noticeWords, pushWords } from './notices';
 // the menu bar / tray menu (wave 5 release fix: it stayed English in an Arabic window)
+export { pcSignWords, type PcSignWords } from './pcSign'; // an agent in the cloud using this computer
 export { trayWords, type LidState, type TrayWords } from './tray';

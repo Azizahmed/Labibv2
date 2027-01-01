@@ -2,7 +2,7 @@
  * LABIB: a team's side panel (the owner's item 3, 2026-12-07). The team's name in its room's header opens it as a bot's
  * name opens the bot's panel, instead of a ⋯ menu; it is the agent panel's layout (picture, name, who is in it, the
  * panel's tabs) with the team's threads and New thread, its members (each opens that agent's own panel), Edit team,
- * Delete team and, on a remote computer, the computer's screen. It says team (فريق), never group (مجموعة).
+ * Delete team. It says team (فريق), never group (مجموعة).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -19,7 +19,7 @@ describe('a team\'s side panel', async () => {
   const seed = (p: Partial<ReturnType<typeof getState>>) => { setState(p); Object.assign(useStore.getInitialState(), p); };
   const { RightPanel } = await import('../../components/layout/RightPanel');
   const { GroupHeader } = await import('./GroupView');
-  const { TeamMembers, firstTeamTab, openMember, teamAbout, teamMembers, teamTabs } = await import('./TeamPanel');
+  const { TeamMembers, openMember, teamAbout, teamMembers } = await import('./TeamPanel');
   const bots = [
     { id: 'bot_adel', name: 'Adel', job: 'Drafts customer replies' },
     { id: 'bot_rana', name: 'Rana', job: '' },
@@ -52,12 +52,9 @@ describe('a team\'s side panel', async () => {
     expect(html).not.toContain('Advanced');
   });
 
-  it('has the computer\'s screen only on a remote computer', () => {
-    expect(teamTabs(false)).toEqual(['threads', 'members']);
-    expect(teamTabs(true)).toEqual(['threads', 'members', 'computer']);
-    expect(firstTeamTab('computer', true)).toBe('computer');
-    expect(firstTeamTab('computer', false)).toBe('threads');
-    expect(firstTeamTab('bot', true)).toBe('threads');
+  it('has no tab for the computer\'s screen (agents use only the person\'s own computer)', () => {
+    const html = panel();
+    expect(html.match(/role="tab"/g)).toHaveLength(2);
   });
 
   it('says who is in the team, and who leads it', () => {

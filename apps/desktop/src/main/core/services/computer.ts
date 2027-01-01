@@ -78,6 +78,20 @@ export interface OwnScreen {
   paused: () => boolean;
 }
 
+/** LABIB: a step asked for by an agent on the person's cloud computer (`pcControl.ts`), whose chat isn't here */
+export interface FromAway {
+  /** the person's yes to a button that spends money, asked in the agent's own chat */
+  confirm: (label: string) => Promise<boolean>;
+  /** the person pressed Stop: nothing more goes out */
+  stopped: () => boolean;
+}
+/** LABIB */
+export const notConfirmed = (label: string): string =>
+  `The user did not confirm the purchase, so "${label}" was not pressed. Don't press it or anything like it another way; ask them what they want instead.`;
+const AWAY_STOPPED = 'Stopped: the user pressed Stop on their computer.';
+const AWAY_LABIB = 'That is Labib’s own window. An agent can’t use Labib itself on the user’s computer.';
+const AWAY_NO_WINDOW = "Typing and keys need the window they go to: give pid and window_id (computer_open_app or computer_list_windows).";
+
 export class ComputerService {
   private backend: ComputerBackend | null = null;
   private perms: Perms = { accessibility: false, screenRecording: false };
@@ -288,24 +302,27 @@ export class ComputerService {
     // done (the turn ended with its final message, not between its steps), the screen stops being recorded: the
     // window streams that made its pictures quick end (macOS's indicator goes off), and AppuBot comes back to the
     // front with the bot's answer, unless the bot worked in the background.
-    this.ctx.s.chat.onTurnCompleted((e) => {
-      this.cursor.turnEnded(e.threadId);
-      this.told.delete(e.threadId);
-      if (this.stopWaiting?.threadId === e.threadId) this.stopWaiting.stop();
-      this.gateStops.get(e.threadId)?.();
-      // its turn on the screen is over: the next bot may have it
-      if (this.lease?.threadId === e.threadId) { this.lease = null; this.emitStatus(); }
-      if (this.activeThreadId !== e.threadId) return;
-      this.activeThreadId = undefined;
-      this.emitStatus();
-      void this.helper()?.request('window_stream_stop', {}, 2000).catch(() => undefined);
-      if (!this.background) this.ctx.deps.showApp?.(e.threadId);
-    });
+    this.ctx.s.chat.onTurnCompleted((e) => this.turnEnded(e.threadId)); // LABIB: also called for a turn in the cloud (`pcControl.ts`)
     let background = this.background;
     this.ctx.s.settings.onChange((next) => {
       if (!next.computer.agentCursor) this.cursor.hide();
       if (this.background !== background) { background = this.background; this.emitStatus(); }
     });
+  }
+
+  /** A turn that used the computer is over (see `wireListeners`). `front`: Labib comes forward with the answer. */
+  turnEnded(threadId: string, front = true): void {
+    this.cursor.turnEnded(threadId);
+    this.told.delete(threadId);
+    if (this.stopWaiting?.threadId === threadId) this.stopWaiting.stop();
+    this.gateStops.get(threadId)?.();
+    // its turn on the screen is over: the next bot may have it
+    if (this.lease?.threadId === threadId) { this.lease = null; this.emitStatus(); }
+    if (this.activeThreadId !== threadId) return;
+    this.activeThreadId = undefined;
+    this.emitStatus();
+    void this.helper()?.request('window_stream_stop', {}, 2000).catch(() => undefined);
+    if (front && !this.background) this.ctx.deps.showApp?.(threadId);
   }
 
   private async refreshInputMonitoring(): Promise<void> {
@@ -692,17 +709,17 @@ export class ComputerService {
     return `${msg} - Screen Recording permission is not granted to Labib (System Settings → Privacy & Security → Screen Recording).`;
   }
 
-  async act(action: ComputerAction, threadId?: string): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
+  async act(action: ComputerAction, threadId?: string, away?: FromAway /* LABIB */): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
     // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     this.ensureUsable();
-    const refused = await this.purchaseGate([action], threadId);
+    const refused = await this.purchaseGate([action], threadId, away);
     if (refused) return { ok: false, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);
       try {
-        const { ok, frame, text } = await this.step(action, threadId, true, { waited: 0 });
+        const { ok, frame, text } = await this.step(action, threadId, true, { waited: 0 }, away);
         return { ok, frame, text: ComputerService.withLine(this.withNote(text, threadId), waited) };
       } finally {
         this.usedScreen(threadId);
@@ -715,14 +732,14 @@ export class ComputerService {
    * The purchase gate (protocol `isPurchaseLabel`): a click on Pay, Place order, Book and the like waits for the
    * person's "Confirm purchase" in the bot's chat, at every approval level, before the computer is taken.
    */
-  private async purchaseGate(steps: ComputerAction[], threadId: string | undefined): Promise<string | undefined> {
+  private async purchaseGate(steps: ComputerAction[], threadId: string | undefined, away?: FromAway): Promise<string | undefined> {
     let at: { pid: number; windowId: number } | undefined;
     for (const s of steps) {
       if (s.pid !== undefined && s.windowId !== undefined) at = { pid: s.pid, windowId: s.windowId };
       const label = PRESSES.has(s.type) ? this.pressedLabel(s, at) : undefined;
       if (!label || !isPurchaseLabel(label)) continue;
-      if (threadId && (await this.ctx.s.chat.confirmPurchase(threadId, label))) return undefined;
-      return `The user did not confirm the purchase, so "${label}" was not pressed. Don't press it or anything like it another way; ask them what they want instead.`;
+      if (away ? await away.confirm(label) : threadId && (await this.ctx.s.chat.confirmPurchase(threadId, label))) return undefined;
+      return notConfirmed(label);
     }
     return undefined;
   }
@@ -802,11 +819,11 @@ export class ComputerService {
    * the first failure (or a pause) stops the rest, and one look at the window comes back at the end. The computer
    * stays this bot's for the whole batch, so another bot's actions can't land in between.
    */
-  async batch(steps: ComputerAction[], look: 'window' | 'picture' | 'none', threadId?: string): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
+  async batch(steps: ComputerAction[], look: 'window' | 'picture' | 'none', threadId?: string, away?: FromAway /* LABIB */): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
     // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     this.ensureUsable();
-    const refused = await this.purchaseGate(steps, threadId);
+    const refused = await this.purchaseGate(steps, threadId, away);
     if (refused) return { ok: false, done: 0, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
@@ -824,12 +841,13 @@ export class ComputerService {
           // a person took control mid-batch: their hand is on the screen now, the rest waits for the next call
           const took = threadId ? this.control.current() : null;
           if (took) { ok = false; log.push(`${i + 1}. Stopped: ${took.name} took control of the screen. Your next computer call waits until they give it back.`); break; }
+          if (away?.stopped()) { ok = false; log.push(`${i + 1}. ${AWAY_STOPPED}`); break; } // LABIB
           const a: ComputerAction = { ...step };
           if (at && a.pid === undefined && a.windowId === undefined && a.type !== 'open_app' && a.type !== 'screenshot' && a.type !== 'clipboard' && a.type !== 'other') {
             a.pid = at.pid;
             a.windowId = at.windowId;
           }
-          const r = await this.step(a, threadId, false, call);
+          const r = await this.step(a, threadId, false, call, away);
           last = r.ev;
           if (!r.ok) { ok = false; log.push(`${i + 1}. ${summarizeAction(r.ev)}: FAILED: ${r.text ?? 'failed'}`); break; }
           done++;
@@ -906,7 +924,7 @@ export class ComputerService {
    * after it (a batch only looks at the end). `call`: the call's budget for waiting until the user pauses (background
    * mode). Never throws: a failure comes back as `ok: false`.
    */
-  private async step(action: ComputerAction, threadId: string | undefined, look: boolean, call: { waited: number }): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened }> {
+  private async step(action: ComputerAction, threadId: string | undefined, look: boolean, call: { waited: number }, away?: FromAway): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened }> {
     const d = parseDetail(action.detail);
     const key = action.pid !== undefined && action.windowId !== undefined ? `${action.pid}:${action.windowId}` : undefined;
     let ev: ComputerAction = action;
@@ -914,6 +932,8 @@ export class ComputerService {
     let opened: Opened | undefined;
     try {
       const backend = this.ensureUsable();
+      // LABIB: an agent in the cloud works in the person's apps, never in Labib itself (its approvals, its Stop button)
+      if (away && action.pid === process.pid) throw new RpcError('forbidden', AWAY_LABIB);
       let text: string | undefined;
       let frame: ComputerFrame | undefined;
       if (action.type === 'screenshot') {
@@ -940,6 +960,7 @@ export class ComputerService {
         if (threadId && NEEDS_WINDOW.has(action.type) && !key && !action.element) throw new Error(NEEDS_WINDOW_HINT);
         // typing and keys with no window go to the app in front, which is the user's own in background mode
         if (bg && KEYBOARD.has(action.type) && !key && !action.element) throw new Error(NO_WINDOW_IN_BACKGROUND);
+        if (away && KEYBOARD.has(action.type) && !key) throw new Error(AWAY_NO_WINDOW); // LABIB: the app in front may be Labib
         if (threadId && NEEDS_WINDOW.has(action.type) && action.element) ev = action = this.atElement(action, key);
         const g = key ? this.windows.get(key) : undefined;
         if (threadId && key && !g && backend.windowSnapshot && NEEDS_WINDOW.has(action.type) && action.type !== 'move') throw new Error('Call computer_window for this window first, then aim with x/y pixels of its image (or by label).');
@@ -958,6 +979,7 @@ export class ComputerService {
         // the cursor hears how it went either way, so typing never outlives a failed action
         let acted = false;
         try {
+          if (away?.stopped()) throw new RpcError('stopped', AWAY_STOPPED); // LABIB: pressed while the pointer was on its way
           const borrow: Borrow | undefined = bg ? <T>(send: () => Promise<T>) => this.borrowScreen(threadId!, g?.target.app ?? action.app, send, call) : undefined;
           const r = await backend.act(action, { desktop: !threadId, web, pt: loc.global, front: !!threadId && !bg, ...(borrow ? { borrow } : {}), ...(threadId && this.onScreenOnly ? { real: true } : {}) });
           text = r.text || undefined;

@@ -10,7 +10,7 @@
  * bot is working.
  */
 import { botFigure, characterKey, motionSeed, type BotFigure, type BotMood } from '@appubot/chat-core';
-import type { ComputerAction, EventPayload } from '@appubot/protocol';
+import type { ComputerAction, EventPayload, LinkAgent } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
 import { avatarForBot, styleSvg } from '@labib/avatar/core'; // LABIB: the cursor's companion is the bot's Labib face
@@ -20,6 +20,8 @@ import { avatarForBot, styleSvg } from '@labib/avatar/core'; // LABIB: the curso
  * backend leaves the window with this title out of AppuBot's own process when it asks which window is in front.
  */
 export const AGENT_CURSOR_TITLE = 'Labib agent cursor';
+/** LABIB: and the sign that an agent in the cloud is using this computer (`electron/pcSign.ts`), on top as well */
+export const PC_SIGN_TITLE = 'Labib is using this computer';
 
 /**
  * Can the overlay be drawn safely on this system (`os`: Node's `process.platform`, `env`: its environment, `release`:
@@ -206,10 +208,14 @@ export class AgentCursorController {
     try { this.host?.hide(); } catch { /* window gone */ }
   }
 
+  /** LABIB: agents of the person's cloud computer working here (`pcControl.ts`), by their chat: this computer doesn't have them */
+  private guests = new Map<string, LinkAgent>();
+  guest(threadId: string, agent: LinkAgent | null): void { if (agent) this.guests.set(threadId, agent); else this.guests.delete(threadId); }
+
   /** Bring out (or keep) the cursor of the thread's bot; false when there is none. */
   private showFor(threadId: string): boolean {
     const thread = this.ctx.s.threads.get(threadId);
-    const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
+    const bot = this.guests.get(threadId) ?? (thread ? this.ctx.s.bots.get(thread.botId) : undefined);
     if (!bot) return false;
     if (threadId !== this.threadId) { this.waiting.clear(); this.thinking = false; } // another bot's turn takes it over
     this.threadId = threadId;

@@ -97,7 +97,7 @@ describe('words', async () => {
   });
   it('turns off what a cloud computer lacks, nothing on a Mac', () => {
     expect(Object.values(cloudLacks({ cloud: undefined })).some(Boolean)).toBe(false);
-    expect(cloudLacks({ cloud: { state: 'ok' } })).toEqual({ voice: true, power: true, permissions: true, teach: false, agentCursor: true, vaultCards: true, background: true });
+    expect(cloudLacks({ cloud: { state: 'ok' } })).toEqual({ voice: true, power: true, permissions: true, teach: true, agentCursor: true, vaultCards: true, background: true });
   });
 });
 

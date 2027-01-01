@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { applyDelta, BACKUP_MODELS_MAX, commandOfInput, computerUseSupported, currentChat, FLOOR_TEXT, hasPermissionModes, freeModelsPreferred, freeModelsToTry, HOLD_GRACE_MS, HOLD_RECHECK_MS, isFreeAgent, isLabibsPick, isRetiredModel, learntRetiredModels, neverAllowed, nextFreeModel, unreadStop, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
+import { applyDelta, BACKUP_MODELS_MAX, commandOfInput, currentChat, FLOOR_TEXT, hasPermissionModes, freeModelsPreferred, freeModelsToTry, HOLD_GRACE_MS, HOLD_RECHECK_MS, isFreeAgent, isLabibsPick, isRetiredModel, learntRetiredModels, neverAllowed, nextFreeModel, unreadStop, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
 // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
 import { AGENT_IMAGE_TYPES, agentDisplayName, asksFirst, backupsOf, FollowUpsStream, holdTime, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { AgentAuthError, elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
@@ -30,6 +30,7 @@ import { errMsg, RpcError, notFound, type Logger } from '../util';
 import { agentKind } from './analytics';
 import { languageName, readsInstructionFile, renderAgentInstructions, renderInstructionsPreface, renderIntroPrompt, renderMemorySavePrompt, renderThreadOpenPrompt } from './bots';
 import { buildBridgeServer } from './bridgeEnv';
+import { computerUseHere } from './pcUse'; // LABIB
 import { actsInAccounts, isOwnTool, isSetupTool, pickAllowOnce, pickReject } from './policy';
 import { inputCard } from './agentInput';
 import { autoTitle, isDefaultTitle } from './threads';
@@ -1907,7 +1908,8 @@ export class ChatService {
     const photos = !!this.ctx.s.photos?.offered(thread.providerId); // LABIB: and generate_photo, once photos by API are set up (labib/packages/photos)
     const appsKey = `${apps ? 'apps' : ''}\n${connectorsKey}${knowledge ? '\nknowledge' : ''}${photos ? '\nphotos' : ''}`;
     // macOS, Windows and Linux (computerUseSupported): elsewhere the bridge offers no computer tools
-    const computerUse = bot.computerUse && this.ctx.s.settings.get().computer.enabled && computerUseSupported(process.platform);
+    const computerUse = bot.computerUse && this.ctx.s.settings.get().computer.enabled && computerUseHere(this.ctx); // LABIB: in the cloud, only with the person's own computer
+    const pc = this.ctx.deps.cloud && computerUse ? this.ctx.s.pcUse.linked() : undefined; // LABIB
     // a change of logins (the team's setting, the bot's person) restarts the agent with its conversation resumed
     const profileKey = createHash('sha256').update(`${computerUse}\n${scope}\n${renderAgentInstructions(bot, this.ctx.s.bots.instructionsOptions(bot))}`).digest('hex');
     if (run.sessionId) {
@@ -1947,6 +1949,7 @@ export class ChatService {
       cloud: !!this.ctx.deps.cloud,
       // a linked computer's files (its name is in the instructions too, so linking restarts the agent: the profile key)
       macFiles: this.ctx.s.macFiles.linkedName(),
+      pcPlatform: pc?.platform, // LABIB: the tools' words fit the computer they work on
       launcher: this.ctx.deps.bridgeLauncher,
     });
     // LABIB: the folders this bot's agent may use (labib/packages/file-access): its sandbox, its file requests checked,
@@ -3218,6 +3221,23 @@ export class ChatService {
       options: [{ optionId: 'confirm', name: 'Confirm purchase', kind: 'allow_once' }, { optionId: 'cancel', name: 'Deny', kind: 'reject_once' }],
     };
     return (await this.waitForAnswer(req, bot)) === 'confirm';
+  }
+
+  /**
+   * LABIB: an agent in the cloud about to use the person's own computer for the first time in this chat (`pcUse.ts`): it
+   * waits for their yes, at every approval level. Drawn as any computer request: "… wants to use your computer (name)".
+   */
+  // null: nobody answered, the turn ended first
+  async confirmComputer(threadId: string, name: string): Promise<boolean | null> {
+    const thread = this.ctx.s.threads.get(threadId);
+    const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
+    if (!thread || !bot || !this.runs.get(threadId)?.inflight) return null;
+    const req: PermissionRequest = {
+      id: newId('perm'), threadId, botId: bot.id, title: name, kind: 'computer', content: [], createdAt: Date.now(),
+      options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'deny', name: 'Deny', kind: 'reject_once' }],
+    };
+    const answer = await this.waitForAnswer(req, bot);
+    return answer === null ? null : answer === 'allow';
   }
 
   /** Why a tool call's command is one no level allows (protocol `neverAllowed`), if it is. */
