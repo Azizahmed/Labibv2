@@ -10,6 +10,35 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2027.101.1',
+    features: [
+      {
+        id: 'agents-use-your-computer',
+        title: 'Your agents can use the apps on your computer',
+        description: 'Turn it on in Settings › Computer use. An agent asks you first in each chat, and a Stop button stays on your screen while it works. Agents no longer use apps on the cloud computer.',
+        ar: { title: 'وكلاؤك يستخدمون تطبيقات كمبيوترك', description: 'فعّل الخيار من الإعدادات › استخدام الكمبيوتر. يستأذنك الوكيل أولا في كل محادثة، ويبقى زر الإيقاف على شاشتك أثناء عمله. ولم يعد الوكلاء يستخدمون تطبيقات على الكمبيوتر السحابي.' },
+      },
+      {
+        id: 'team-section',
+        title: 'A sidebar section for each new team',
+        description: 'When you make a team, its members go together under a section with the team’s name. Members you add later join them there.',
+        ar: { title: 'فاصل لكل فريق جديد', description: 'عند إنشاء فريق، يجتمع أعضاؤه في القائمة الجانبية تحت فاصل باسمه، وينضم إليهم من تضيفه لاحقا.' },
+      },
+      {
+        id: 'stop-all-agents',
+        title: 'Stop all agents',
+        description: 'One button ends everything your agents are doing, and no automatic work starts until you start them again. You can also set a daily limit on automatic work.',
+        ar: { title: 'إيقاف كل الوكلاء', description: 'زر واحد يوقف كل ما يعمل عليه وكلاؤك، ولا يبدأ أي عمل تلقائي حتى تعيد تشغيلهم. ويمكنك أيضا تحديد حد يومي للعمل التلقائي.' },
+      },
+      {
+        id: 'report-a-problem',
+        title: 'Report a problem from inside Labib',
+        description: 'Tell Labib’s team what happened without leaving the app. You get a number for it, and the answer comes to your email.',
+        ar: { title: 'الإبلاغ عن مشكلة من داخل لبيب', description: 'أخبر فريق لبيب بما حدث دون مغادرة التطبيق. يصلك رقم للبلاغ، ويأتيك الرد على بريدك.' },
+      },
+    ],
+  },
+  {
     version: '2026.1231.2',
     features: [
       {

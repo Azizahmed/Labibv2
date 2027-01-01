@@ -146,3 +146,16 @@ Tests 32 and 33 need the cloud computer updated and the website published first.
 | 43 | Wait until the agent says it is ready, then open it | The app opens inside Labib in the look you picked |
 | 44 | On Jadawel's page, ask for a change in the box | The open app changes while you watch |
 | 45 | Phone: open the same chat | The card shows the ideas in words, and choosing works |
+
+## 7. With version 2027.101.1 (Android 0.2.13)
+
+| Test | Do this | You should see |
+|---|---|---|
+| 46 | Settings › Computer use: turn on "Let your agents use this computer", then press Check now | It says your computer answered |
+| 47 | Ask an agent to open Notepad and write a line | It asks to use your computer. After you allow it, a bar with its name shows at the top of the screen |
+| 48 | While it works, press Stop on the bar | The agent stops and says so |
+| 49 | Ask it again in the same chat | It asks for your permission again |
+| 50 | Close Labib on the computer, then ask from the phone or the web | The agent says your computer can't be reached |
+| 51 | Ask an agent, in one message, to open a website, type in its search box and press search | The page opens at the right address, and the whole job takes far less time than before |
+| 52 | Make a new team with three agents | A section with the team's name shows in the sidebar with the three agents under it. The team's chat stays outside it |
+| 53 | On the cloud computer, open a chat and press the screen button at the top | You see your cloud computer live |

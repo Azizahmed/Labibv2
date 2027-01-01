@@ -95,7 +95,7 @@ describe('whatsNew', () => {
   describe('Labib’s notes', () => {
     it('are newest first, each a day’s first release (year.MMDD.1); a day with a second release may have a second entry', () => {
       const days = RELEASES.map((r) => {
-        expect(r.version, r.version).toMatch(/^2026\.(1[0-2])(0[1-9]|[12]\d|3[01])\.\d+$/);
+        expect(r.version, r.version).toMatch(/^20\d\d\.([1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\.\d+$/);
         const d = versionDay(r.version)!;
         return Date.UTC(d.year, d.month - 1, d.day);
       });
@@ -104,7 +104,7 @@ describe('whatsNew', () => {
       expect(RELEASES.map((r) => r.version).filter((v) => !v.endsWith('.1'))).toEqual(['2026.1231.2', '2026.1229.3', '2026.1229.2', '2026.1227.5', '2026.1227.4', '2026.1227.3', '2026.1227.2', '2026.1225.3', '2026.1225.2']);
       // from the day Labib began to the newest day of work
       expect(RELEASES.at(-1)!.version).toBe('2026.1125.1');
-      expect(RELEASES[0]!.version).toBe('2026.1231.2');
+      expect(RELEASES[0]!.version).toBe('2027.101.1');
     });
 
     it('tell someone on an earlier release of the day what the later one brought', () => {
