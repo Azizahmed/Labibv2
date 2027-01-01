@@ -167,6 +167,23 @@ describe("the chat's tabs (wave 4)", async () => {
     } finally { setLocale('en'); }
   });
 
+  it("asks before removing one of an app's accounts in the interface's language", async () => {
+    const { TRANSLATIONS, addTranslations, setLocale } = await import('@appubot/chat-core');
+    addTranslations(TRANSLATIONS);
+    const { accountName, removeAccount } = await import('../apps/appsData');
+    const asked = () => {
+      const c = { connectedAccountId: 'ca1', slug: 'gmail' } as unknown as Parameters<typeof removeAccount>[1];
+      removeAccount({ name: 'Gmail' }, c, accountName(c, 1));
+      return getState().modal as unknown as { title: string; body: string; confirmLabel: string };
+    };
+    expect(asked()).toMatchObject({ title: 'Remove Account 2?', confirmLabel: 'Remove' });
+    setLocale('ar');
+    try {
+      await vi.waitFor(() => expect(asked()).toMatchObject({ title: 'إزالة الحساب 2؟', confirmLabel: 'إزالة' }));
+      expect(asked().body).toBe('لن يصل الوكلاء إلى هذا الحساب في Gmail، وتبقى حساباتك الأخرى فيه مربوطة.');
+    } finally { setLocale('en'); }
+  });
+
   it('runs a call in the voice conversation, never in Home', async () => {
     await openConversation('b1', { call: true });
     expect(voice.startVoice).toHaveBeenCalledWith('b1', talk.id);

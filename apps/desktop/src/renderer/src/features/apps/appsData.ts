@@ -242,7 +242,7 @@ useCloud.subscribe((now, before) => {
 
 /** What an account of an app is called where they are listed: who it is, else the name it was given, else its place. */
 export function accountName(c: Pick<AppConnection, 'label' | 'alias'>, index: number): string {
-  return c.label ?? c.alias ?? `Account ${index + 1}`;
+  return c.label ?? c.alias ?? lo('labib.lo.apps.accountN', { n: index + 1 }); // LABIB: in the interface's language
 }
 
 /** Of an app with several accounts, make this one the one the bots use when they aren't told which. */
@@ -253,9 +253,10 @@ export async function makeDefault(t: Pick<AppToolkit, 'name'>, c: AppConnection)
 /** Remove one account of an app that has several; the others stay. */
 export function removeAccount(t: Pick<AppToolkit, 'name'>, c: AppConnection, name: string): void {
   confirm({
-    title: `Remove ${name}?`,
-    body: `Your bots lose access to this ${t.name} account. ${t.name}'s other accounts stay connected.`,
-    confirmLabel: 'Remove',
+    // LABIB: in the interface's language
+    title: lo('labib.lo.apps.removeTitle', { name }),
+    body: lo('labib.lo.apps.removeBody', { app: t.name }),
+    confirmLabel: lo('labib.lo.apps.remove'),
     danger: true,
     onConfirm: async () => {
       await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: lo('labib.lo.apps.removeFailed', { name }) });
