@@ -5,7 +5,7 @@
  *
  * URL switches: ?onboarding=1 (first-run setup: Accessibility, Screen Recording and notifications not given yet; add
  *               &step=welcome|agents|permissions|pair|follow|done to open a step, &perms=granted to start granted)
- *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|browser (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable; LABIB: browser, the bot's pages in the Labib browser)  ?page=apps|connected (the Connect apps popup, or its connected apps)
+ *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|computer|browser (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable; LABIB: browser, the bot's pages in the Labib browser)  ?page=apps|connected (the Connect apps popup, or its connected apps)
  *               ?settings=providers (or any Settings section)
  *               ?accounts=1|codex|opencode|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
  *               ?library=agent|health (LABIB: New agent's two ways in; Ledger as a library agent with its health notice; dev/mockLibrary.ts)
@@ -22,7 +22,7 @@
  *               ?limits=low|out|apikey|go|failed|old|loading|none (plan limits, and the rail's usage rings; dev/mockLimits.ts)
  *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)
  *               ?editor=1 (the bot's side panel open on Details, where it is set up)
- *               ?botscreens=1 (your AppuBot computer's bots with screens of their own: a bot's Computer tab opens its own)
+ *               ?botscreens=1 (your AppuBot computer's bots with screens of their own in its status; LABIB: the Computer tab shows the computer's own screen)
  *               ?characters=off|fail|worn (a computer without characters / Generate failing / Ledger wearing one)
  *               ?cloud=signed-out|no-plan|sold-out|provisioning|running|asleep|waking|on-hold|past-due|ending|scheduled|export-only|failed|suspended
  *               (AppuBot Cloud's account, dev/mockCloud.ts; &on=cloud starts on the cloud computer's bots, &catalog=0 hides the plans' prices,

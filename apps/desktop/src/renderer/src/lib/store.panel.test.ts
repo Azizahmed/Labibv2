@@ -23,7 +23,7 @@ const open = () => getState().rightOpen;
 
 describe('the side panel', () => {
   it('closes when another bot is shown, and stays closed on coming back', () => {
-    ui.openRight('files');
+    ui.openRight('computer');
     expect(open()).toBe(true);
     ui.selectBot('b');
     expect(open()).toBe(false);
@@ -60,7 +60,7 @@ describe('the side panel', () => {
     ui.openRight('threads');
     ui.selectGroup('g1');
     expect(open()).toBe(false);
-    ui.openRight('files');
+    ui.openRight('computer');
     ui.selectBot('a');
     expect(open()).toBe(false);
   });
