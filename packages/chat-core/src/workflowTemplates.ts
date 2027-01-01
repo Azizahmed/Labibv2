@@ -52,12 +52,13 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
   {
     id: 'report',
     steps: [
-      { key: 'friday', kind: 'trigger', x: 0, y: 40, fields: () => ({ trigger: { type: 'schedule', cron: '0 16 * * 5' } }) },
+      // LABIB: Thursday, the last working day here (Friday is a day off)
+      { key: 'thursday', kind: 'trigger', x: 0, y: 40, fields: () => ({ trigger: { type: 'schedule', cron: '0 16 * * 4' } }) },
       { key: 'sum', kind: 'agent', x: 448, y: 0, fields: () => ({ task: t('workflows.template.report.task') }) },
       { key: 'check', kind: 'approval', x: 912, y: 40, fields: () => ({ question: t('workflows.template.report.question') }) },
       { key: 'send', kind: 'output', x: 1360, y: 40, fields: () => ({ target: 'notify', title: t('workflows.template.report.title') }) },
     ],
-    links: join('friday', 'sum', 'check', 'send'),
+    links: join('thursday', 'sum', 'check', 'send'),
   },
   {
     id: 'price',

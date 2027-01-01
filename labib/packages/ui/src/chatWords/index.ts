@@ -66,7 +66,8 @@ const dayWord = (en: string) => (DAY_INDEX[en] !== undefined ? t(`labib.chat.day
 export function scheduleTextWords(text: string, lang: Lang = getLocale()): string {
   if (!ar(lang)) return text;
   let m: RegExpExecArray | null;
-  const time = (s: string) => iso(s, lang);
+  // the sentence is English, so its time is too ("9:00 AM"): said the Arabic way here
+  const time = (s: string) => iso(s.replace(/\s?AM$/i, ' ص').replace(/\s?PM$/i, ' م'), lang);
   if (text === 'Every minute') return t('labib.chat.sched.everyMinute');
   if ((m = /^Every (\d+) minutes$/.exec(text))) return t('labib.chat.sched.everyMinutes', { count: tn('labib.chat.n.minute', Number(m[1])) });
   if (text === 'Every hour') return t('labib.chat.sched.everyHour');

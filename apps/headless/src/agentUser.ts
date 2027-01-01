@@ -22,6 +22,7 @@ import cp from 'node:child_process';
 import fs, { lchownSync, readFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { promisify } from 'node:util';
+import { RUN_AS_ENV, type Person } from './people';
 
 export const SETPRIV = '/usr/bin/setpriv';
 
@@ -41,6 +42,49 @@ export function setprivArgs(user: string, group?: string): string[] {
 export const NET_LEASE_ENV = 'LABIB_NET_LEASE';
 
 let leaseGroup: ((key: string) => string | undefined) | undefined;
+
+/** whose program a spawn is, on a company's computer (`people.ts`): the secret's person, and the homes nobody else's program may have */
+let people: { byKey: (key: string) => Person | undefined; homes: string } | undefined;
+export function resolvePeople(p: typeof people): void {
+  people = p;
+}
+
+/**
+ * The person a spawn is for, and its options without the secret. A secret that names nobody throws, and so does a
+ * program with a person's home and no secret: it would run as someone else.
+ */
+export function personOf(options: Opts | undefined): { person?: Person; options: Opts | undefined } {
+  const env = options?.env as Record<string, string | undefined> | undefined;
+  if (!env) return { options };
+  if (!Object.prototype.hasOwnProperty.call(env, RUN_AS_ENV)) {
+    if (people && env.HOME && (env.HOME + '/').startsWith(people.homes + '/')) throw new Error('labib: this program is a person\'s and was started without saying whose, so it was not started');
+    return { options };
+  }
+  const { [RUN_AS_ENV]: key, ...rest } = env;
+  const person = key ? people?.byKey(key) : undefined;
+  if (!person) throw new Error('labib: this program names a person this computer does not know, so it was not started');
+  // the screen and its bus are the computer's shared ones: a person's agents have no part in them
+  for (const k of ['DISPLAY', 'DBUS_SESSION_BUS_ADDRESS']) delete rest[k];
+  return { person, options: { ...options, env: { ...rest, USER: person.name, LOGNAME: person.name, TMPDIR: person.tmp, XDG_RUNTIME_DIR: person.tmp } } };
+}
+
+/** a person's program leaves nothing open to the others: its files are its own unless it says so */
+const PRIVATE = ['/bin/sh', '-c', 'umask 077; exec "$@"', 'sh'];
+
+/**
+ * What the program loader and libc read before `setpriv` has dropped the core's rights: an agent names its terminals'
+ * environment (`terminal/create`), and a library it preloaded there would run as the core. They are taken out of
+ * setpriv's own environment and given back to the program by `env`, which runs after the drop.
+ */
+const LOADER = /^(?:LD_.*|GLIBC_TUNABLES|GCONV_PATH|LOCPATH|NLSPATH|MALLOC_.*|GETCONF_DIR|HOSTALIASES|LOCALDOMAIN|RES_OPTIONS|RESOLV_.*|TZDIR|NIS_PATH|BASH_ENV|ENV|BASH_FUNC_.*)$/;
+function afterDrop(options: Opts | undefined): { give: string[]; options: Opts | undefined } {
+  const env = options?.env as Record<string, string | undefined> | undefined;
+  const held = env ? Object.entries(env).filter(([k, v]) => LOADER.test(k) && v !== undefined) : [];
+  if (!env || !held.length) return { give: [], options };
+  const rest = { ...env };
+  for (const [k] of held) delete rest[k];
+  return { give: ['/usr/bin/env', ...held.map(([k, v]) => `${k}=${v}`)], options: { ...options, env: rest } };
+}
 
 /** How a lease key becomes a group (`GidPool.groupOf`); undefined: none, and every key fails its spawn. */
 export function resolveNetLeases(fn: ((key: string) => string | undefined) | undefined): void {
@@ -65,30 +109,40 @@ function refuseIds(o: Opts | undefined): void {
 }
 
 /** `file args…` (with `options.shell`, the line a shell runs) as `user`: what `spawn` / `execFile` are called with instead */
-export function asUser(user: string, file: string, args: readonly string[], opts?: Opts): { file: string; args: string[]; options: Opts | undefined } {
+export function asUser(shared: string, file: string, args: readonly string[], opts?: Opts): { file: string; args: string[]; options: Opts | undefined } {
   refuseIds(opts);
-  const { group, options } = sessionGroup(opts);
+  const who = personOf(opts);
+  const user = who.person?.name ?? shared;
+  const { group, options: held } = sessionGroup(who.options);
+  const { give, options } = afterDrop(held);
+  const own = [...give, ...(who.person ? PRIVATE : [])];
   if (options?.shell) {
     const shell = typeof options.shell === 'string' ? options.shell : '/bin/sh';
-    return { file: SETPRIV, args: [...setprivArgs(user, group), shell, '-c', [file, ...args].join(' ')], options: { ...options, shell: false } };
+    return { file: SETPRIV, args: [...setprivArgs(user, group), ...own, shell, '-c', [file, ...args].join(' ')], options: { ...options, shell: false } };
   }
-  return { file: SETPRIV, args: [...setprivArgs(user, group), file, ...args], options };
+  return { file: SETPRIV, args: [...setprivArgs(user, group), ...own, file, ...args], options };
 }
 
 /** `exec`'s command line as `user`, through the shell `exec` would use */
-export function shellAsUser(user: string, command: string, opts?: Opts): { file: string; args: string[]; options: Opts } {
+export function shellAsUser(shared: string, command: string, opts?: Opts): { file: string; args: string[]; options: Opts } {
   refuseIds(opts);
-  const { group, options } = sessionGroup(opts);
+  const who = personOf(opts);
+  const user = who.person?.name ?? shared;
+  const { group, options: held } = sessionGroup(who.options);
+  const { give, options } = afterDrop(held);
   const shell = typeof options?.shell === 'string' ? options.shell : '/bin/sh';
   const { shell: _drop, ...rest } = options ?? {};
-  return { file: SETPRIV, args: [...setprivArgs(user, group), shell, '-c', command], options: rest };
+  return { file: SETPRIV, args: [...setprivArgs(user, group), ...give, ...(who.person ? PRIVATE : []), shell, '-c', command], options: rest };
 }
 
 /** `fork`'s options as `user`: setpriv runs node (`execPath`), which runs the module; the IPC channel passes through */
-export function forkAsUser(user: string, opts: Opts | undefined, nodePath: string, execArgv: string[]): Opts {
+export function forkAsUser(shared: string, opts: Opts | undefined, nodePath: string, execArgv: string[]): Opts {
   refuseIds(opts);
-  const { group, options } = sessionGroup(opts);
-  return { ...options, execPath: SETPRIV, execArgv: [...setprivArgs(user, group), options?.execPath ?? nodePath, ...(options?.execArgv ?? execArgv)] };
+  const who = personOf(opts);
+  const user = who.person?.name ?? shared;
+  const { group, options: held } = sessionGroup(who.options);
+  const { give, options } = afterDrop(held);
+  return { ...options, execPath: SETPRIV, execArgv: [...setprivArgs(user, group), ...give, ...(who.person ? PRIVATE : []), options?.execPath ?? nodePath, ...(options?.execArgv ?? execArgv)] };
 }
 
 /** `[args, options, callback]` from a call to execFile / spawn, whose args and options may each be left out */

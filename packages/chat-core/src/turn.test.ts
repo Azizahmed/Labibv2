@@ -24,6 +24,10 @@ describe('turn header', () => {
     expect(formatTurnHeaderLabel(turnHeader(msg('complete', 90_000), 1_000 + 64_000))).toBe('Worked for 1m 4s');
     expect(formatTurnHeaderLabel(turnHeader(msg('complete', 0), 0))).toBe('Details');
     expect(formatTurnHeaderLabel(turnHeader(msg('cancelled', 0), 0))).toBe('Stopped');
+    // LABIB: the wait for the person isn't work: 30 s in all, 20 of them on a question answered, then on one never answered
+    const asked = (askedAt: number, answeredAt?: number) => ({ type: 'question' as const, questionId: 'q', question: '?', options: [], askedAt, ...(answeredAt ? { answeredAt } : {}) });
+    expect(formatTurnHeaderLabel(turnHeader({ ...msg('complete', 30_000), parts: [asked(6_000, 26_000)] }))).toBe('Worked for 10s');
+    expect(formatTurnHeaderLabel(turnHeader({ ...msg('complete', 30_000), parts: [asked(6_000, 26_000), asked(11_000)] }))).toBe('Worked for 5.0s');
   });
 });
 
@@ -135,6 +139,18 @@ describe('answers-only live turn', () => {
     expect(liveAnswerParts(parts)).toEqual([{ part: q, index: 4 }]);
     // settled: the question stays, the plan and the work go, the reply reads
     expect(answerOnly(layoutTurn(parts)).map((x) => x.index)).toEqual([4, 5]);
+  });
+});
+
+describe('the reply as it is written (answers view)', () => {
+  const long = 'word '.repeat(40);
+  const live = (parts: Part[]) => liveAnswerParts(parts).map((x) => x.index);
+  it('shows once it is longer than a line before a step, and only what comes after the last step', () => {
+    expect(live([thought('hm'), text('Let me check the file first.')])).toEqual([]);
+    expect(live([text(long), tool('t1'), text(long)])).toEqual([2]);
+    expect(live([tool('t1'), text(long)])).toEqual([1]);
+    // it goes on working: what it said was along the way
+    expect(live([text(long), tool('t1')])).toEqual([]);
   });
 });
 

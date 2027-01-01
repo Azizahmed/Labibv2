@@ -4,6 +4,7 @@
  * with the app's popover and menu (`TasksKit`), so the fonts, colours, corners and shadows are every other picker's, in
  * light and dark. In Arabic they open toward the reading side, the grid runs from the right, and the arrow keys follow.
  */
+import { personName, type TaskTeam } from './people';
 import { t } from '@appubot/chat-core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Bot, Task, TaskPriority, TaskStatus } from '@appubot/protocol';
@@ -226,10 +227,12 @@ export function PriorityMenu({ priority, kit, onPick, children }: { priority: Ta
 }
 
 /** the Assignee cell: who it is for, opening a menu of the person and the bots */
-export function AssigneeMenu({ task, bots, kit, onPick, children }: { task: Task; bots: readonly Bot[]; kit: TasksKit; onPick: (who: Task['assignee']) => void; children: ReactNode }) {
+export function AssigneeMenu({ task, bots, kit, team = null, onPick, children }: { task: Task; bots: readonly Bot[]; kit: TasksKit; team?: TaskTeam; onPick: (who: Task['assignee']) => void; children: ReactNode }) {
   const lang = useLang();
   const person = task.assignee.kind === 'person' ? task.assignee : { kind: 'person' as const };
   const mine = task.assignee.kind === 'person';
+  // on a team's computer, everyone on the team by name, the person at this window first
+  const people = team ? [...team.people].sort((a, b) => Number(b.id === team.me) - Number(a.id === team.me)) : [];
   return (
     <kit.Menu
       align={alignFor(lang)} className="lb-tasks-menu" anchorClassName="lb-tasks-menuanchor"
@@ -237,13 +240,23 @@ export function AssigneeMenu({ task, bots, kit, onPick, children }: { task: Task
         <button type="button" className="lb-tasks-picker lb-tasks-pickbtn" aria-label={t('labib.tasks.col.assignee')} {...props}>{children}</button>
       )}
       items={[
-        {
+        ...people.map((p) => {
+          const on = mine && task.assignee.id === p.id;
+          return {
+            label: personName(p.id, team),
+            leading: <span className="lb-tasks-person lb-tasks-person-sm"><User size={12} /></span>,
+            current: on,
+            hint: on ? <Check size={14} /> : undefined,
+            onSelect: () => { if (!on) onPick({ kind: 'person', id: p.id }); },
+          };
+        }),
+        ...(people.length ? [] : [{
           label: person.id ? t('labib.tasks.member') : t('labib.tasks.me'),
           leading: <span className="lb-tasks-person lb-tasks-person-sm"><User size={12} /></span>,
           current: mine,
           hint: mine ? <Check size={14} /> : undefined,
           onSelect: () => { if (!mine) onPick({ kind: 'person', ...(person.id ? { id: person.id } : {}) }); },
-        },
+        }]),
         ...bots.map((b) => {
           const on = task.assignee.kind === 'bot' && task.assignee.id === b.id;
           return {

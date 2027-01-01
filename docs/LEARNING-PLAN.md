@@ -86,7 +86,7 @@ This comes first, because without a "before" there is no way to tell whether the
 Prompt changes in `services/bots.ts`, in English and Arabic.
 
 - **First chat** (`renderIntroPrompt`): the first question asks what result the person wants and how they will know it went well. If they aren't sure, the agent offers to interview them, one question at a time. It ends by asking what it hasn't been told yet. At most 5 questions in all.
-- **Restate first:** before a big job, or after a long spoken message, the agent says the goal and plan in its own words, lists what it doesn't know, and asks **Go** or **Change** with `ask_user`.
+- **Restate first:** before a big job, or after a long spoken message, the agent says the goal and plan in its own words, lists what it doesn't know, and asks **Go** or **Change** with `ask_user`. *Changed 2027-01-01 after the hands-on review: an agent now starts at once and marks its guesses; this question is only for a very big job that could go two ways.*
 - **When it doesn't:** short clear requests, routines and workflows (nobody is there to answer), and a goal the person has just allowed.
 - **Try it** on 10 real requests, 5 small and 5 big. Asking before a small one counts as a failure.
 

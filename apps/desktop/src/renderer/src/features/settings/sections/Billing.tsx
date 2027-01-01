@@ -288,7 +288,7 @@ function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccoun
   const blocked = tv && choice.members < used ? t('labib.acct.chooser.blocked', { people: peopleWords(used), team: tv.team.name }) : undefined;
 
   const pick = async (c: PaywallCard, interval: CloudInterval, members: number) => {
-    if (chooser.kind === 'new-team' || !current) { setAsking(c.id); await buyCloud(c.id, interval, members); setAsking(null); return; }
+    if (chooser.kind === 'new-team' || !current) { setAsking(c.id); await buyCloud(c.id, interval, choice.kind === 'work' ? members : undefined, choice.company.trim()); setAsking(null); return; }
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
     const team = tv?.team.id;
     const order = (team ? view.catalog?.work?.plans : view.catalog?.plans)?.map((p) => p.id) ?? [];
@@ -355,7 +355,7 @@ export function BillingSection() {
   };
   const buy = async (c: PaywallCard, interval: CloudInterval, members: number) => {
     setBuying(c.id);
-    await buyCloud(c.id, interval, choice.kind === 'work' ? members : undefined);
+    await buyCloud(c.id, interval, choice.kind === 'work' ? members : undefined, choice.company.trim());
     setBuying(null);
   };
   const yearly = async () => {

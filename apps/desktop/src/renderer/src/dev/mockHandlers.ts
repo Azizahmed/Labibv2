@@ -315,7 +315,17 @@ export function createHandlers(g: MockGateway): Handlers {
     // LABIB: the preview's dashboards, kept and changed (dev/mockDashboard.ts; feedback 2026-12-29 #5)
     ...createDashboardHandlers(g, (boardId) => dropShare((x) => x.boardId === boardId)),
     'search.messages': () => ({ hits: [], indexing: false }),
-    'files.library': () => ({ items: [], total: 0, indexing: false }),
+    // LABIB: the files shared in the sample chats, by name (the search's Files)
+    'files.library': (p) => {
+      const q = p.query?.toLowerCase() ?? '';
+      const items = Object.values(g.messages).flat().flatMap((m) => m.parts.flatMap((x, part) => {
+        if (x.type !== 'file' || (q && !x.file.name.toLowerCase().includes(q))) return [];
+        const botId = g.db.threads.find((th) => th.id === m.threadId)?.botId;
+        const mime = x.file.mimeType;
+        return botId ? [{ key: `${m.id}:${part}`, threadId: m.threadId, botId, messageId: m.id, part, from: m.role === 'user' ? 'you' as const : 'bot' as const, kind: mime.startsWith('image/') ? 'image' as const : 'file' as const, createdAt: m.createdAt, file: x.file }] : [];
+      }));
+      return { items: items.slice(0, p.limit ?? 60), total: items.length, indexing: false };
+    },
     'files.libraryPlaces': () => ({ total: 0, recent: 0, shared: 0, bots: [], workflows: [], indexing: false }),
     'files.picture': () => { throw new Error('Not available in mock'); },
     'files.delete': () => ({ deleted: [], failed: [] }),

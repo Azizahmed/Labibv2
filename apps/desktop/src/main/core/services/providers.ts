@@ -742,7 +742,8 @@ export class ProvidersService {
    * Add a profile of `of` as an agent of its own (`<of>@<slug>`): `home` is a config folder that already exists (a
    * found one keeps its source); without one AppuBot makes `<dataDir>/profiles/<of>/<slug>`, to log in to.
    */
-  async addProfile(p: MethodParams<'providers.addProfile'>): Promise<Provider> {
+  // LABIB: `scope`: whose it is on a company's computer: its folder goes in their home, which only they can open
+  async addProfile(p: MethodParams<'providers.addProfile'>, scope = ''): Promise<Provider> {
     // a built-in, or an agent added from the ACP registry (Antigravity)
     const builtin = this.ctx.runtime.getProviders().find((x) => x.id === p.of && !x.profile);
     if (!builtin || !PROFILE_HOME_ENV[p.of]) throw new RpcError('invalid_params', 'Only Claude Code, Codex, OpenCode and Google Antigravity can have profiles');
@@ -763,7 +764,8 @@ export class ProvidersService {
       source = findProfiles(this.homeDir()).find((f) => real(f.home) === real(home))?.source ?? 'folder';
     } else {
       // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
-      home = join(agentDirOf(this.ctx.paths), 'profiles', p.of, slug);
+      const mine = scope && this.ctx.deps.people ? this.ctx.s.logins.homeOf(scope) : undefined;
+      home = mine ? join(mine, '.labib-profiles', p.of, slug) : join(agentDirOf(this.ctx.paths), 'profiles', p.of, slug);
       mkdirSync(home, { recursive: true, mode: 0o700 });
       this.ctx.deps.agentOwn?.(home);
       source = 'appubot';

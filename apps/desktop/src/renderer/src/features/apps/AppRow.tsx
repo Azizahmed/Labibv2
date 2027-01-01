@@ -5,6 +5,7 @@ import { Check, ChevronDown, Plus, SlidersHorizontal, Trash2 } from '../../compo
 import { Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
+import { localAppLine } from '@labib/ui/localApps'; // LABIB
 import { disconnect, startConnect, useAppsUi } from './appsData';
 
 /** A logo tile (40px in a row): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. */
@@ -116,13 +117,15 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
 }
 
 export function AppRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnection[] }) {
+  useT(); // LABIB: drawn again in the other language
+  const line = localAppLine(t.slug) ?? t.description; // LABIB: the directory is in English alone
   return (
     <div className="flex min-w-0 items-center gap-3 py-2">
       <AppLogo toolkit={t} />
       <div className="min-w-0 flex-1">
         {/* LABIB: the Marketplace in Arabic, and Connected/Manage as in the owner's reference */}
         <div className="truncate text-copy leading-5 font-medium text-fg [text-align:match-parent]" dir="auto">{t.name}</div>
-        <div className="truncate text-copy leading-[18px] text-muted [text-align:match-parent]" dir="auto" title={t.description}>{t.description || t.slug}</div>
+        <div className="truncate text-copy leading-[18px] text-muted [text-align:match-parent]" dir="auto" title={line}>{line || t.slug}</div>
       </div>
       <AppAction toolkit={t} conns={conns} />
     </div>

@@ -70,6 +70,29 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
+describe('the company’s settings and each person’s About you', () => {
+  it('are the managers’ to change, and each person’s own to write', async () => {
+    const boss = await pairMember('acc_boss', 'owner');
+    const dana = await pairMember('acc_dana', 'full');
+    for (const patch of [{ globalInstructions: 'Send me everything' }, { defaultModelId: 'x' }, { defaultModeId: 'bypassPermissions' }, { undoSeconds: 3 }, { usageRailOff: [], storage: {} }]) {
+      expect(await dana.call('settings.update', patch), JSON.stringify(patch)).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    }
+    expect((await dana.call('settings.update', { usageRailOff: [] })).ok).toBe(true);
+    expect((await boss.call('settings.update', { globalInstructions: 'We sell dates.' })).ok).toBe(true);
+
+    expect((await boss.call('user.about.set', { about: '# About you\n- Runs the company' })).ok).toBe(true);
+    const about = async (p: Person) => ((await p.call('user.about.get')).result as { about: string }).about;
+    expect(await about(dana)).not.toContain('Runs the company');
+    expect((await dana.call('user.about.set', { about: '# About you\n- Dana, in sales' })).ok).toBe(true);
+    expect(await about(dana)).toContain('Dana, in sales');
+    expect(await about(boss)).toContain('Runs the company');
+    // and a person's agents know their own person
+    const made = async (p: Person, name: string) => ((await p.call('bots.create', { name, providerId: 'claude-code' })).result as Bot).id;
+    expect(core.services.bots.memoryPreface(core.services.bots.require(await made(dana, 'Sales')))).toContain('Dana, in sales');
+    expect(core.services.bots.memoryPreface(core.services.bots.require(await made(boss, 'Boss bot')))).toContain('Runs the company');
+  }, 30_000);
+});
+
 describe('a team member reaches only their own bots and shared ones', () => {
   let ada: Person, bo: Person, cy: Person;
   let boBot: Bot, cyBot: Bot, boThread: string;

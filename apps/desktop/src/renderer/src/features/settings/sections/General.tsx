@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type PowerStatus, type Settings, offersFastMode } from '@appubot/protocol';
+import { type PowerStatus, type Settings, modelDisplayName /* LABIB */, offersFastMode } from '@appubot/protocol';
 import { Button, Select, Switch } from '../../../components/ui';
 import { call } from '../../../lib/actions';
 import { getState, macSettingsOf, setState, useStore } from '../../../lib/store';
@@ -7,12 +7,14 @@ import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { IS_MAC, PLATFORM } from '../../../lib/platform'; // LABIB: THIS_MACHINE said by settingsWords' here()
 import { LOCALES, localeInfo, machineParams, setLanguage, systemLocale, useLanguageSetting, useT, type LanguageSetting } from '../../../lib/i18n';
 import { ModelPicker } from '../../providers/ModelPicker';
+import { useChoices } from '../../providers/useChoices'; // LABIB
 import { PermissionPicker } from '../../providers/PermissionPicker';
 import { keepAwakeTitle, openAtLoginTitle } from '../nav';
 import { useNotificationAccess } from '../../notifications/access';
 import { SectionLoading, SettingRow, SettingsGroup, SettingsSegmented, updateSettings } from './shared';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { useThisComputer } from '../../cloud/thisComputer';
+import { useTeamMember } from '../../cloud/teamMember'; // LABIB
 import { here, st } from '../settingsWords'; // LABIB: the lid's error in the interface's language (العربية 6)
 // LABIB: resting when idle (labib/packages/hibernate), this computer's own setting, drawn with these settings parts
 import { RestGroup } from '@labib/ui/RestSetting';
@@ -123,6 +125,9 @@ export function GeneralSection() {
   const providers = useStore((s) => s.providers); // LABIB: the Full access warning names the default engine
   const lacks = useCloudLacks();
   const computer = useThisComputer();
+  const member = useTeamMember(); // LABIB: what new agents of a company start with, and stopping them all, are its managers'
+  const models = useChoices(settings?.defaultProviderId ?? '', !member).models; // LABIB
+  const modelGone = !!settings?.defaultModelId && models.length > 0 && !models.some((m) => m.id.toLowerCase() === settings.defaultModelId.toLowerCase());
   if (!settings) return <SectionLoading />;
 
   return (
@@ -138,8 +143,9 @@ export function GeneralSection() {
         </SettingRow>
       </SettingsGroup> : null}
 
-      <SettingsGroup title={t('general.agents')}>
-        <SettingRow title={t('general.model')} description={t('general.model.desc')} controlClassName={AGENT_CONTROL}>
+      {member ? <SettingsGroup title={t('general.agents')}><RecordSettingRow /></SettingsGroup> : <SettingsGroup title={t('general.agents')}>
+        {/* LABIB: a default its engine no longer has says so here, before another answers in its place */}
+        <SettingRow title={t('general.model')} description={modelGone ? <span className="text-warning">{t('labib.app.settings.modelGone', { model: modelDisplayName(settings.defaultModelId) })}</span> : t('general.model.desc')} controlClassName={AGENT_CONTROL}>
           <ModelPicker
             context="defaults"
             label={t('general.model')}
@@ -182,12 +188,12 @@ export function GeneralSection() {
         {/* LABIB: how long a bot's outward actions wait with Undo, the computer's own, and the ones that ended (labib/packages/outward) */}
         <UndoSettingRow kit={{ SettingRow, Select }} seconds={settings.undoSeconds ?? 8} onChange={(undoSeconds) => void updateSettings({ undoSeconds })} />
         <RecordSettingRow />
-      </SettingsGroup>
+      </SettingsGroup>}
 
       {/* the cloud computer never sleeps on its own terms: no power or lid settings there */}
       {lacks.power ? null : <PowerGroup settings={settings} />}
 
-      <NotificationsGroup settings={settings} />
+      <NotificationsGroup settings={settings} member={member} />
 
       {/* opening at login is this app's own, also with an AppuBot computer on screen (it used to be hidden there,
           so someone who works only in the cloud couldn't change it) */}
@@ -199,7 +205,7 @@ export function GeneralSection() {
   );
 }
 
-function NotificationsGroup({ settings }: { settings: Settings }) {
+function NotificationsGroup({ settings, member }: { settings: Settings; member: boolean }) {
   const t = useT();
   const access = useNotificationAccess();
   // desktop notifications are this Mac's own switch, whichever computer is on screen: a remote computer shows none of
@@ -226,13 +232,14 @@ function NotificationsGroup({ settings }: { settings: Settings }) {
           onChange={setDesktop}
         />
       </SettingRow>}
-      <SettingRow title={t('general.phoneNotifications')} description={t('general.phoneNotifications.desc')}>
+      {/* LABIB: every phone of the company's: not one employee's to switch */}
+      {member ? null : <SettingRow title={t('general.phoneNotifications')} description={t('general.phoneNotifications.desc')}>
         <Switch
           label={t('general.phoneNotifications')}
           checked={settings.notifications.mobile}
           onChange={(mobile) => void updateSettings({ notifications: { ...settings.notifications, mobile } })}
         />
-      </SettingRow>
+      </SettingRow>}
     </SettingsGroup>
   );
 }

@@ -429,7 +429,9 @@ export default {
   'shared.step.moving': 'ينقل {names}',
   'shared.step.movingFile': 'ينقل ملفا',
   'shared.step.searchingFiles': 'يبحث في الملفات',
-  'shared.step.runningCommand': 'يشغّل أمرا',
+  'shared.step.runningCommand': 'ينفّذ خطوة على الكمبيوتر', // LABIB: everyday words
+  'shared.step.workingOn': 'يعمل على {name}', // LABIB
+  'shared.step.gettingTool': 'يجهّز أداة يحتاجها', // LABIB
   'shared.step.searchingWebFor': 'يبحث في الويب عن «{query}»',
   'shared.step.searchingWeb': 'يبحث في الويب',
   'shared.step.usingComputer': 'يستخدم الكمبيوتر',

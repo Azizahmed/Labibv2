@@ -130,15 +130,17 @@ export async function signOutOfCloud(): Promise<void> {
  * would be a second tab); the return link (`appubot://cloud/checkout-done`) reads the view
  * again. A Work plan takes the team's size (`members`): the buyer becomes the team's first admin.
  */
-export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, members?: number): Promise<void> {
+// LABIB: `company` names the team of a Work plan; what was picked is kept in case the payment doesn't go through (`keptChoice`)
+export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, members?: number, company?: string): Promise<void> {
+  keepChoice({ kind: members ? 'work' : 'personal', interval, ...(members ? { members } : {}), ...(company ? { company } : {}) });
   // signed out: sign in first, and the checkout opens once the sign-in lands (see `afterSignIn`)
   if (!useCloud.getState().view?.signedIn) {
-    buyAfterSignIn = { plan, interval, members, until: Date.now() + BUY_AFTER_SIGN_IN_MS };
+    buyAfterSignIn = { plan, interval, members, company, until: Date.now() + BUY_AFTER_SIGN_IN_MS };
     await signInToCloud();
     return;
   }
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-  const r = await act('checkout', tr('labib.cloud.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}) }));
+  const r = await act('checkout', tr('labib.cloud.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}), ...(members && company ? { teamName: company } : {}) }));
   if (!r) return;
   // LABIB: the web version goes to the payment page in this tab (a new one would be blocked after the wait) and comes back to /app
   if (IS_WEB) location.assign(r.checkoutUrl);
@@ -158,7 +160,7 @@ export async function buyExtra(extra: CloudExtra): Promise<boolean> {
 
 /** a plan picked while signed out waits this long for the browser sign-in to come back */
 const BUY_AFTER_SIGN_IN_MS = 15 * 60_000;
-let buyAfterSignIn: { plan: CloudPlanId; interval: CloudInterval; members?: number; until: number } | null = null;
+let buyAfterSignIn: { plan: CloudPlanId; interval: CloudInterval; members?: number; company?: string; until: number } | null = null;
 
 // the sign-in a plan pick started came back: open that plan's checkout, unless the account already has a plan of its own
 useCloud.subscribe((st, before) => {
@@ -166,7 +168,7 @@ useCloud.subscribe((st, before) => {
   const pick = buyAfterSignIn;
   buyAfterSignIn = null;
   if (Date.now() > pick.until || hasPersonalPlan(st.view)) return;
-  void buyCloud(pick.plan, pick.interval, pick.members);
+  void buyCloud(pick.plan, pick.interval, pick.members, pick.company);
 });
 
 /** What a plan change would do (the charge now, when it applies, the computer's size; a team's seats). */
@@ -415,4 +417,23 @@ export async function declineInvite(inviteId: string): Promise<void> {
 export const fixStart: { kind?: CloudRepairKind } = {};
 
 /** Where the paywall opens (Personal or Work, the interval, the team's size); the dev mock sets it from the URL. */
-export const paywallStart: { kind?: 'personal' | 'work'; members?: number; interval?: CloudInterval } = {};
+export interface PaywallStart { kind?: 'personal' | 'work'; members?: number; interval?: CloudInterval; /** LABIB */ company?: string }
+export const paywallStart: PaywallStart = {};
+
+/**
+ * LABIB: what was picked on the plan cards, kept for this tab: the payment page is another site, and coming back from a
+ * refused card the cards showed a person's plan again, with the company's size gone (the hands-on review, #13).
+ */
+const CHOICE_KEY = 'labib:plan-choice';
+function keepChoice(c: PaywallStart): void {
+  try { sessionStorage.setItem(CHOICE_KEY, JSON.stringify(c)); } catch { /* not kept: picked again */ }
+}
+export function keptChoice(): PaywallStart {
+  try {
+    const c = JSON.parse(sessionStorage.getItem(CHOICE_KEY) ?? '{}') as PaywallStart;
+    return {
+      ...(c.kind === 'work' || c.kind === 'personal' ? { kind: c.kind } : {}), ...(c.interval === 'yearly' || c.interval === 'monthly' ? { interval: c.interval } : {}),
+      ...(typeof c.members === 'number' && Number.isFinite(c.members) ? { members: c.members } : {}), ...(typeof c.company === 'string' ? { company: c.company.slice(0, 60) } : {}),
+    };
+  } catch { return {}; }
+}

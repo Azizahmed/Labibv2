@@ -70,11 +70,11 @@ test('each paid plan says its photos a month, as the owner decided: 100, 200, 40
   assert.equal(tn('en', 'plan.photos', 200), '200 photos a month');
 });
 
-test('each paid plan builds on the one before it, and the team names run فريق، مؤسسة، شركة', () => {
+test('each paid plan builds on the one before it, and the company plans are named by size in Arabic', () => {
   assert.deepEqual(BEFORE, { starter: 'free', pro: 'starter', max: 'pro', ultra: 'max', team: null, business: 'team', scale: 'business' });
   assert.equal(t('en', 'plan.everything', { plan: t('en', 'plan.starter') }), 'Everything in Starter, plus');
   assert.equal(t('ar', 'plan.everything', { plan: t('ar', 'plan.max') }), 'كل ما في «متقدم»، ومعه');
-  assert.deepEqual((['team', 'business', 'scale'] as const).map((id) => [t('en', `plan.${id}`), t('ar', `plan.${id}`)]), [['Team', 'فريق'], ['Business', 'مؤسسة'], ['Scale', 'شركة']]);
+  assert.deepEqual((['team', 'business', 'scale'] as const).map((id) => [t('en', `plan.${id}`), t('ar', `plan.${id}`)]), [['Team', 'شركة صغيرة'], ['Business', 'شركة متوسطة'], ['Scale', 'شركة كبيرة']]);
   assert.deepEqual([t('en', 'plan.ultra'), t('ar', 'plan.ultra')], ['Ultra', 'قصوى']);
 });
 

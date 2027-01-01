@@ -29,7 +29,7 @@ import { FormCard } from './FormCard';
 import { ReactionChip } from './Reactions';
 import { MessageActions } from './MessageActions';
 import { usePlaceWords } from './PlaceBar'; // LABIB
-import { botWaits } from '@appubot/chat-core'; // LABIB
+import { botWaits, waitedMs } from '@appubot/chat-core'; // LABIB
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
   capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
@@ -497,7 +497,7 @@ function TurnHead({ msg, ctx, head, live, endAt, trail }: { msg: Message; ctx: C
   const tools = useMemo(() => L.work.filter((x) => x.part.type === 'tool_call').length, [L.work]);
   const steps = !live && !trail && L.hasWork;
   const asks = useStore((s) => live && s.threads.find((x) => x.id === msg.threadId)?.status === 'waiting');
-  const meta = live || trail ? undefined : replyMetaWords(turnHeader(msg, endAt), endAt - msg.createdAt, tools);
+  const meta = live || trail ? undefined : replyMetaWords(turnHeader(msg, endAt), endAt - msg.createdAt - waitedMs(msg, endAt) /* LABIB */, tools);
   // a reply in a run, with nothing it ran: no line at all, like the reference's plain replies
   if (!head && !steps) return null;
   return (

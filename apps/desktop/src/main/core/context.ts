@@ -389,7 +389,7 @@ export interface TasksHost {
   syncSet(p: MethodParams<'tasks.sync.set'>, who: TaskCaller): Promise<MethodResult<'tasks.sync.set'>>;
 }
 /** LABIB: who calls `tasks.*`, as the core knows it */
-export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; member?: string; agent?: { botId: string; threadId: string } }
+export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; member?: string; /** the computer's own account on a team's computer */ account?: boolean; agent?: { botId: string; threadId: string } }
 // LABIB: Notes (labib/packages/notes), given by the app (`CoreDeps.notes`): the person's notes in this workspace's data
 // folder, and who may see and change which (the caller's role, team member, bot id and the turn's origin, `who`, the
 // same caller as My tasks'). Absent (tests, an app that gave none): `notes.*` answers `unavailable`.
@@ -583,6 +583,18 @@ export interface CoreDeps {
    * mode that leaves others out) to that user. Absent elsewhere.
    */
   agentOwn?: (path: string) => void;
+  /**
+   * LABIB: a company's computer (apps/headless/src/people.ts): each person's agents, their folders and their home are a
+   * system user's of their own, so no colleague's agent can open them. Absent elsewhere.
+   */
+  people?: {
+    /** added to the environment of a program started for a person (`LoginEnv.personEnv`) */
+    env(scope: string): Record<string, string>;
+    /** the folder and all in it is that person's alone */
+    keep(dir: string, scope: string): boolean;
+    /** whether that person could read (or write) it themselves */
+    may(scope: string, path: string, write?: boolean): boolean;
+  };
   /** override Composio's MCP and sign-in (tests) */
   composioConnect?: () => ComposioConnect;
   /** where Photon (a bot's iMessage) answers; tests point it at a stand-in */

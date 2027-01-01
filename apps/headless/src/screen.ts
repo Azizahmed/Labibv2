@@ -2,7 +2,8 @@
  * The screen in high definition: voxl (H.264 over WebSocket, decoded in the viewer with WebCodecs) served through the
  * gateway's public port under `/screen/`, behind a signed link (docs/PLAN.md, phase 6.3).
  *
- * voxl listens on 127.0.0.1 only (labib-computer starts it with its own sign-in off: this proxy is its only door). Its
+ * voxl listens on 127.0.0.1 only and asks for a key (`labib-computer` makes a new one at every start, in a file this core
+ * alone is given), which this proxy adds: on a company's computer the other people's agents reach 127.0.0.1 too. Its
  * page uses relative addresses and carries its query string to its socket and worker, so a link
  * `https://<computer>/screen/?token=<signed>` works whole: the page, `client.js`, `worker.js?token=…` and `ws?token=…`
  * all come back through here. Static files that drop the query (the font, the icon) are let in by a cookie the first
@@ -11,6 +12,7 @@
  * voxl answers only for its own host names and origins: the proxy speaks to it as `127.0.0.1:<port>` and rewrites the
  * `Host` and `Origin` headers, so voxl needs no allow-list of the computer's public name.
  */
+import { readFileSync } from 'node:fs';
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import { connect as netConnect } from 'node:net';
 import type { Duplex } from 'node:stream';
@@ -26,6 +28,8 @@ const HOP = new Set(['connection', 'keep-alive', 'proxy-connection', 'transfer-e
 export interface ScreenProxyOptions {
   /** voxl's port on 127.0.0.1 */
   port: number;
+  /** the file with the key voxl asks for, read at each use (a restarted screen has a new one); none: it asks for none */
+  keyFile?: string;
   /** whether a signed screen token is good now */
   valid(token: string | null): boolean;
   log: Logger;
@@ -60,11 +64,19 @@ function admitted(req: IncomingMessage, url: URL, valid: (t: string | null) => b
 /** the path voxl sees: the prefix taken off, the query kept */
 const upstreamPath = (url: URL): string => (url.pathname.slice(SCREEN_PREFIX.length) || '/') + url.search;
 
-function passHeaders(req: IncomingMessage, port: number): Record<string, string | string[]> {
+/** voxl's own sign-in, which the viewer never sees */
+function screenKey(file: string | undefined): string | undefined {
+  if (!file) return undefined;
+  try { return `Basic ${Buffer.from(`labib:${readFileSync(file, 'utf8').trim()}`).toString('base64')}`; } catch { return undefined; }
+}
+
+function passHeaders(req: IncomingMessage, port: number, keyFile?: string): Record<string, string | string[]> {
   const out: Record<string, string | string[]> = {};
   for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !HOP.has(k)) out[k] = v;
   out.host = `127.0.0.1:${port}`;
   if (req.headers.origin) out.origin = `http://127.0.0.1:${port}`;
+  const key = screenKey(keyFile);
+  if (key) out.authorization = key;
   return out;
 }
 
@@ -86,7 +98,7 @@ export function screenProxy(o: ScreenProxyOptions): ScreenProxy {
         res.end('This screen link has expired. Open the computer again from Labib.');
         return true;
       }
-      const up = httpRequest({ host: '127.0.0.1', port: o.port, method: req.method, path: upstreamPath(url), headers: passHeaders(req, o.port) }, (ur) => {
+      const up = httpRequest({ host: '127.0.0.1', port: o.port, method: req.method, path: upstreamPath(url), headers: passHeaders(req, o.port, o.keyFile) }, (ur) => {
         const headers: Record<string, string | string[]> = {};
         for (const [k, v] of Object.entries(ur.headers)) if (v !== undefined && k !== 'connection' && k !== 'keep-alive') headers[k] = v;
         if (who.fromQuery) {
@@ -123,7 +135,7 @@ export function screenProxy(o: ScreenProxyOptions): ScreenProxy {
       const up = netConnect(o.port, '127.0.0.1', () => {
         // the upgrade request again, to voxl: its path without the prefix, its own host and origin, the client's
         // WebSocket headers as they came (key, version, protocols, extensions)
-        const headers = passHeaders(req, o.port);
+        const headers = passHeaders(req, o.port, o.keyFile);
         const lines = [`${req.method ?? 'GET'} ${upstreamPath(url)} HTTP/1.1`, 'Connection: Upgrade', `Upgrade: ${req.headers.upgrade ?? 'websocket'}`];
         for (const [k, v] of Object.entries(headers)) for (const one of Array.isArray(v) ? v : [v]) lines.push(`${k}: ${one}`);
         up.write(`${lines.join('\r\n')}\r\n\r\n`);

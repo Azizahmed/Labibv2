@@ -7,6 +7,7 @@ import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
 import { COMPUTER_USE, IS_MAC } from '../../lib/platform';
 import { machineParams, t } from '../../lib/i18n';
+import { activeComputer } from '../../lib/gateway'; // LABIB
 import { iso } from '@labib/ui/appWords'; // LABIB: a name kept whole in right to left
 import { HEARING_TITLE, SPOKEN_LANGUAGE_TITLE, SPOKEN_REPLIES_TITLE } from '@labib/ui/voiceSpeech'; // LABIB
 
@@ -77,12 +78,16 @@ export const BACKUPS_SAVED_TITLE = 'Saved backups';
 export const API_KEYS_TITLE = 'Bot API keys';
 export const API_MCP_TITLE = 'MCP Server';
 
+/** LABIB: pages about the computer on screen, wherever it is */
+const OF_THE_COMPUTER = new Set<SettingsSection>(['voice', 'storage', 'devices', 'backups']);
+
 /** A page whose label and line are read in the current language (`settings.page.<id>`, `.desc`). */
 const page = (id: SettingsSection, icon: LucideIcon): SettingsPage => ({
   id,
   icon,
   get label() { return t(`settings.page.${id}`); },
-  get description() { return t(`settings.page.${id}.desc`, machineParams()); },
+  // LABIB: about the computer on screen, so a cloud computer's are never called "this PC"
+  get description() { return t(`settings.page.${id}.desc`, OF_THE_COMPUTER.has(id) && activeComputer() === 'cloud' ? { machine: t('machine.cloud'), thisMachine: t('machine.yourCloud') } : machineParams()); },
 });
 
 export const SETTINGS_PAGES: SettingsPage[] = [

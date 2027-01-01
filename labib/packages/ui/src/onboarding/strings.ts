@@ -204,7 +204,7 @@ export const ONBOARDING_EN: Table = {
   'labib.setup.follow.thanks': 'Labib’s page on X is open.',
 
   // Done
-  'labib.setup.done.title': 'Your team is ready',
+  'labib.setup.done.title': 'Your agents are ready',
   'labib.setup.done.body': '{name} is ready. Try one of these, or just say hi.',
   'labib.setup.done.bodyNoBot': 'Try one of these, or just say hi.',
   'labib.setup.done.sayHi': 'Say hi to {name}',
@@ -452,7 +452,7 @@ export const ONBOARDING_AR: Table = {
   'labib.setup.follow.onX': 'متابعة على X',
   'labib.setup.follow.thanks': 'فُتحت صفحة لبيب على X.',
 
-  'labib.setup.done.title': 'الفريق جاهز',
+  'labib.setup.done.title': 'وكلاؤك جاهزون',
   'labib.setup.done.body': '{name} جاهز. جرّب إحدى هذه المهام، أو اكتب أول رسالة.',
   'labib.setup.done.bodyNoBot': 'جرّب إحدى هذه المهام، أو ابدأ بأول رسالة.',
   'labib.setup.done.sayHi': 'بدء الحديث مع {name}',

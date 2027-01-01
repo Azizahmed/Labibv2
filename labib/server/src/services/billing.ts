@@ -30,6 +30,7 @@ const REFUND_TELL_MS = 60 * MINUTE;
 /** what the billing's buttons answer when they can't do what was asked (in Arabic: labib/packages/ui, serverWords, whose test reads this) */
 export const BILLING_WORDS = {
   havePlan: 'You already have a Labib Cloud plan. Change it from your account page.',
+  companySoon: 'Company plans aren’t open yet. Write to us, and we’ll tell you the day they open.',
   nothingOwed: 'There’s nothing to pay for this plan now.',
   // a free plan: there is nothing to pay, stop paying or move between
   free: 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.',
@@ -136,7 +137,7 @@ export class BillingService {
 
   catalog(version: number): CloudCatalog {
     const now = this.ctx.clock();
-    return catalog(now, { version, trialDays: this.ctx.config.TRIAL_DAYS, trialPriceHalalas: this.ctx.config.TRIAL_PRICE_HALALAS, offer: offerAt(this.ctx.config.starterOffer, now) });
+    return catalog(now, { version, trialDays: this.ctx.config.TRIAL_DAYS, trialPriceHalalas: this.ctx.config.TRIAL_PRICE_HALALAS, companySoon: this.ctx.config.COMPANY_PLANS === 'soon', offer: offerAt(this.ctx.config.starterOffer, now) });
   }
 
   private returnUrl(order: PaymentRow, status: 'success' | 'failure'): string {
@@ -183,6 +184,8 @@ export class BillingService {
     let held: { priceHalalas: number; months: number } | null = null;
     if (!work && (extra.mark || extra.teamId)) throw E.invalid('A team workspace is on a Work plan.');
     if (work) {
+      // a company's first plan, while they aren't sold yet (an account allowed to try the test payment page can)
+      if (!extra.teamId && this.ctx.config.COMPANY_PLANS === 'soon' && !this.ctx.config.testCheckoutEmails.includes(account.email.toLowerCase())) throw E.conflict(BILLING_WORDS.companySoon);
       const max = PLANS[req.plan].maxMembers ?? CLOUD_TEAM_MEMBERS.max;
       if (!req.members || req.members < CLOUD_TEAM_MEMBERS.min) throw E.invalid(`A team has at least ${CLOUD_TEAM_MEMBERS.min} members.`);
       if (req.members > max) throw E.planLimit(`${PLANS[req.plan].name} takes up to ${max} members; pick a bigger plan.`);

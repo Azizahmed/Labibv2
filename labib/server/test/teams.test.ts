@@ -52,6 +52,30 @@ describe('buying a Work plan', () => {
   });
 });
 
+describe('company plans not sold yet (COMPANY_PLANS=soon)', () => {
+  const plan = { plan: 'team', interval: 'monthly', members: 3, teamName: 'Acme' };
+  it('are in the catalog marked soon, and nobody can start one', async () => {
+    const h = await harness({ COMPANY_PLANS: 'soon' });
+    const cat = (await h.call('GET', '/v1/billing/catalog?v=2')).json;
+    expect(cat.work).toMatchObject({ soon: true });
+    expect(cat.work.plans).toHaveLength(3);
+    const alice = await h.signIn('alice@acme.test');
+    const no = await h.call('POST', '/v1/billing/checkout', { token: alice, body: plan });
+    expect([no.status, no.json.error.code]).toEqual([409, 'conflict']);
+    expect((await h.call('POST', '/v1/billing/checkout', { token: alice, body: { plan: 'starter', interval: 'monthly' } })).status).toBe(200);
+  });
+
+  it('are sold once open, with no mark, and a team there already is untouched either way', async () => {
+    const h = await harness();
+    expect((await h.call('GET', '/v1/billing/catalog?v=2')).json.work.soon).toBeUndefined();
+    const { alice, id } = await acme(h, 3);
+    (h.ctx.config as { COMPANY_PLANS: string }).COMPANY_PLANS = 'soon';
+    const more = await h.call('POST', '/v1/billing/preview-change', { token: alice, body: { plan: 'team', interval: 'monthly', team: id, seats: 4 } });
+    expect(more.json?.error?.message ?? '').not.toMatch(/open yet/);
+    expect((await team(h, alice, id)).seats).toBe(3);
+  });
+});
+
 describe('a payment whose activation fails halfway', () => {
   it('is redone by the gateway’s retry: one team, one plan, one computer, and the order is paid once', async () => {
     const h = await harness();
@@ -88,6 +112,9 @@ describe('invites and members', () => {
     expect((await h.call('POST', `/v1/teams/${id}/invites`, { token: alice, body: { email: 'carol@acme.test' } })).json.error.code).toBe('seat_limit');
     // someone else's email can't take it
     const link = new URL(h.mail.invites.at(-1)!.link).searchParams.get('token')!;
+    // the page behind the link says who, to what and for which email, and goes on in the browser or the app
+    const page = await h.call('GET', `/invite?token=${link}&lang=en`);
+    for (const said of ['alice@acme.test', 'Acme', 'bob@acme.test', 'a member', 'href="/app/"', `labib://cloud/invite?token=${link}`]) expect(page.json).toContain(said);
     const mallory = await h.signIn('mallory@evil.test');
     expect((await h.call('POST', '/v1/invites/accept', { token: mallory, body: { token: link } })).json.error.code).toBe('invite_invalid');
     // Bob sees it on his account, and accepts it by id
@@ -138,6 +165,9 @@ describe('invites and members', () => {
     expect((await h.call('POST', `/v1/teams/${id}/billing/change-plan`, { token: bob, body: { plan: 'business', interval: 'monthly' } })).json.error.code).toBe('not_admin');
     expect((await h.call('GET', `/v1/teams/${id}/computer/backups`, { token: bob })).json.error.code).toBe('not_admin');
     expect((await h.call('POST', `/v1/teams/${id}/computer/repair`, { token: bob, body: { kind: 'update' } })).json.error.code).toBe('not_admin');
+    // the one screen of the company's computer: whoever holds it acts there as the computer itself
+    expect((await h.call('POST', `/v1/teams/${id}/computer/desktop`, { token: bob, body: {} })).json.error.code).toBe('not_admin');
+    expect((await h.call('POST', `/v1/teams/${id}/computer/desktop`, { token: alice, body: {} })).status).toBe(200);
     // a member sees the list, read only
     expect(await team(h, bob, id)).toMatchObject({ role: 'member', canManage: false });
     const stranger = await h.signIn('stranger@else.test');

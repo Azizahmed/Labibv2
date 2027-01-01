@@ -69,6 +69,18 @@ describe('a workflow\'s chat', () => {
     expect(again.chat.threadId).toBe(thread.id);
     await until(() => !chats.get(w.id).working);
 
+    // LABIB: a name of its own stays; one still called "New workflow" takes the bot's, or its first task's opening words
+    const named = () => core.services.workflows.list().find((x) => x.id === w.id)!.name;
+    const edit = (task: string, name?: string) => chats.edit({ threadId: thread.id, botId: ada.id }, { id: w.id, edits: [{ op: 'update', id: 'sum', patch: { task } } as never], ...(name ? { name } : {}) });
+    edit('Sum it up well', 'Other');
+    expect(named()).toBe('Brief');
+    core.services.workflows.update(w.id, { name: 'سير عمل جديد' });
+    edit('اجمع أخبار الذكاء الاصطناعي كل صباح ثم لخّصها');
+    expect(named()).toBe('اجمع أخبار الذكاء الاصطناعي كل');
+    core.services.workflows.update(w.id, { name: 'New workflow' });
+    edit('Gather the news', 'Morning news');
+    expect(named()).toBe('Morning news');
+
     core.services.workflows.delete(w.id);
     await until(() => !core.services.threads.get(thread.id));
   });

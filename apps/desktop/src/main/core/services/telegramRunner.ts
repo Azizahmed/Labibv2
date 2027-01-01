@@ -355,25 +355,31 @@ export class TelegramRunner {
     const prev = this.stored().profile;
     const done: TelegramProfileSync = prev?.tgId === tgId ? { ...prev } : { tgId };
     let retryIn = 0;
-    const step = async (what: string, fn: () => Promise<unknown>): Promise<boolean> => {
+    const step = async (what: 'name' | 'description' | 'photo', value: string, fn: () => Promise<unknown>): Promise<boolean> => {
+      // LABIB: refused lately: not asked again at every start, only once the wait is over or the value has changed
+      const no = done.refused?.[what];
+      if (no && no.value === value && no.until > Date.now()) return false;
+      const { [what]: _old, ...others } = done.refused ?? {};
+      done.refused = others;
       try { await fn(); return true; } catch (e) {
         const wait = e instanceof GrammyError ? e.parameters.retry_after : undefined;
+        if (e instanceof GrammyError) done.refused = { ...done.refused, [what]: { value, until: Date.now() + (wait ? wait * 1000 : REFUSED_WAIT_MS) } };
         if (wait) retryIn = Math.max(retryIn, Math.min(wait, 3600) * 1000 + 1000);
         this.ctx.log.warn(`telegram: setting the bot's ${what} failed`, telegramErrorText(e));
         return false;
       }
     };
     const name = cut(bot.name, 64);
-    if (done.name !== name && await step('name', () => tg.api.setMyName(name))) done.name = name;
+    if (done.name !== name && await step('name', name, () => tg.api.setMyName(name))) done.name = name;
     const about = telegramAbout(bot);
-    if (done.about !== about && await step('description', async () => {
+    if (done.about !== about && await step('description', about, async () => {
       await tg.api.setMyDescription(cut(about, 512));
       await tg.api.setMyShortDescription(cut(about, 120));
     })) done.about = about;
     // LABIB: the profile photo is the bot's Labib face (`@labib/avatar`), not AppuBot's robot
     const { key: photo, svg: photoSvg } = telegramPhoto(bot, PHOTO_PX);
     const draw = this.ctx.deps.svgToJpeg;
-    if (done.photo !== photo && draw && await step('photo', async () => {
+    if (done.photo !== photo && draw && await step('photo', photo, async () => {
       // LABIB: the bot's Labib face as its Telegram picture, and the cloud voice fallback's caption
       const jpeg = await draw(photoSvg, PHOTO_PX);
       await tg.api.setMyProfilePhoto({ type: 'static', photo: new InputFile(jpeg, 'avatar.jpg') });
@@ -951,6 +957,8 @@ const MEMORY_SHOWN = 6000;
 const MENUS_KEPT = 50;
 /** the photos of an album arrive one message each, within a moment */
 const ALBUM_WAIT_MS = 1200;
+/** LABIB: how long a name, line or picture Telegram turned down is left alone when it gave no time of its own */
+const REFUSED_WAIT_MS = 24 * 3600_000;
 
 /** what a Telegram message brings in, before it goes to the bot */
 interface Inbox {

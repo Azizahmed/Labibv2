@@ -2,7 +2,10 @@
  * The high-definition screen (screen.ts): voxl's page and stream through the gateway's port under `/screen/`, only
  * with a signed link (or the cookie the link sets), voxl spoken to as 127.0.0.1 with its own Host and Origin.
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import { cleanup, control, makeHeadless } from './support';
@@ -65,6 +68,31 @@ describe('the high-definition screen (voxl under /screen/)', () => {
     expect(up.headers.origin).toBe(`http://127.0.0.1:${voxl.port}`);
     expect(up.headers.host).toBe(`127.0.0.1:${voxl.port}`);
     expect(up.headers.authorization).toBeUndefined();
+  });
+
+  it('gives voxl the key from the file, read anew each time, for the page and the stream; the viewer never sees or sets it', async () => {
+    voxl = await fakeVoxl();
+    const dir = mkdtempSync(join(tmpdir(), 'labib-screen-'));
+    const file = join(dir, 'screen.key');
+    try {
+      const h = await makeHeadless({ env: { LABIB_VOXL_PORT: String(voxl.port), LABIB_SCREEN_KEY_FILE: file } });
+      const token = encodeURIComponent(h.control.screenToken(60).token);
+      const key = (k: string) => `Basic ${Buffer.from(`labib:${k}`).toString('base64')}`;
+      writeFileSync(file, 'first\n');
+      const page = await fetch(`${h.url}/screen/?token=${token}`, { headers: { authorization: 'Basic bWluZQ==' } });
+      expect(page.headers.get('www-authenticate')).toBeNull();
+      expect(voxl.seen.at(-1)!.headers.authorization).toBe(key('first'));
+      // the screen started again: a new key
+      writeFileSync(file, 'second\n');
+      const ws = new WebSocket(`ws://127.0.0.1:${h.port}/screen/ws?token=${token}`);
+      await new Promise<void>((res, rej) => { ws.once('open', () => res()); ws.once('error', rej); });
+      ws.close();
+      expect(voxl.seen.at(-1)!.headers.authorization).toBe(key('second'));
+      // no file yet: nothing made up
+      rmSync(file);
+      await fetch(`${h.url}/screen/?token=${token}`);
+      expect(voxl.seen.at(-1)!.headers.authorization).toBeUndefined();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
   it('refuses no token, a forged one, an expired one and a desktop (VNC) token', async () => {

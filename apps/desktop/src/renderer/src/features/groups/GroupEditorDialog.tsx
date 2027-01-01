@@ -41,9 +41,11 @@ export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open:
   const toggle = (id: string) => setBotIds((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const members = botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b);
   const firstChief = members.find((b) => b.chief);
+  // LABIB: a room is two agents or more; one made before this rule can still be edited
+  const enough = botIds.length >= (group ? Math.min(2, group.botIds.length) : 2);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !botIds.length) return;
+    if (!name.trim() || !enough) return;
     setSaving(true);
     const lead = leadId && botIds.includes(leadId) ? leadId : '';
     // LABIB: the hop limit only when it changed (0: back to the default), so a computer from before it isn't sent one
@@ -66,7 +68,7 @@ export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open:
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>{t('labib.ft.gr.cancel')}</Button>
-          <Button variant="primary" type="submit" form="group-editor" loading={saving} disabled={!name.trim() || !botIds.length}>{t(group ? 'labib.ft.gr.save' : 'labib.ft.gr.make')}</Button>
+          <Button variant="primary" type="submit" form="group-editor" loading={saving} disabled={!name.trim() || !enough}>{t(group ? 'labib.ft.gr.save' : 'labib.ft.gr.make')}</Button>
         </>
       }
     >
@@ -104,6 +106,7 @@ export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open:
             );
           }) : <div className={cn('px-4 py-3', FIELD_HINT)}>{t('labib.ft.gr.makeBotFirst') /* LABIB: Arabic */}</div>}
         </CardSection>
+        {bots.length && !enough ? <p className={cn('-mt-3 px-4', FIELD_HINT)}>{t('labib.ft.gr.pickTwo')}</p> : null}
         <SettingsCard>
           <CardRow title={t('labib.ft.gr.lead') /* LABIB: Arabic */}>
             <Menu

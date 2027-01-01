@@ -24,6 +24,7 @@ import { t, useLocale } from '../../lib/i18n'; // LABIB: the header in the inter
 import { HeaderButtons } from './HeaderTools'; // LABIB: the header's icon buttons (wave 3 #2)
 import { tabsOf } from '../../lib/chatTabs'; // LABIB: the threads open as tabs have their own unread dots (wave 5)
 import { useCloudLink } from '../cloud/cloudClient'; // LABIB: the screen on a cloud computer, the browser on this one
+import { useCloudScreen } from '../cloud/screenAccess'; // LABIB
 import { useLiveCallAvailable } from '../voice/macVoice'; // LABIB: live calls work even without local sherpa-onnx (e.g. Windows on Arm)
 import { openConversation } from './conversationTab'; // LABIB: what the voice button does (wave 4)
 import { ChatTabs } from './ChatTabs'; // LABIB: Home and Conversation (wave 4)
@@ -79,6 +80,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
 
   // LABIB: wave 3 #2: the icon buttons at the end; wave 5: the tabs fill the rest
   const remote = useCloudLink((s) => s.computer === 'cloud') || MOCK_SCREEN;
+  const screen = useCloudScreen() || MOCK_SCREEN; // LABIB: a company's screen is its admins'
   const hears = useLiveCallAvailable();
   const [mtgOpen, setMtgOpen] = useState(false);
   const mtgRef = useRef<HTMLButtonElement>(null);
@@ -96,7 +98,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
       <div className="flex items-center justify-end gap-2">
         {status ? <span className="max-w-40 truncate text-note text-muted">{status}</span> : null}
         {unreadDot}
-        <HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t('labib.meetings.buttonActive') : t('labib.meetings.buttonHint', { name: bot.name })} meetingRef={mtgRef} screen={remote} browser={!remote} />
+        <HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t('labib.meetings.buttonActive') : t('labib.meetings.buttonHint', { name: bot.name })} meetingRef={mtgRef} screen={screen} browser={!remote} />
         <Popover open={mtgOpen} onClose={() => setMtgOpen(false)} anchor={mtgRef} side="bottom" align={isRtl ? 'start' : 'end'} label={t('labib.meetings.button')}>
           <StartMeetingPopover bridge={meetingsBridge} bot={bot} {...(thread?.id ? { threadId: thread.id } : {})} onClose={() => setMtgOpen(false)} />
         </Popover>

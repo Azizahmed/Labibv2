@@ -67,6 +67,18 @@ const withPages = <T extends { messages: Message[] }>(s: CoreCtx['s'], r: T): T 
 /** LABIB: who a live call is for: the device that started it (and on a team's computer, its member) */
 const liveCaller = (cx: CallCtx): LiveCaller => ({ via: cx.role === 'owner' ? 'desktop' : 'mobile', deviceId: cx.deviceId, ...(cx.member ? { member: cx.member } : {}) });
 
+/**
+ * LABIB: a company's computer has one screen for everyone, and whoever holds it acts there as the computer itself (its
+ * programs, its browser's sign-ins): the admins', who pair as owners. An employee's window or phone neither sees it nor
+ * touches it; their agents have no use for it.
+ */
+const SHARED_SCREEN_METHODS = new Set<MethodName>([
+  'computer.screenshot', 'computer.act', 'computer.batch', 'computer.setLiveView', 'computer.watch', 'computer.liveAck', 'computer.liveKey',
+  'computer.control', 'computer.liveInput', 'computer.requestPermissions', 'computer.openSettings', 'teach.input',
+]);
+/** an employee's own device on a company's computer (an admin's pairs as an owner) */
+const employee = (cx: CallCtx): boolean => !!cx.member && cx.role !== 'owner' && cx.role !== 'agent';
+
 type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
 export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => MethodResult<M> | Promise<MethodResult<M>> };
 
@@ -151,6 +163,9 @@ function phoneHere(ctx: CoreCtx, cx: CallCtx): string {
   return d.identity ?? d.id;
 }
 
+/** LABIB: the settings of a team's computer an employee's app still changes: none that decides how the company's agents work */
+const MEMBER_SETTINGS = new Set(['onboarded', 'rosterFolders', 'usageRailOff', 'voice', 'chatView']);
+
 /** Throws `forbidden` when the role may not call the method with these params. */
 // LABIB: what spends money or archives a team (accepting a join request, which may buy a seat; a new team; deleting a team
 // workspace) is the owner's on the computer only: a paired phone (`full`) hears `desktop_only`. Joining, invite codes and
@@ -167,6 +182,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   // LABIB: workspaces are the owner's, on the computer or a full phone: never a limited device's, a bot's or a team member's
   // (and so is copying a bot into another of them)
   if ((method.startsWith('workspaces.') || method === 'bots.copyToWorkspace') && (cx.role === 'agent' || cx.role === 'limited' || cx.member)) deny();
+  // LABIB: the company's shared screen is its admins'
+  if (employee(cx) && SHARED_SCREEN_METHODS.has(method)) throw new RpcError('forbidden', 'Only the company’s admins can open its shared computer’s screen.');
   // LABIB: an hour of spoken replies is bought on the owner's own account: the owner, on the computer or a full phone
   if (method === 'voice.allowance.buy' && ((cx.role !== 'owner' && cx.role !== 'full') || cx.member)) deny();
   // LABIB: the account pool (contract 4): on a team's computer each member's accounts are their own (the owner's
@@ -257,6 +274,9 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if ((method === 'backup.restore' || method === 'backup.configure') && params && typeof params === 'object' && ('path' in params || 'folder' in params)) deny();
       // LABIB: stopping every agent, or their day's limit, is the computer's owner's: not one team member's for all
       if (cx.member && (method === 'agents.stopAll' || (method === 'settings.update' && params && typeof params === 'object' && ('agentsPaused' in params || 'dailyOwnRuns' in params)))) deny();
+      // LABIB: and so is everything else every agent of the company runs by (the instructions all of them get, the
+      // engine and permissions new ones start with…): an employee's own are on their own agents
+      if (cx.member && method === 'settings.update' && params && typeof params === 'object' && Object.keys(params).some((k) => !MEMBER_SETTINGS.has(k))) deny();
       // LABIB: which folders bots may open is set on the computer itself, never widened from a phone
       if (method === 'settings.update' && params && typeof params === 'object' && 'fileAccess' in params) deny();
       // LABIB: a new team, or a join request accepted, spends money: the computer's own window only (deleting a team: its handler)
@@ -374,7 +394,7 @@ function agentBotId(cx: CallCtx): string {
   if (!cx.agent?.botId) throw new RpcError('forbidden', 'Only an agent session may search its files.');
   return cx.agent.botId;
 }
-const taskCaller = (cx: CallCtx) => ({ role: cx.role, ...(cx.member ? { member: cx.member } : {}), ...(cx.agent ? { agent: cx.agent } : {}) });
+const taskCaller = (cx: CallCtx) => ({ role: cx.role, ...(cx.member ? { member: cx.member } : {}), ...(cx.account ? { account: true } : {}), ...(cx.agent ? { agent: cx.agent } : {}) });
 
 // LABIB: learning from conversations is Labib's (`CoreDeps.learning`); a core without it says so
 function learningOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['learning']> {
@@ -477,8 +497,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'bots.import': (p, cx) => s.botBundle.import({ fileId: p.fileId, name: p.name, routines: p.routines, nameIfTaken: p.nameIfTaken /* LABIB: Copy to… */, ...(cx.member ? { member: cx.member } : {}) }),
     'bots.memory.get': (p) => s.bots.getMemory(p.id),
     'bots.memory.set': (p) => s.bots.setMemory(p.id, p.memory),
-    'user.about.get': () => s.bots.getAbout(),
-    'user.about.set': (p) => s.bots.setAbout(p.about),
+    'user.about.get': (_p, cx) => s.bots.getAbout(cx.member), // LABIB: each person's own on a team's computer
+    'user.about.set': (p, cx) => s.bots.setAbout(p.about, cx.member), // LABIB
     'bots.history': (p) => withPages(s, s.threads.history(p.id, p)),
 
     'characters.list': () => s.characters.list(),
@@ -649,7 +669,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'shares.setPassword': (p, cx) => shareOf(s).setPassword(p, taskCaller(cx)),
     'providers.profiles': () => s.providers.profiles(),
     // LABIB: a team member's new profile is their own (labib/packages/accounts): no one else's bot runs on it
-    'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },
+    'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p, scopeOf(cx)); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },
     'vault.list': (_p, cx) => s.vault.list(scopeOf(cx)),
     'vault.save': (p, cx) => s.vault.save(p, scopeOf(cx)),
     'vault.saveMany': (p, cx) => s.vault.saveMany(p.items, scopeOf(cx)),
@@ -754,10 +774,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // a limited device and a bot never (LIMITED_ALLOWED and AGENT_ALLOWED leave it out)
     'skills.install': (p) => installSkill(ctx, p),
     'skills.getShared': (p) => s.botBundle.sharedSkill(p.name),
-    'teach.start': (p) => s.teach.start(p.botId, p.name, p.goal),
+    // LABIB: an employee describes the steps instead: recording them is done on the shared screen
+    'teach.start': (p, cx) => s.teach.start(p.botId, p.name, p.goal, { describe: employee(cx) }),
     'teach.stop': (p) => s.teach.stop(p.id, p.cancel),
     'teach.status': () => s.teach.status(),
-    'teach.support': () => s.teach.support(),
+    'teach.support': (_p, cx) => (employee(cx) ? { recording: false } : s.teach.support()), // LABIB
     'teach.input': (p) => s.teach.viewerInput(p),
 
     'routines.list': () => s.routines.list(),

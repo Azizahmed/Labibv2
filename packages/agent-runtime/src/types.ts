@@ -60,7 +60,7 @@ export type McpServer = McpServerStdio | McpServerHttp;
  * (`PROFILE_HOME_ENV`) cleared so its default under that home applies (a profile keeps its own folder); and a `loginScope`
  * the host's `secretEnv` hook keys its saved API keys by. Absent: the computer's own logins, as on a Mac.
  */
-export interface LoginEnv { loginHome?: string; loginScope?: string; runAs?: { uid: number; gid: number } }
+export interface LoginEnv { loginHome?: string; loginScope?: string; runAs?: { uid: number; gid: number }; /** LABIB: the host's own word for whose program it is, added to its environment last (a company's computer) */ personEnv?: Record<string, string> }
 
 export interface CreateSessionOptions extends LoginEnv {
   providerId: string;

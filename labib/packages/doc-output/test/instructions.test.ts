@@ -13,6 +13,12 @@ describe('DOC_OUTPUT_INSTRUCTION', () => {
     expect(DOC_OUTPUT_INSTRUCTION).toMatch(/`--to html` makes a one-file web page of a report/);
   });
 
+  it('sends a quotation, an invoice or a letter to the ready design, once, with nothing made up', () => {
+    expect(DOC_OUTPUT_INSTRUCTION).toMatch(/quotation, an invoice or a formal letter, don't design anything/);
+    expect(DOC_OUTPUT_INSTRUCTION).toMatch(/labib-doc <file\.json> --to pdf/);
+    expect(DOC_OUTPUT_INSTRUCTION).toMatch(/One run is enough/);
+  });
+
   it('stays English and one paragraph', () => {
     expect(DOC_OUTPUT_INSTRUCTION).not.toMatch(/[\u0600-\u06FF]/);
     expect(DOC_OUTPUT_INSTRUCTION).not.toContain('\n');

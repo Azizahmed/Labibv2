@@ -217,7 +217,11 @@ export interface DevicesFile { devices: StoredDevice[]; revoked: string[]; remov
  * What was last pushed to the Telegram bot's own profile (`tgId`: which Telegram bot; a new token starts over):
  * its name, its description and a key of the avatar its photo was drawn from.
  */
-export interface TelegramProfileSync { tgId: number; name?: string; about?: string; photo?: string }
+export interface TelegramProfileSync {
+  tgId: number; name?: string; about?: string; photo?: string;
+  /** LABIB: what Telegram refused, and until when it isn't asked again (it lets a bot's name change only now and then) */
+  refused?: Partial<Record<'name' | 'description' | 'photo', { value: string; until: number }>>;
+}
 export interface StoredChannel extends Channel { token?: string; profile?: TelegramProfileSync; pending?: (ChannelRequest & { chatId?: string })[] }
 /**
  * A bot's Slack, Discord, WhatsApp, or iMessage account (messengers.json, owner-only): its tokens by name, and where

@@ -1537,7 +1537,7 @@ export const en = {
   'workflows.template.issues.summary': 'Answers each new GitHub issue and gives it a label.',
   'workflows.template.issues.task': 'Read the new issue. Work out the most likely cause, then write a short, friendly reply and pick one label for it.',
   'workflows.template.report.title': 'Week in review',
-  'workflows.template.report.summary': 'Sums up your week on Fridays at 16:00. You approve it before it goes out.',
+  'workflows.template.report.summary': 'Sums up your week on Thursdays at 16:00. You approve it before it goes out.',
   'workflows.template.report.task': 'Sum up this week: what got done, what is stuck and what comes next. Keep it under 200 words.',
   'workflows.template.report.question': 'Send this week’s report?',
   'workflows.template.price.title': 'Price drop alert',

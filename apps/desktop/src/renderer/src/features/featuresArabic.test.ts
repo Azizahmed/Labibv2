@@ -111,7 +111,7 @@ describe('a group room’s own notes', () => {
   it('reads in Arabic, a goal’s reason as the notification says it', () => {
     expect(groupNoteWords('Goal paused: it used its 20 messages. Resume it to carry on.', 'ar')).toBe('أُوقف الهدف مؤقتا: استنفد رسائله الـ20. استأنفه للمتابعة.');
     expect(groupNoteWords('Paused: the bots have sent each other 8 messages since you last wrote. Send a message to carry on.', 'ar')).toBe('توقف مؤقتا: تبادل الوكلاء 8 رسائل منذ آخر ما كتبت. أرسل رسالة للمتابعة.');
-    expect(groupNoteWords('Goal on hold: the group needs you', 'ar')).toBe('الهدف معلّق: الفريق يحتاج إليك');
+    expect(groupNoteWords('Goal on hold: the group needs you', 'ar')).toBe('الهدف معلّق: الوكلاء يحتاجون إليك');
     expect(groupNoteWords('Stopped.', 'ar')).toBe('أُوقف.');
     expect(groupNoteWords('Stopped.', 'en')).toBe('Stopped.');
   });

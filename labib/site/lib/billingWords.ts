@@ -7,6 +7,7 @@ import type { Lang } from './strings';
 
 export const REFUSALS_AR: Record<string, string> = {
   'You already have a Labib Cloud plan. Change it from your account page.': 'لديك باقة سحابية. يمكن تغييرها من صفحة الحساب.',
+  'Company plans aren’t open yet. Write to us, and we’ll tell you the day they open.': 'باقات الشركات لم تُفتح بعد. راسلنا لنخبرك يوم افتتاحها.',
   'There’s nothing to pay for this plan now.': 'لا يوجد مبلغ مستحق لهذه الباقة الآن.',
   'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.': 'الباقة مجانية، ولا يوجد ما يُدفع أو يُلغى. لتغييرها راسل الدعم.',
   'Settle the last payment first (Manage billing), then change the plan.': 'ادفع المبلغ المستحق أولا من إدارة الفوترة، ثم غيّر الباقة.',

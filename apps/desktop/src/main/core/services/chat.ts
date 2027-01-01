@@ -193,6 +193,8 @@ interface ThreadRun {
   carry?: string;
   /** index of the model-switch system note in the current agent message */
   modelNote?: number;
+  /** LABIB: the model a person chose that its agent no longer has, so another answers: said once in the reply (`sayModelGone`) */
+  modelGone?: string;
   /** LABIB: the backup this turn was moved to, as the bot names it (without a model: its agent's default) */
   picked?: BackupModel;
   /** force a fresh session on the next turn (e.g. after deleting a message) */
@@ -1281,6 +1283,7 @@ export class ChatService {
         const thread = (tried.length ? this.ctx.s.accounts?.ownThread(at, bot) : this.ctx.s.accounts?.beforeTurn(at, bot)) ?? at;
         try {
           const sid = await this.ensureSession(run, thread, bot);
+          this.sayModelGone(run, job); // LABIB
           if (run.cancelled) { this.finish(run, 'cancelled', 'cancelled'); return; }
           const blocks: PromptBlock[] = [...baseBlocks];
           if (run.carry) { blocks.unshift({ type: 'text', text: run.carry }); run.carry = undefined; }
@@ -1631,6 +1634,26 @@ export class ChatService {
     }
   }
 
+  /** LABIB: one line in the reply when the model a person chose is gone: which one answers now (the window offers to pick another). */
+  private sayModelGone(run: ThreadRun, job: Job): void {
+    const wanted = run.modelGone;
+    const msg = run.agentMsg;
+    run.modelGone = undefined;
+    const at = this.ctx.s.threads.get(run.threadId);
+    if (!wanted || !msg || !at || run.hidden || !job.userMsg) return;
+    const scope = this.ctx.s.logins.scopeOfBot(this.ctx.s.bots.require(at.botId));
+    const name = (id?: string) => this.backups.label(scope, { providerId: at.providerId, ...(id ? { modelId: id } : {}) });
+    const gone = name(wanted);
+    const part: Part = {
+      type: 'system', level: 'info', text: `${gone} is no longer available. ${t('main.backup.answered', { model: name(at.modelId) })}`,
+      model: { providerId: at.providerId, ...(at.modelId ? { modelId: at.modelId } : {}), reason: 'down', gone },
+    };
+    msg.parts.push(part);
+    msg.updatedAt = Date.now();
+    this.ctx.s.threads.touchMessage(run.threadId);
+    this.ctx.bus.emit('message.part', { threadId: run.threadId, messageId: msg.id, partIndex: msg.parts.length - 1, part: structuredClone(part) });
+  }
+
   /** Whether a message is still part of a turn (running, queued, or held). */
   inPlay(threadId: string, messageId: string): boolean {
     const run = this.runs.get(threadId);
@@ -1674,6 +1697,7 @@ export class ChatService {
     if (!thread || !isFreeAgent(thread.providerId)) return false;
     const what = retiredModelError(error);
     const failed = thread.modelId;
+    const theirs = !isLabibsPick(thread, this.ctx.s.bots.get(thread.botId)?.modelId); // LABIB: a person chose it
     if (!what || !failed || !failed.toLowerCase().startsWith('opencode/')) return false;
     if (what.kind === 'retired') this.learnRetired(failed);
     const next = nextFreeModel(thread.providerId, failed, thread.models ?? [], what.instead);
@@ -1687,6 +1711,8 @@ export class ChatService {
     if (what.kind === 'retired' && bot?.modelId === failed) {
       try { this.ctx.s.bots.update(bot.id, { modelId: '' }); } catch (e) { this.ctx.log.warn(`moving ${bot.id} off ${failed} failed`, errMsg(e)); }
     }
+    const run = this.runs.get(threadId);
+    if (theirs && run?.job) { run.modelGone = failed; this.sayModelGone(run, run.job); } // LABIB
     this.ctx.log.info(`thread ${threadId}: ${failed} stopped answering (${what.kind}); moved to ${next} and asking again`);
     return true;
   }
@@ -2054,6 +2080,11 @@ export class ChatService {
     if (info.models.length) {
       this.ctx.s.providers.noteChoices(thread.providerId, { models: info.models, efforts: info.efforts, modes: info.modes });
     }
+    // LABIB: the model a person chose (for this chat, its agent or new agents) isn't among the agent's any more, and
+    // another answers: it used to be swapped without a word
+    const wanted = ours ? undefined : thread.modelId;
+    if (wanted && now?.modelId === wanted && info.currentModelId && info.currentModelId.toLowerCase() !== wanted.toLowerCase()
+      && (isRetiredModel(wanted) || (info.models.length > 0 && !info.models.some((m) => m.id.toLowerCase() === wanted.toLowerCase())))) run.modelGone = wanted;
     for (const op of early) if (op.op === 'title') this.onTurnOp(info.id, op);
     // LABIB: four permission choices
     this.noAutoHere(thread.id, (now ?? thread).modeId, info.currentModeId);

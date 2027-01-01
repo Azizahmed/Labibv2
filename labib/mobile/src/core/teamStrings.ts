@@ -115,7 +115,7 @@ export const teamEn = {
   // a brief: what pressing a skill (or a ready agent) in the marketplace shows
   'brief.skill': 'Skill',
   'brief.agent': 'Agent',
-  'brief.team': 'Team',
+  'brief.team': 'Agent team',
   'brief.does': 'What it does',
   'brief.usedBy': 'Agents and teams that use it',
   'brief.usedByNone': 'No ready-made agent or team comes with it yet.',
@@ -294,7 +294,7 @@ export const teamAr: Record<
   // نبذة: ما يظهر عند الضغط على مهارة (أو وكيل جاهز) في المتجر
   'brief.skill': 'مهارة',
   'brief.agent': 'وكيل',
-  'brief.team': 'فريق',
+  'brief.team': 'فريق وكلاء',
   'brief.does': 'ما تقدّمه',
   'brief.usedBy': 'الوكلاء والفرق التي تستخدمها',
   'brief.usedByNone': 'لا يستخدمها أي وكيل أو فريق جاهز.',

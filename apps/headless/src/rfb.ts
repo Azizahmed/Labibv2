@@ -1,7 +1,7 @@
 /**
  * The cloud computer's screen for live view (`CoreDeps.liveScreen`, apps/desktop/src/main/core/context.ts: "an RFB client
  * to its own Xvnc, in its gateway"). A small RFB 3.8 client (RFC 6143) for the one display the image runs: Xvnc on :1,
- * listening on localhost with no security (`labib-computer`). It keeps the framebuffer up to date with Raw and CopyRect
+ * on a socket file only its own user and the core open (`labib-computer`; a port on localhost in tests). It keeps the framebuffer up to date with Raw and CopyRect
  * rectangles and answers `ScreenSource.frame` with the newest picture as a JPEG, shrunk to the size asked for.
  *
  * Only what live view needs: no input (that goes through the computer-use backend's desktop scope, `ComputerService.userAct`),
@@ -15,6 +15,8 @@ import type { ScreenFrame, ScreenSource } from '../../desktop/src/main/core/cont
 export interface RfbOptions {
   host?: string;
   port: number;
+  /** the screen's socket file, instead of the host and port */
+  path?: string;
   /** how long the handshake may take (default 8 s) */
   timeoutMs?: number;
   /** opens the socket (tests) */
@@ -122,7 +124,7 @@ export class RfbScreen implements ScreenSource {
   }
 
   private async handshake(): Promise<void> {
-    const sock = (this.o.connect ?? ((p, h) => netConnect(p, h)))(this.o.port, this.o.host ?? '127.0.0.1');
+    const sock = (this.o.connect ?? ((p, h) => (this.o.path ? netConnect(this.o.path) : netConnect(p, h))))(this.o.port, this.o.host ?? '127.0.0.1');
     this.sock = sock;
     const reader = new ByteReader();
     sock.on('data', (d) => reader.push(typeof d === 'string' ? Buffer.from(d) : d));
@@ -259,6 +261,6 @@ export class RfbScreen implements ScreenSource {
 }
 
 /** `CoreDeps.liveScreen` for an Xvnc on this machine: a fresh source each time live view starts watching */
-export function xvncScreen(o: { host?: string; port: number; log?: (m: string) => void }): () => ScreenSource {
+export function xvncScreen(o: { host?: string; port: number; path?: string; log?: (m: string) => void }): () => ScreenSource {
   return () => new RfbScreen(o);
 }

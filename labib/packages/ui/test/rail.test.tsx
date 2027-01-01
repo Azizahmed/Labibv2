@@ -91,7 +91,7 @@ describe('the icon rail', () => {
     expect(t('labib.rail.plus')).toBe('البحث والإضافة');
     expect(t('labib.rail.newAgent')).toBe('وكيل جديد');
     expect(t('common.search')).toBe('بحث');
-    expect(t('labib.hire.open')).toBe('إضافة فريق');
+    expect(t('labib.hire.open')).toBe('إضافة فريق وكلاء');
     // Usage and Settings in the avatar's menu are the app's own words, in both languages
     expect(t('settings.page.usage')).toBe('الاستخدام');
     expect(t('common.settings')).toBe('الإعدادات');

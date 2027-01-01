@@ -9,7 +9,8 @@ Use this for every Word document you make or change. If the user names another s
 
 ## 1. Pick the tool
 
-- **On a Labib cloud computer, start with `labib-doc`:** write Markdown and run `labib-doc <file.md> --to docx` (or `--to pdf`). It uses Labib's reference documents, lays Arabic out right to left and English left to right by itself, and handles mixed blocks. Most reports, letters, memos and summaries need nothing more.
+- **A quotation, an invoice or a formal letter on a Labib cloud computer has a ready design:** write its contents as JSON and run `labib-doc <file.json> --to pdf` (or `docx`); `labib-doc --help` shows the fields. It lays the page out and works out the VAT and totals. Send it as it comes, and change only what the user asks for (`color`, `logo`, a field).
+- **On a Labib cloud computer, for anything else start with `labib-doc`:** write Markdown and run `labib-doc <file.md> --to docx` (or `--to pdf`). It uses Labib's reference documents, lays Arabic out right to left and English left to right by itself, and handles mixed blocks. Most reports, letters, memos and summaries need nothing more.
 - **When you need finer control** (a letterhead, a cover, columns, a precise table) or `labib-doc` isn't there: `python-docx` (pip) or the `docx` npm package. Both make real Word styles.
 - **Changing a document the user sent:** edit it in place with `python-docx`, or unzip it and edit `word/document.xml` without reformatting it. Word splits text into many runs, so a phrase you see may be spread over several. Don't build the document again from scratch.
 

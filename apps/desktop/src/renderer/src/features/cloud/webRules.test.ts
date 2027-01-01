@@ -1,7 +1,7 @@
 /** LABIB: which screen the web version shows a signed-in person (docs/HOME-DESIGN.md, "The web"). */
 import { describe, expect, it } from 'vitest';
 import type { CloudAccountView, CloudTeamView } from '@appubot/protocol';
-import { inertType, webHref, webScreen, comingUp } from './webRules';
+import { asksToInvite, inertType, webHref, webScreen, comingUp } from './webRules';
 
 const DAY = 86_400_000;
 const now = Date.now();
@@ -33,6 +33,19 @@ describe('webScreen', () => {
     expect(webScreen(null, local)).toEqual({ kind: 'wait' });
     expect(webScreen({ signedIn: false, paired: false }, local)).toEqual({ kind: 'wait' });
     expect(webScreen({ signedIn: false, paired: false, error: 'offline' }, local)).toEqual({ kind: 'error' });
+  });
+
+  it('shows a team’s invitation before the plans, until it is put aside', () => {
+    const invites = [{ id: 'i', teamId: 't', teamName: 'Acme', role: 'member', expiresAt: now + DAY }];
+    expect(webScreen(noPlan({ account: { invites } }), local)).toEqual({ kind: 'invited' });
+    expect(webScreen(noPlan({ account: { invites } }), local, { notNow: true })).toEqual({ kind: 'plans', soldOut: false });
+    expect(webScreen(noPlan({ account: { invites } }), local, { paid: true })).toEqual({ kind: 'setting-up' });
+  });
+
+  it('tells someone whose team’s computer is gone for them, and no one still on it', () => {
+    expect(webScreen(noPlan(), local, { saved: 'cloud:one' })).toEqual({ kind: 'plans', soldOut: false, leftTeam: true });
+    expect(webScreen(noPlan({ teams: [team('one', 'none')] }), local, { saved: 'cloud:one' })).not.toHaveProperty('leftTeam');
+    expect(webScreen(noPlan(), local, { saved: 'cloud' })).toEqual({ kind: 'plans', soldOut: false });
   });
 
   it('shows the plans to someone with none', () => {
@@ -114,5 +127,15 @@ describe('while the cloud computer hasn’t answered', () => {
   });
   it('leaves the window alone once it answered, off the cloud, and for a refusal the window explains', () => {
     for (const x of [{ there: true }, { on: false }, { conn: 'unauthorized' }, { conn: 'incompatible' }]) expect(comingUp({ ...o, late: true, ...x })).toBeNull();
+  });
+});
+
+describe('a new company is asked to invite its people', () => {
+  it('only its manager, only while nobody else is on it or invited, and only with room', () => {
+    expect(asksToInvite({ role: 'admin', used: 1, seats: 5 })).toBe(true);
+    expect(asksToInvite({ role: 'member', used: 1, seats: 5 })).toBe(false);
+    expect(asksToInvite({ role: 'admin', used: 2, seats: 5 })).toBe(false);
+    expect(asksToInvite({ role: 'admin', used: 1, seats: 1 })).toBe(false);
+    expect(asksToInvite({ role: 'admin', used: 1, seats: 5, status: 'ended' })).toBe(false);
   });
 });

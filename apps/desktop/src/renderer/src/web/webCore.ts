@@ -246,7 +246,7 @@ export class WebCore implements GatewayLike {
       if (after) void this.refresh();
       return r;
     } catch (e) {
-      if (e instanceof CloudApiError) throw new GatewayError(e.code === 'unauthorized' ? 'signed_out' : e.code === 'email_unverified' ? e.code : 'cloud_error', e.message);
+      if (e instanceof CloudApiError) throw new GatewayError(e.code === 'unauthorized' ? 'signed_out' : e.code === 'network' ? 'cloud_unreachable' : e.code, e.message); // LABIB: the refusal's own code, as the desktop keeps it: its Arabic is found by it (the hands-on review, small slips)
       throw e;
     }
   }

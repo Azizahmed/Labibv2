@@ -113,7 +113,7 @@ export class GitHubService {
       ...process.env,
       PATH: await getPathString().catch(() => process.env.PATH ?? ''),
       // a team member's own home (what their agents run with: agent-runtime `loginHomeEnv`)
-      ...(scoped ? { HOME: scoped, USERPROFILE: scoped, XDG_CONFIG_HOME: join(scoped, '.config'), XDG_DATA_HOME: join(scoped, '.local', 'share'), XDG_STATE_HOME: join(scoped, '.local', 'state'), XDG_CACHE_HOME: join(scoped, '.cache') } : { HOME: home }),
+      ...(scoped ? { HOME: scoped, USERPROFILE: scoped, XDG_CONFIG_HOME: join(scoped, '.config'), XDG_DATA_HOME: join(scoped, '.local', 'share'), XDG_STATE_HOME: join(scoped, '.local', 'state'), XDG_CACHE_HOME: join(scoped, '.cache'), ...this.ctx.s.logins.personEnv(scope) /* LABIB: as that person, on a company's computer */ } : { HOME: home }),
       // never a prompt: a terminal's, an askpass window's, a credential manager's
       GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: 'true', SSH_ASKPASS: 'true', GCM_INTERACTIVE: 'never', GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1',
     };

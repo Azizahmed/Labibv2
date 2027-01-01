@@ -47,9 +47,9 @@ export const PLANS: Record<CloudPlanId, PlanDef> = {
   pro: { id: 'pro', name: 'Pro', nameAr: 'احترافي', blurb: 'For agents that spend the day in a browser and your apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, agentsAtOnce: 5, voiceHoursMonthly: 5, photosMonthly: 200, rank: 2 },
   max: { id: 'max', name: 'Max', nameAr: 'متقدم', blurb: 'For many agents at once, heavy websites and long jobs.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, agentsAtOnce: 11, voiceHoursMonthly: 10, photosMonthly: 400, rank: 3 },
   ultra: { id: 'ultra', name: 'Ultra', nameAr: 'قصوى', blurb: 'Our largest plan, for a whole team of agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, agentsAtOnce: 25, voiceHoursMonthly: 20, photosMonthly: 1000, rank: 4 },
-  team: { id: 'team', name: 'Team', nameAr: 'فريق', blurb: 'A small team sharing agents, routines and apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, agentsAtOnce: 5, voiceHoursMonthly: 5, photosMonthly: 200, rank: 1, maxMembers: 5 },
-  business: { id: 'business', name: 'Business', nameAr: 'مؤسسة', blurb: 'A growing team whose agents are busy all day.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, agentsAtOnce: 11, voiceHoursMonthly: 10, photosMonthly: 400, rank: 2, maxMembers: 15 },
-  scale: { id: 'scale', name: 'Scale', nameAr: 'شركة', blurb: 'Our largest team plan, for a company with many agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, agentsAtOnce: 25, voiceHoursMonthly: 20, photosMonthly: 1000, rank: 3, maxMembers: 30 },
+  team: { id: 'team', name: 'Team', nameAr: 'شركة صغيرة', blurb: 'A small team sharing agents, routines and apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, agentsAtOnce: 5, voiceHoursMonthly: 5, photosMonthly: 200, rank: 1, maxMembers: 5 },
+  business: { id: 'business', name: 'Business', nameAr: 'شركة متوسطة', blurb: 'A growing team whose agents are busy all day.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, agentsAtOnce: 11, voiceHoursMonthly: 10, photosMonthly: 400, rank: 2, maxMembers: 15 },
+  scale: { id: 'scale', name: 'Scale', nameAr: 'شركة كبيرة', blurb: 'Our largest team plan, for a company with many agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, agentsAtOnce: 25, voiceHoursMonthly: 20, photosMonthly: 1000, rank: 3, maxMembers: 30 },
 };
 export const PERSONAL_ORDER: CloudPlanId[] = ['starter', 'pro', 'max', 'ultra'];
 export const WORK_ORDER: CloudWorkPlanId[] = ['team', 'business', 'scale'];
@@ -109,7 +109,7 @@ export const offerFits = (plan: CloudPlanId, interval: CloudInterval): boolean =
 /** the offer as a newcomer meets it at `now`: null when off, or past its last day */
 export const offerAt = (offer: Offer | null, now: number): Offer | null => (offer && (offer.endsAt === null || now <= offer.endsAt) ? offer : null);
 
-export function catalog(now: number, opts: { version: number; trialDays: number; trialPriceHalalas: number; offer?: Offer | null }): CloudCatalog {
+export function catalog(now: number, opts: { version: number; trialDays: number; trialPriceHalalas: number; offer?: Offer | null; /** company plans are shown but not sold yet */ companySoon?: boolean }): CloudCatalog {
   const personal = PERSONAL_ORDER.filter((id) => opts.version >= 2 || (CATALOG_PLANS_V1 as readonly string[]).includes(id));
   const offer = opts.offer ?? null;
   return {
@@ -126,6 +126,7 @@ export function catalog(now: number, opts: { version: number; trialDays: number;
         minMembers: CLOUD_TEAM_MEMBERS.min, maxMembers: PLANS[id].maxMembers!,
       })),
       members: { ...CLOUD_TEAM_MEMBERS },
+      ...(opts.companySoon ? { soon: true } : {}),
     },
     ...(opts.trialDays > 0 ? { trialDays: opts.trialDays, trialPlans: [...TRIAL_PLANS], trialPrice: priceOf(opts.trialPriceHalalas, 'once') } : {}),
   };

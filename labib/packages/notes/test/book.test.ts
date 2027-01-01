@@ -47,13 +47,14 @@ describe('a person\'s own computer', () => {
 });
 
 describe('a team\'s computer', () => {
-  it('a member sees their own and the shared ones; an admin sees all; only the note\'s person or an admin removes or shares it', () => {
+  it('a member sees their own and the shared ones; an admin no more than that; only the note\'s person or an admin removes or shares it', () => {
     const { book } = newBook();
     const mine = book.add({ title: 'Sara private' }, sara);
     const shared = book.add({ title: 'Team plan', shared: true }, sara);
     expect(mine.owner).toBe('m_sara');
     expect(book.list(omar).items.map((x) => x.id)).toEqual([shared.id]);
     expect(book.list(owner).items).toHaveLength(2);
+    expect(book.list({ kind: 'person', admin: true, member: 'm_admin' }).items.map((x) => x.id)).toEqual([shared.id]);
     expect(() => book.get(mine.id, omar)).toThrow(/No note/);
     expect(() => book.update(mine.id, { body: 'x' }, omar)).toThrow(/No note/);
     // a shared note: anyone edits its words, only Sara (or an admin) unshares or removes it

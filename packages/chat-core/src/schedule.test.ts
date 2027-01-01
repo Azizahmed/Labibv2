@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cronToSpec, specToCron } from './schedule';
 import { cronToHuman } from './format';
+import { setLocale } from './i18n';
 
 describe('routine schedules', () => {
   it('reads cron back into what the editor picks, and writes it again unchanged', () => {
@@ -16,5 +17,9 @@ describe('routine schedules', () => {
     for (const d of ['0-4', '0,1,2,3,4', 'SUN-THU']) expect(cronToHuman(`0 9 * * ${d}`)).toMatch(/^Sunday to Thursday at /);
     for (const d of ['1-5', '1,2,3,4,5', 'MON-FRI']) expect(cronToHuman(`0 9 * * ${d}`)).toMatch(/^Monday to Friday at /);
     expect(cronToHuman('0 9 * * 5,6')).toMatch(/^Fri and Sat at /);
+  });
+  it('keeps an English sentence’s time in English while the window is in Arabic', () => {
+    setLocale('ar');
+    try { expect(cronToHuman('0 9 * * 0')).toMatch(/^Every Sunday at 9:00\sAM$/); } finally { setLocale('en', false); }
   });
 });

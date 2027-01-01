@@ -29,6 +29,7 @@ import { forgetCloud, useCloudLink } from '../../features/cloud/cloudClient';
 import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
 import { reportProblem } from '../../features/support/support'; // LABIB
 import { startAgents, stopAllAgents } from '../../features/support/brake'; // LABIB: Stop all agents
+import { standingOf, useTeamPeople } from '../../features/bots/teamAgents'; // LABIB: agents the team shares
 import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../features/settings/nav';
 import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
@@ -440,11 +441,15 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
   const groups = useStore((s) => s.groupsSupported);
   const folderItem = useFolderMenuItem({ key: 'here', here: true, bot });
   const t = useT();
+  const mine = standingOf(bot, useTeamPeople()).kind === 'mine'; // LABIB: a colleague's shared agent is theirs to change
   return (
     <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
       <Menu
         trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={t('sidebar.actions', { name: bot.name })} data-bot-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
-        items={[
+        items={!mine ? [
+          { label: t('sidebar.botSettings'), icon: Settings, onSelect: () => openBotDetails(bot.id) },
+          ...(groups ? [{ label: t('sidebar.makeGroup'), icon: Users, onSelect: () => ui.openModal({ kind: 'group' as const, withBotId: bot.id }) }] : []),
+        ] : [
           { label: bot.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => setPinned(bot, !bot.pinned) },
           ...(folderItem ? [folderItem] : []),
           'separator',
@@ -776,9 +781,15 @@ export function Sidebar() {
     () => (foldersOn ? folderOrder(keptFolderNames, [...listed.map((r) => r.bot.rosterFolder), ...groups.map((g) => g.rosterFolder)]) : []),
     [foldersOn, keptFolderNames, listed, groups],
   );
+  // LABIB: the agents colleagues share, in a group of their own under the person's (features/bots/teamAgents.ts)
+  const team = useTeamPeople();
+  const [teamRows, ownRows] = useMemo(() => {
+    const shared = team ? listed.filter((r) => standingOf(r.bot, team).kind === 'shared') : [];
+    return [shared, shared.length ? listed.filter((r) => !shared.includes(r)) : listed];
+  }, [listed, team]);
   const sections = useMemo(
-    () => inFolders(listed, groups, folderNames, { bot: (r) => r.bot.rosterFolder, group: (g) => g.rosterFolder }),
-    [listed, groups, folderNames],
+    () => inFolders(ownRows, groups, folderNames, { bot: (r) => r.bot.rosterFolder, group: (g) => g.rosterFolder }),
+    [ownRows, groups, folderNames],
   );
   const folderCtx = useMemo(() => ({ names: folderNames, on: foldersOn }), [folderNames, foldersOn]);
   const [dropTarget, setDropTarget] = useState<FolderDropTarget | null>(null);
@@ -939,6 +950,12 @@ export function Sidebar() {
                 </BotList>
               )}
             </div>
+            {teamRows.length ? (
+              <section aria-label={t('labib.teamAgent.group')} className="pt-3" data-team-agents="">
+                <h3 className="px-2 pb-1 text-note font-medium text-muted">{t('labib.teamAgent.group')}</h3>
+                <ul className="flex flex-col gap-px">{teamRows.map((r) => <li key={r.bot.id}>{renderBotRow(r)}{renderBotThreads(r)}</li>)}</ul>
+              </section>
+            ) : null}
             {!rows.length && !groups.length && !pinnedGroups.length ? (
               cloudLoading ? <div className="flex justify-center px-3 py-8"><Spinner size={14} className="text-muted" /></div>
                 : <div className="px-3 py-8 text-center text-ui text-muted">{t('sidebar.noBots')}</div>

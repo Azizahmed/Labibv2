@@ -29,13 +29,13 @@ describe("the chat's header (wave 3 #2)", () => {
     expect(tools).toMatch(/<HeadButton icon=\{PanelSide\} mirror label=\{panel\} pressed=\{open\}/);
     const header = read('features/chat/ChatHeader.tsx');
     // LABIB: wave 4: the voice button opens the Conversation tab and starts the call there; Meetings button sits beside it
-    expect(header).toContain('<HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t(\'labib.meetings.buttonActive\') : t(\'labib.meetings.buttonHint\', { name: bot.name })} meetingRef={mtgRef} screen={remote} browser={!remote} />');
+    expect(header).toContain('<HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t(\'labib.meetings.buttonActive\') : t(\'labib.meetings.buttonHint\', { name: bot.name })} meetingRef={mtgRef} screen={screen} browser={!remote} />');
   });
 
   it('gives a team the same header: its tile, name and role line, the screen and its panel (no call, no browser)', () => {
     const room = read('features/groups/GroupView.tsx');
     expect(room).toContain('<HeaderIdentity picture={<GroupTile members={members} size={24} bare />} name={group.name} role={roleLine(group)}');
-    expect(room).toContain('<HeaderButtons screen={remote} team />');
+    expect(room).toContain('<HeaderButtons screen={screen} team />');
   });
 
   it('opens the panel with a small title and its close button', () => {

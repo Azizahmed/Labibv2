@@ -10,6 +10,7 @@ import { MemoryPanel } from '../../features/memory/MemoryPanel';
 import { RoutinesPanel } from '../../features/routines/RoutinesPanel';
 import { FilesPanel } from '../../features/files/FilesPanel';
 import { ComputerPanel } from '../../features/cloud/ComputerPanel';
+import { useCloudScreen } from '../../features/cloud/screenAccess'; // LABIB
 import { ComputerPromo } from '../../features/cloud/ComputerPromo';
 import { useCloudLink } from '../../features/cloud/cloudClient';
 import { TeamPanel } from '../../features/groups/TeamPanel'; // LABIB: a team's own panel (item 3)
@@ -101,12 +102,13 @@ export function RightPanel() {
   const inGroup = useStore((s) => s.selectedGroupId !== null);
   const bot = useStore(selectSelectedBot);
   const working = useStore((s) => { const t = selectSelectedThread(s); return !!t && t.botId === s.selectedBotId && t.status === 'running'; });
-  const tab: RightTab = chosen === 'browser' && remote ? 'threads' : chosen; // LABIB: no Browser tab on a remote computer
+  const screen = useCloudScreen() || MOCK_SCREEN; // LABIB: a company's screen is its admins'
+  const tab: RightTab = remote && (chosen === 'browser' || (chosen === 'computer' && !screen)) ? 'threads' : chosen; // LABIB: no Browser tab on a remote computer
   const top = topOf(tab);
   const browserLabel = useBrowserTabLabel(); // LABIB: in the interface's language
   const t = useT(); // LABIB: the tabs' words
   const said = <T extends string>(items: TabItem<T>[]): TabItem<T>[] => items.map((x) => (TAB_WORD[x.id] ? { ...x, label: t(TAB_WORD[x.id]!) } : x)); // LABIB: in the interface's language
-  const tops = said(remote ? [THREADS_TAB, COMPUTER_TAB, ADVANCED_TAB] : [THREADS_TAB, COMPUTER_TAB, { ...BROWSER_TAB, label: browserLabel }, ADVANCED_TAB]); // LABIB: Browser on this computer
+  const tops = said(remote ? [THREADS_TAB, ...(screen ? [COMPUTER_TAB] : []), ADVANCED_TAB] : [THREADS_TAB, COMPUTER_TAB, { ...BROWSER_TAB, label: browserLabel }, ADVANCED_TAB]); // LABIB: Browser on this computer
   if (top === 'advanced') lastAdvanced = tab;
   // LABIB: a team's room has its own panel (features/groups/TeamPanel, item 3), opened by its name as a bot's is
   const open = wantOpen;
@@ -144,7 +146,7 @@ export function RightPanel() {
             ) : null}
           </div>
         ) : null}
-        {inGroup ? <TeamPanel remote={remote} /> /* LABIB: a team's own panel (item 3) */ : <div className="min-h-0 flex-1"><Body tab={tab} remote={remote} /></div>}
+        {inGroup ? <TeamPanel remote={remote && screen} /> /* LABIB: a team's own panel (item 3) */ : <div className="min-h-0 flex-1"><Body tab={tab} remote={remote} /></div>}
       </div>
       {/* LABIB: its label in the interface's language */}
       <ResizeHandle side="start" label={t('labib.app.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />

@@ -5,6 +5,7 @@
  */
 import { createServer, type Server } from 'node:net';
 import { existsSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
@@ -292,6 +293,16 @@ describe('the desktop’s screen socket', () => {
     const echoed = new Promise<string>((res) => o.ws!.once('message', (d) => res(d.toString())));
     o.ws!.send(Buffer.from('hello'));
     expect(await echoed).toBe('hello');
+    o.ws!.close();
+  });
+
+  it('reaches the screen through its socket file when it has one', async () => {
+    const path = process.platform === 'win32' ? `\\\\.\\pipe\\labib-vnc-${process.pid}` : join(tmpdir(), `labib-vnc-${process.pid}.sock`);
+    vnc = createServer((s) => { s.write('RFB 003.008\n'); s.on('error', () => undefined); });
+    await new Promise<void>((r) => vnc!.listen(path, r));
+    const h = await makeHeadless({ env: { LABIB_VNC_PORT: '1', LABIB_VNC_SOCKET: path } });
+    const o = await open(`ws://127.0.0.1:${h.port}/websockify?token=${encodeURIComponent(h.control.desktopToken(30).token)}`);
+    expect(o.first).toBe('RFB 003.008\n');
     o.ws!.close();
   });
 

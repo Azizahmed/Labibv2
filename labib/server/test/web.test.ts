@@ -20,13 +20,12 @@ describe('the web pages', () => {
     expect((await h.call('GET', '/checkout/return?status=maybe&lang=en')).json).toContain('status=failure');
   });
 
-  it('shows the invite page with a link into the app, and refuses a junk token', async () => {
+  it('refuses a junk invite token, and says plainly when an invite is gone', async () => {
     const h = await harness();
-    const t = 'invtok_' + 'a'.repeat(30);
-    const r = await h.call('GET', `/invite?token=${t}&lang=en`);
-    expect(r.status).toBe(200);
-    expect(r.json).toContain(`labib://cloud/invite?token=${t}`);
     expect((await h.call('GET', '/invite?token=short')).status).toBe(400);
+    const gone = await h.call('GET', `/invite?token=invtok_${'a'.repeat(30)}&lang=en`);
+    expect(gone.status).toBe(400);
+    expect(gone.json).toContain('no longer open');
   });
 
   it('shows a join link with a button into the app, the code filled in, and the code to type, in both languages', async () => {

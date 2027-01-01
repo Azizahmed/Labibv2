@@ -33,9 +33,9 @@ describe('the Hire a team gallery', () => {
     setLocale('en');
     const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
     expect(out.match(/<article class="lb-card"/g)).toHaveLength(15);
-    expect(out).toContain('Add a team');
-    expect(out).toContain('Search teams');
-    expect(out.match(/Hire this team/g)).toHaveLength(15);
+    expect(out).toContain('Add an agent team');
+    expect(out).toContain('Search agent teams');
+    expect(out.match(/Add these agents/g)).toHaveLength(15);
     expect(out).toContain('5 agents');
     expect(out).toContain('Led by ');
     expect(out).toContain('class="ff-host"');
@@ -56,9 +56,9 @@ describe('the Hire a team gallery', () => {
     await new Promise((r) => setTimeout(r, 50));
     const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
     expect(out.match(/<article class="lb-card"/g)).toHaveLength(15);
-    expect(out).toContain('إضافة فريق');
+    expect(out).toContain('إضافة فريق وكلاء');
     expect(out).toContain('مكتب العمليات');
-    expect(out).toContain('إضافة هذا الفريق');
+    expect(out).toContain('إضافة هؤلاء الوكلاء');
     expect(out).toContain('بقيادة لمياء');
     expect(out).toContain('dir="rtl"');
     expect(out).toContain('5 وكلاء');

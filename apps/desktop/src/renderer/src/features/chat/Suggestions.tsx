@@ -91,6 +91,7 @@ function useFacts(bot: Bot, arabicChat = false): SuggestionFacts {
   const conn = useStore((s) => s.conn);
   const connections = useAppsUi((s) => s.connections);
   const lacks = useCloudLacks();
+  const onCloud = useStore((s) => !!s.system?.cloud); // LABIB
   const voice = useLiveCallAvailable();
   const cloudOffer = useCloudOfferEligible();
   // the apps' state is read once where no view has read it yet (Apps, Settings)
@@ -108,6 +109,7 @@ function useFacts(bot: Bot, arabicChat = false): SuggestionFacts {
     apps: apps?.configured ? appSlugs : undefined,
     connected: apps?.configured ? connected : undefined,
     computerUse: bot.computerUse && computerOn,
+    cloudComputer: onCloud, // LABIB
     voice,
     teach: TEACH && !lacks.teach,
     cloudOffer,

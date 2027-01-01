@@ -3,8 +3,8 @@
  * caller's role, team member id, bot id and the turn's origin (host.ts `viewerOf`), never from anything a bot or a
  * message says.
  *
- * - A person on a team's computer sees their own notes and the shared ones; an admin sees everyone's. On a person's own
- *   computer there is one person, who sees all of them.
+ * - A person on a team's computer sees their own notes and the shared ones, an admin too: a colleague's private note is
+ *   nobody else's (the owner, 2027-01-01). On a person's own computer there is one person, who sees all of them.
  * - A bot sees the notes of the member it runs for (`Bot.memberId`; on a person's own computer, all of them) and the
  *   shared ones. It makes notes freely, marked as its own. It changes an existing note only in a turn the person
  *   started (typed in the window, on the phone or through a chat channel), never on a routine's run or another bot's
@@ -18,8 +18,10 @@ export type NoteViewer =
     kind: 'person';
     /** the team member (a team's computer); absent: the computer's own person */
     member?: string;
-    /** sees and changes every note: the computer's owner, a team's admin */
+    /** changes and removes every note they see: the computer's owner, a team's admin */
     admin: boolean;
+    /** the account's own device on a team's computer: one more person there, who sees no one else's */
+    account?: boolean;
   }
   | {
     kind: 'bot';
@@ -43,8 +45,8 @@ const forbidden = (why: string): NoteError => new NoteError('forbidden', why);
 export const madeBy = (n: Pick<Note, 'source'>, botId: string): boolean => n.source.kind === 'bot' && n.source.id === botId;
 
 export function canSee(n: Pick<Note, 'owner' | 'shared'>, v: NoteViewer): boolean {
-  if (v.kind === 'bot') return n.shared || n.owner === v.member;
-  return v.admin || n.shared || n.owner === v.member;
+  if (n.shared || n.owner === v.member) return true;
+  return v.kind === 'person' && v.admin && !v.member && !v.account;
 }
 
 /** what a bot may change on a note: its words and tags; never who sees it or where it sits */

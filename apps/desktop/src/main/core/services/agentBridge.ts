@@ -145,7 +145,7 @@ export class AgentBridgeService {
     // a hidden turn (AppuBot asking what to remember) never shows in the chat: nobody is there to answer
     if (this.ctx.s.chat.isHiddenTurn(a.threadId)) return Promise.resolve(null);
     const questionId = newId('q');
-    const part: QuestionPart = { type: 'question', questionId, question: q.question, options: q.options, ...(q.form ? { form: q.form } : {}) };
+    const part: QuestionPart = { type: 'question', questionId, question: q.question, options: q.options, ...(q.form ? { form: q.form } : {}), askedAt: Date.now() /* LABIB */ };
     const { messageId, partIndex } = this.ctx.s.chat.appendPart(a.threadId, part);
     // LABIB: what the notification says ("Ada has a question", "Ada needs Gmail"…) is @labib/ui chatWordsCore `questionTitle`
     return new Promise((resolve) => {
@@ -246,7 +246,7 @@ export class AgentBridgeService {
     if (o !== null) {
       const fields = q.part.form?.fields ?? [];
       const part: QuestionPart = {
-        ...q.part, answer: o.answer,
+        ...q.part, answer: o.answer, answeredAt: Date.now(), // LABIB
         ...(o.values && q.part.form ? { values: withoutSecrets(fields, o.values) } : {}),
         ...(o.declined ? { declined: true } : {}),
         ...(o.savedId ? { savedId: o.savedId } : {}),

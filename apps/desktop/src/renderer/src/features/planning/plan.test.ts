@@ -7,22 +7,23 @@ const routine = (id: string, schedule: string, extra: Partial<Routine> = {}): Ro
 });
 // a Monday, at midnight here
 const MON = new Date(2026, 11, 7).getTime();
-const week = weekDays(MON);
+const week = weekDays(MON, 1);
 const at = (day: number, h: number, m = 0) => { const d = new Date(day); d.setHours(h, m, 0, 0); return d.getTime(); };
 
 describe('planning', () => {
-  it('lays out a week from Monday, and a month as the whole weeks it touches', () => {
-    expect(week).toHaveLength(8);
-    expect(weekDays(nextDay(MON, 3))[0]).toBe(MON);
-    expect(new Date(week[7]!).getDay()).toBe(1);
+  it('lays out a week from Sunday, and a month as the whole weeks it touches', () => {
+    const sun = nextDay(MON, -1);
+    expect(weekDays(MON)).toHaveLength(8);
+    expect(weekDays(nextDay(MON, 3))[0]).toBe(sun);
+    expect(new Date(weekDays(MON)[7]!).getDay()).toBe(0);
     const dec = monthDays(new Date(2026, 11, 15).getTime());
     expect(dec).toHaveLength(36);
-    expect(new Date(dec[0]!).getDate()).toBe(30); // Monday 30 November
+    expect(new Date(dec[0]!).getDate()).toBe(29); // Sunday 29 November
     expect(dec.every((d, i) => i === 0 || d > dec[i - 1]!)).toBe(true);
-    // February 2027 starts on a Monday and fills exactly four weeks
-    expect(monthDays(new Date(2027, 1, 10).getTime())).toHaveLength(29);
-    // August 2027 starts on a Sunday: six weeks
-    expect(monthDays(new Date(2027, 7, 10).getTime())).toHaveLength(43);
+    // February 2026 starts on a Sunday and fills exactly four weeks
+    expect(monthDays(new Date(2026, 1, 10).getTime())).toHaveLength(29);
+    // May 2027 starts on a Saturday: six weeks
+    expect(monthDays(new Date(2027, 4, 10).getTime())).toHaveLength(43);
   });
 
   it('places each run on its day, from now on', () => {

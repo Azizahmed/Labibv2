@@ -316,6 +316,9 @@ importers:
       '@labib/notes':
         specifier: workspace:*
         version: link:../../labib/packages/notes
+      '@labib/office-mcp':
+        specifier: workspace:*
+        version: link:../../labib/packages/office-mcp
       '@labib/outward':
         specifier: workspace:*
         version: link:../../labib/packages/outward

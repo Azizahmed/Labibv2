@@ -78,7 +78,8 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
   const login = async (m: AuthMethod | undefined = methods[0]) => {
     if (m?.vars?.length) return setKeysFor(m);
     if (signsInHere(p, m)) return setHereFor({ method: m });
-    if (onCloud) return void signInOnDesktop(p, m); // LABIB: OpenCode's own menu, on the cloud computer's screen
+    // LABIB: OpenCode's own menu, on the cloud computer's screen; a company's shared one takes no one's sign-in
+    if (onCloud) return useCloudLink.getState().team ? setHereFor({ method: m }) : void signInOnDesktop(p, m);
     setBusy('auth');
     const r = await call('providers.authenticate', { id: p.id, methodId: m?.id }, { errorTitle: t('labib.agent.logInFailed', { name: iso(p.name) }) });
     if (r) pushToast({ title: r.ok ? t('labib.agent.logInTitle', { name: iso(p.name) }) : t('labib.agent.finishLogIn'), body: r.message ?? t('labib.agent.logInSteps', { terminal: iso(TERMINAL) }), level: 'info' });

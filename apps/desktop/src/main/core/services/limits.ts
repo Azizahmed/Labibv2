@@ -431,7 +431,7 @@ export class LimitsService {
     // LABIB: another OpenCode account's sign-in is in its own folder, which this variable (from before 2.x) would override
     if (spec.profile?.of === 'opencode') delete env.OPENCODE_DATA_DIR;
     const home = this.ctx.s.logins.homeOf(scope);
-    return home ? applyLoginHome(env, home, Object.values(PROFILE_HOME_ENV), spec.profile && profileHomeEnv(spec.profile.of, spec.profile.home)) : env; // LABIB: an OpenCode account has two folders
+    return home ? { ...applyLoginHome(env, home, Object.values(PROFILE_HOME_ENV), spec.profile && profileHomeEnv(spec.profile.of, spec.profile.home)), ...this.ctx.s.logins.personEnv(scope) } : env; // LABIB: an OpenCode account has two folders; as that person, on a company's computer
   }
 
   /** the folder of Codex rollouts for an agent in a scope (`<CODEX_HOME>/sessions`) */

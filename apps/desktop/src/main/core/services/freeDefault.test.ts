@@ -133,6 +133,24 @@ describe('who follows it', () => {
     expect((await say(chatOn().id)).modelId).toBe(EMBER);
   });
 
+  it('a model a person chose that is gone is said once in the reply, with the one that answered', async () => {
+    await start();
+    await choose(HY4);
+    const GONE = 'opencode/minimax-m3.1-flash-free'; // among the retired ones
+    const notes = (id: string) => core!.services.threads.messages(id).flatMap((m) => m.parts).filter((p) => p.type === 'system');
+    const t = chatOn(GONE);
+    expect((await say(t.id)).modelId).toBe(HY4);
+    expect(notes(t.id)).toEqual([expect.objectContaining({ level: 'info', model: expect.objectContaining({ modelId: HY4, gone: expect.stringMatching(/minimax/i) }) })]);
+    await say(t.id, 'and again');
+    expect(notes(t.id)).toHaveLength(1);
+    // Labib's own pick moving is no news to anyone
+    await again();
+    const own = chatOn(GONE, GONE);
+    const before = notes(own.id).length;
+    await say(own.id);
+    expect(notes(own.id)).toHaveLength(before);
+  });
+
   it('a chat Labib picked for moves at its next turn, in the same conversation, whether its agent is up or not', async () => {
     await start();
     const t = chatOn();

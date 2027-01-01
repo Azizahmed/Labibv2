@@ -370,7 +370,9 @@ export class FilesService {
     if (!p || !isAbsolute(p)) throw new RpcError('invalid_params', 'Path must be absolute');
     if (!existsSync(p)) throw new RpcError('not_found', `File not found: ${p}`);
     const rp = real(p);
-    const roots = process.platform === 'win32' ? [homedir(), tmpdir()] : [homedir(), '/tmp', '/private/tmp', tmpdir()];
+    // LABIB: and the agents' own folders, which on a cloud computer are beside the home folder (/workspace): without them
+    // every file an agent made in its own folder was refused there
+    const roots = [...(process.platform === 'win32' ? [homedir(), tmpdir()] : [homedir(), '/tmp', '/private/tmp', tmpdir()]), this.ctx.paths.botsRoot];
     if (!roots.some((r) => isUnder(rp, r))) throw new RpcError('forbidden', `Refusing to send files outside your home folder or ${process.platform === 'win32' ? 'the temp folder' : '/tmp'}: ${p}`);
     if (botThread) this.ctx.s.fileAccess.checkHandOver(botThread, rp); // LABIB: only from a folder the bot may use
     const st = statSync(rp);

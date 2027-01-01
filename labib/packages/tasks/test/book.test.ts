@@ -84,14 +84,18 @@ describe('the task book', () => {
 });
 
 describe('team computers (decision 1)', () => {
-  it('a member sees their own and the shared tasks; an admin sees everyone\'s', () => {
+  it('a member sees their own and the shared tasks; an admin sees no more than that', () => {
     const b = book();
     const mine = b.add({ title: 'Sara private' }, sara);
     const shared = b.add({ title: 'Team shared', shared: true }, sara);
     const his = b.add({ title: 'Omar private' }, omar);
     expect(b.list(sara).map((t) => t.id)).toEqual([mine.id, shared.id]);
     expect(b.list(omar).map((t) => t.id)).toEqual([shared.id, his.id]);
-    expect(b.list(admin)).toHaveLength(3);
+    expect(b.list(admin).map((t) => t.id)).toEqual([shared.id]);
+    expect(code(() => b.update(mine.id, { title: 'x' }, admin))).toBe('not_found');
+    // the account's own device is one more person there; alone on a computer, a person sees everything
+    expect(b.list({ kind: 'person', admin: true, account: true }).map((t) => t.id)).toEqual([shared.id]);
+    expect(b.list(owner)).toHaveLength(3);
   });
 
   it('a limited member cannot read, change or remove another member\'s private task', () => {
@@ -122,6 +126,11 @@ describe('team computers (decision 1)', () => {
     expect(t).toMatchObject({ owner: 'm_sara', shared: false });
     expect(b.list(sara).map((x) => x.id)).toEqual([t.id]);
     expect(b.list(omar)).toEqual([]);
+    // who gave it follows it, and one handed over later reaches its new person
+    expect(b.list(admin).map((x) => x.id)).toEqual([t.id]);
+    const own = b.add({ title: 'Order paper' }, admin);
+    b.update(own.id, { assignee: { kind: 'person', id: 'm_omar' } }, admin);
+    expect(b.list(omar).map((x) => x.id)).toEqual([own.id]);
   });
 });
 
@@ -140,7 +149,7 @@ describe('bots (decisions 2 and 6)', () => {
     expect(code(() => b.update(t.id, { review: 'kept' }, bot('b_writer')))).toBe('forbidden');
     expect(code(() => b.remove(t.id, bot('b_writer')))).toBe('forbidden');
     const mine = b.add({ title: 'Mine' }, owner);
-    expect(code(() => b.update(mine.id, { status: 'done' }, bot('b_writer')))).toBe('not_found');
+    expect(code(() => b.update(mine.id, { status: 'done' }, bot('b_writer')))).toBe('forbidden');
     expect(b.update(t.id, { review: 'kept' }, owner).review).toBe('kept');
     expect(b.update(t.id, { status: 'done' }, owner).status).toBe('done');
   });
@@ -152,9 +161,10 @@ describe('bots (decisions 2 and 6)', () => {
     expect(b.update(t.id, { status: 'done', notes: 'Report in the chat' }, bot('b_research')).status).toBe('done');
     expect(code(() => b.update(t.id, { assignee: { kind: 'person' } }, bot('b_research')))).toBe('forbidden');
     expect(code(() => b.update(t.id, { shared: true }, bot('b_research')))).toBe('forbidden');
-    // another bot neither sees nor changes it
-    expect(b.list(bot('b_other'))).toEqual([]);
-    expect(code(() => b.update(t.id, { status: 'todo' }, bot('b_other')))).toBe('not_found');
+    // another of the person's bots reads it and can't change it; a colleague's bot doesn't see it
+    expect(b.list(bot('b_other')).map((x) => x.id)).toEqual([t.id]);
+    expect(code(() => b.update(t.id, { status: 'todo' }, bot('b_other')))).toBe('forbidden');
+    expect(b.list(bot('b_sara', { member: 'm_sara' }))).toEqual([]);
   });
 
   it('a bot\'s own task needs the person to have asked: a routine\'s turn is refused', () => {
@@ -172,14 +182,22 @@ describe('bots (decisions 2 and 6)', () => {
     expect(b.list(omar)).toHaveLength(0);
   });
 
-  it('the Office manager reads every task and its priority and due day are marked as suggestions', () => {
+  it('the Office manager reads its own person\'s tasks and its priority and due day are marked as suggestions', () => {
     const b = book();
     b.add({ title: 'Omar private' }, omar);
     const t = b.add({ title: 'Send the contract', priority: 'high', due: '2026-12-03' }, bot('b_office', { manager: true }));
     expect(t).toMatchObject({ priority: 'high', due: '2026-12-03', suggested: ['priority', 'due'], review: 'pending' });
-    expect(b.list(bot('b_office', { manager: true }))).toHaveLength(2);
+    expect(b.list(bot('b_office', { manager: true })).map((x) => x.id)).toEqual([t.id]);
     // the person setting it takes the mark off
     expect(b.update(t.id, { priority: 'low' }, owner).suggested).toEqual(['due']);
+  });
+
+  it('a bot reads what its person wrote and what the team shares, never a colleague\'s private task', () => {
+    const b = book();
+    const mine = b.add({ title: 'Sara private' }, sara);
+    const shared = b.add({ title: 'Team shared', shared: true }, omar);
+    b.add({ title: 'Omar private' }, omar);
+    expect(b.list(bot('b_sara', { member: 'm_sara' })).map((t) => t.id)).toEqual([mine.id, shared.id]);
   });
 
   it('a dismissed capture leaves the list unless asked for', () => {

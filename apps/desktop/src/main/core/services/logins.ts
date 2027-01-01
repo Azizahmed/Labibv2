@@ -81,6 +81,16 @@ export class LoginsService {
     // LABIB: with a folder of the agents' own (`CorePaths.agentDir`) the home goes there, apart from the scope's keys
     const agents = this.ctx.paths.agentDir;
     const home = agents ? join(agents, 'members', this.slug(scope), 'home') : join(this.dirOf(scope), 'home');
+    // LABIB: the folders above the home are the core's, and the agents' user must pass through them to reach it: 0711
+    // lets it pass without listing who is there (0700 stopped every agent of a team's computer at its first message)
+    if (agents) for (const d of [join(agents, 'members'), join(agents, 'members', this.slug(scope))]) this.ensureDir(d, 0o711);
+    // LABIB: on a company's computer it is that person's alone; a home that can't be closed to the others isn't used
+    const people = this.ctx.deps.people;
+    if (people) {
+      mkdirSync(home, { recursive: true, mode: 0o700 });
+      people.keep(home, scope);
+      return home;
+    }
     this.ensureDir(home);
     // LABIB: B.4: agents' folders outside the core's data, owned by their user
     if (agents) this.ctx.deps.agentOwn?.(home);
@@ -89,10 +99,24 @@ export class LoginsService {
   /** a per-scope file (`agent-keys.json`, `vault.json`, `apps.json`) */
   fileOf(scope: LoginScope, name: string): string { return join(this.dirOf(scope), name); }
   /** what the runtime gets for a scope */
-  loginEnv(scope: LoginScope): { loginHome?: string; loginScope?: string; runAs?: { uid: number; gid: number } } {
+  loginEnv(scope: LoginScope): { loginHome?: string; loginScope?: string; runAs?: { uid: number; gid: number }; personEnv?: Record<string, string> } {
     const loginHome = this.homeOf(scope);
     const user = this.userOf(scope);
-    return { ...(loginHome ? { loginHome } : {}), ...(scope ? { loginScope: scope } : {}), ...(user ? { runAs: { uid: user.uid, gid: user.gid } } : {}) };
+    return { ...(loginHome ? { loginHome } : {}), ...(scope ? { loginScope: scope } : {}), ...(user ? { runAs: { uid: user.uid, gid: user.gid } } : {}), ...(scope && this.ctx.deps.people ? { personEnv: this.personEnv(scope) } : {}) };
+  }
+  /** LABIB: whose program it is, for one started outside the agent runtime (git, a usage check, a password manager) */
+  personEnv(scope: LoginScope): Record<string, string> { return (scope && this.ctx.deps.people?.env(scope)) || {}; }
+  /** LABIB: a bot's folder is its person's alone on a company's computer (nothing to do elsewhere) */
+  keepBotFolder(bot: Pick<Bot, 'memberId' | 'workspace'>): void {
+    const scope = this.scopeOfBot(bot);
+    if (scope) this.ctx.deps.people?.keep(bot.workspace, scope);
+  }
+  /** LABIB: every bot's, at the start and when a computer becomes a company's */
+  keepBotFolders(): void {
+    if (!this.own() || !this.ctx.deps.people) return;
+    for (const b of this.ctx.s.bots.list()) {
+      try { this.keepBotFolder(b); } catch (e) { this.ctx.log.error(`could not close ${b.workspace} to the others`, String(e)); }
+    }
   }
   /** a folder the scope's OS user and the core both work in: setgid + 2770 */
   share(dir: string, scope: LoginScope): void {
@@ -126,7 +150,7 @@ export class LoginsService {
   // LABIB: B.4: agents' folders outside the core's data, owned by their user
   private slug(scope: LoginScope): string { return scope.replace(/^member:/, '').replace(/[^A-Za-z0-9_-]/g, '_'); }
 
-  private ensureDir(dir: string): void {
-    try { mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700); } catch { /* exists, or a read-only disk: the next write says */ }
+  private ensureDir(dir: string, mode = 0o700): void {
+    try { mkdirSync(dir, { recursive: true, mode }); chmodSync(dir, mode); } catch { /* exists, or a read-only disk: the next write says */ }
   }
 }

@@ -52,7 +52,7 @@ export interface AccountsCore {
   s: {
     providers: {
       list(scope?: string): Provider[];
-      addProfile(p: { of: string; name: string }): Promise<Provider>;
+      addProfile(p: { of: string; name: string }, scope?: string): Promise<Provider>;
       renameProfile(id: string, name: string): Promise<Provider>;
       delete(id: string): Promise<{ ok: true }>;
     };
@@ -373,7 +373,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
       const count = providersOf(base, viewer.scope).length;
       if (count >= ACCOUNTS_MAX) throw o.fail('limit', `${ACCOUNTS_MAX} accounts is the most an agent can have. Remove one first.`);
       const label = p.label?.trim();
-      const profile = await s.providers.addProfile({ of: base, name: label || `Account ${count + 1}` });
+      const profile = await s.providers.addProfile({ of: base, name: label || `Account ${count + 1}` }, viewer.scope);
       if (!label) store.setAutoLabel(profile.id, true);
       if (team() && viewer.member) store.setOwner(profile.id, viewer.member);
       let login: DeviceLogin | undefined;

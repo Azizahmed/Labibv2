@@ -6,7 +6,8 @@
  * - every agent session (`forSession`): its process and terminals run in the sandbox where there is one, its ACP file
  *   requests are checked, and Claude Code and OpenCode get their own deny rules;
  * - every path a bot hands the core (`checkHandOver`): sending a file, hearing one, a page's pictures.
- * A cloud computer is left as it is (gVisor and the agents' own user already keep them apart there).
+ * A person's cloud computer is left as it is (gVisor and the agents' own user already keep them apart there); on a
+ * company's, each person's agents are held to what that person may open (`ofPerson`).
  */
 import { homedir } from 'node:os';
 import { getPathString, type McpServer, type SessionFolders } from '@appubot/agent-runtime';
@@ -15,6 +16,9 @@ import { FolderRefused, browseFolders, confinement, folderPolicy, inPersonFolder
 import type { CoreCtx } from '../context';
 import { agentDirOf } from '../context';
 import { RpcError } from '../util';
+
+/** said when a bot's (or a room's) working folder is another person's on a company's computer (`labib.server…` translates it) */
+export const NOT_THEIR_FOLDER = 'This agent can’t work in that folder: it belongs to someone else. Choose another one.';
 
 export class FileAccessService {
   constructor(private ctx: CoreCtx) {}
@@ -61,10 +65,32 @@ export class FileAccessService {
 
   /** The folders of a session the chat opens for `bot` (undefined on a cloud computer). */
   async forSession(bot: Bot, thread: Pick<Thread, 'cwd'>, providerId: string, cwd: string, mcpServers: McpServer[], loginHome?: string): Promise<SessionFolders | undefined> {
-    if (!this.applies) return undefined;
+    if (!this.applies) {
+      const held = this.ofPerson(bot);
+      if (!held) return undefined;
+      // its own folder is closed to the others before it starts; a working folder that isn't its person's is refused
+      this.ctx.s.logins.keepBotFolder(bot);
+      try { held.check(cwd, false); } catch { throw new RpcError('forbidden', NOT_THEIR_FOLDER); }
+      return held;
+    }
     const programs = mcpServers.flatMap((m) => (m.type === 'http' ? [] : [m.command, ...m.args]));
     const policy = this.policy(bot, thread, { programs, path: await getPathString().catch(() => process.env.PATH ?? ''), ...(loginHome ? { loginHome } : {}) });
     return sessionFolders(policy, providerBase(providerId), cwd);
+  }
+
+  /**
+   * A company's computer: what the core opens for an agent there (its file requests, a file it sends) is what its person
+   * could open themselves. The agent's own programs are held to it by the system (apps/headless/src/people.ts).
+   */
+  private ofPerson(bot: Bot): SessionFolders | undefined {
+    const people = this.ctx.deps.people;
+    const scope = this.ctx.s.logins.scopeOfBot(bot);
+    if (!people || !scope) return undefined;
+    return {
+      check: (path, write) => { if (!people.may(scope, path, write)) throw new FolderRefused(path); },
+      wrap: (launch) => launch,
+      env: (env) => env,
+    };
   }
 
   /**
@@ -83,10 +109,14 @@ export class FileAccessService {
    * bot's folders or a temp folder. The bot is the one whose chat `threadId` is.
    */
   checkHandOver(threadId: string | undefined, path: string): void {
-    if (!this.applies || !threadId) return;
+    if (!threadId) return;
     const thread = this.ctx.s.threads.get(threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
     if (!bot) return;
+    if (!this.applies) {
+      try { this.ofPerson(bot)?.check(path, false); } catch { throw new RpcError('forbidden', refusalMessage(path)); }
+      return;
+    }
     if (!mayHandOver(this.policy(bot, thread), path)) throw new RpcError('forbidden', refusalMessage(path));
   }
 }

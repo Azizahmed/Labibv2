@@ -91,12 +91,18 @@ export function basename(p: string): string {
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+/** LABIB: the locale for a time inside an English sentence: English always, whatever the window or the system speaks ("9:00 AM", never "9:00 ص") */
+function englishLocale(): string | undefined {
+  const own = intlLocale() ?? new Intl.DateTimeFormat().resolvedOptions().locale;
+  return own.startsWith('en') ? intlLocale() : 'en-US';
+}
+
 function at(h: string, m: string): string {
   const hh = Number(h);
   const mm = Number(m);
   if (!Number.isFinite(hh) || !Number.isFinite(mm)) return `${h}:${m}`;
   const d = new Date(2000, 0, 1, hh, mm);
-  return d.toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit', ...clockHours() });
+  return d.toLocaleTimeString(englishLocale(), { hour: 'numeric', minute: '2-digit', ...clockHours() });
 }
 
 /** Human description for common cron shapes; falls back to the raw expression. */

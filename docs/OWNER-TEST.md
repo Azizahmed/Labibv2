@@ -159,3 +159,14 @@ Tests 32 and 33 need the cloud computer updated and the website published first.
 | 51 | Ask an agent, in one message, to open a website, type in its search box and press search | The page opens at the right address, and the whole job takes far less time than before |
 | 52 | Make a new team with three agents | A section with the team's name shows in the sidebar with the three agents under it. The team's chat stays outside it |
 | 53 | On the cloud computer, open a chat and press the screen button at the top | You see your cloud computer live |
+
+## 8. With version 2027.102.1 (Android 0.2.14)
+
+| Test | Do this | You should see |
+|---|---|---|
+| 54 | Ask an agent for something with three steps | The answer appears word by word, with one line that says what it is doing now |
+| 55 | Ask any agent "what do I have today?" | It answers from My tasks: what is due, what is late, what to start with |
+| 56 | Ask for a quotation as a Word file, with 15% VAT | A clean Word file with the right total, ready to send |
+| 57 | Open Settings | Four short groups, and the rest under Advanced |
+| 58 | Search for a file by its name | The file is in the results and opens |
+| 59 | On the cloud computer, ask an agent to make a small text file and send it to you | The file arrives at the first try |

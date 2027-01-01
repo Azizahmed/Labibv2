@@ -14,9 +14,10 @@ import { BotAccess } from './BotAccess';
 // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 import { JadawelPanel } from './JadawelPanel'; // LABIB: Jadawel, above the other apps
 import { ConnectorDialog, ConnectorIcon, type ConnectorStep } from './ConnectorDialog';
+import { LOCAL_SHELVES, categoryWords, localAppSearch, orderedCategories } from '@labib/ui/localApps'; // LABIB
 import { useConnectors } from './connectorsData';
 import { connectorSummary } from './connectorText';
-import { BackLink, COLUMNS, LIST, MarketRow, MarketSearch, PaneHead, PILL, SCROLLER, SeeAll, Shelf, TOP } from './marketKit';
+import { BackLink, COLUMNS, LIST, MarketRow, MarketSearch, PaneHead, PILL, SCROLLER, Shelf, TOP } from './marketKit';
 import {
   RECOMMENDED, accountName, clearCatalogCache, loadConnections, makeDefault, removeAccount, signIn, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps,
   type CatalogList,
@@ -126,17 +127,6 @@ function FullList({ list, empty }: { list: CatalogList; empty: ReactNode }) {
   );
 }
 
-function CategorySection({ id, name, count, onViewAll }: { id: string; name: string; count?: number; onViewAll: () => void }) {
-  const [ref, seen] = useInView<HTMLElement>();
-  const list = useCatalog(seen ? { category: id, limit: SECTION_SIZE } : null);
-  return (
-    // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
-    <Shelf sectionRef={ref} title={name} count={count} action={(count ?? 0) > SECTION_SIZE ? <SeeAll onClick={onViewAll} /> : null}>
-      {list.error ? <Problem text={list.error} onRetry={list.reload} /> : <Grid toolkits={list.toolkits} skeletons={list.loading ? Math.min(count ?? SECTION_SIZE, SECTION_SIZE) : 0} />}
-    </Shelf>
-  );
-}
-
 /** LABIB: the person's own MCP servers (Settings › Apps › Custom connectors), each opening its page. */
 function CustomConnectors({ onOpen }: { onOpen: (step: ConnectorStep) => void }) {
   const t = useT();
@@ -163,10 +153,8 @@ function Directory({ meta, onCategory, onCustom }: { meta: CatalogList; onCatego
   const connsError = useAppsUi((s) => s.connectionsError);
   // signed in to Composio, or a computer that also connects apps on their own servers: there are connections to list
   const lists = useStore((s) => !!s.apps?.configured || !!s.apps?.direct);
-  const { slugs } = useConnectedApps();
-  // anything already connected (or needing a reconnect) is in the connected view instead
-  const recommended = meta.toolkits.filter((t) => !slugs.includes(t.slug)).slice(0, SECTION_SIZE);
-  // what's connected decides what's recommended
+  const known = useMemo(() => new Map(meta.toolkits.map((x) => [x.slug, x])), [meta.toolkits]);
+  const kinds = useMemo(() => orderedCategories(meta.categories), [meta.categories]);
   const waiting = meta.loading || (lists && conns === null && !connsError);
 
   if (meta.error) return <Problem text={meta.error} onRetry={meta.reload} />;
@@ -176,13 +164,25 @@ function Directory({ meta, onCategory, onCustom }: { meta: CatalogList; onCatego
       {connsError ? <Problem text={t('labib.market.apps.connsFailed', { error: connsError })} onRetry={() => void loadConnections()} /> : null}
       <JadawelPanel />{/* LABIB: where the apps agents make live */}
       <CustomConnectors onOpen={onCustom} />
-      {waiting || recommended.length ? (
-        // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
-        <Shelf title={t('labib.market.apps.recommended')}>
-          <Grid toolkits={waiting ? [] : recommended} skeletons={waiting ? SECTION_SIZE : 0} />
+      {/* LABIB: what a business here uses every day, by what it is for, each app once; then every kind as one list to pick
+          from, so 90 shelves led by developer tools no longer follow */}
+      {waiting ? <Shelf title={t('labib.market.shelf.mail')}><Grid toolkits={[]} skeletons={SECTION_SIZE} /></Shelf> : LOCAL_SHELVES.map((s) => {
+        const apps = s.apps.flatMap((slug) => known.get(slug) ?? []);
+        return apps.length ? <Shelf key={s.id} title={t(`labib.market.shelf.${s.id}`)}><Grid toolkits={apps} /></Shelf> : null;
+      })}
+      {kinds.length ? (
+        <Shelf title={t('labib.market.apps.byKind')}>
+          <ul className="flex flex-wrap gap-2 pt-1">
+            {kinds.map((c) => (
+              <li key={c.id}>
+                <button type="button" className={cn(PILL, 'gap-1.5')} onClick={() => onCategory(c.id)}>
+                  {categoryWords(c)}<span className="text-note font-normal text-muted tabular-nums">{c.count}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </Shelf>
       ) : null}
-      {meta.categories.map((c) => <CategorySection key={c.id} id={c.id} name={c.name} count={c.count} onViewAll={() => onCategory(c.id)} />)}
     </>
   );
 }
@@ -240,7 +240,9 @@ function Browse() {
 
   // one call brings the popular picks and the category list (and warms the whole directory)
   const meta = useCatalog({ slugs: RECOMMENDED });
-  const results = useCatalog(q ? { search: q, limit: PAGE } : null);
+  // LABIB: an Arabic search is looked up in Labib's own words first (the directory is in English alone)
+  const arabic = useMemo(() => localAppSearch(q).slice(0, 50), [q]);
+  const results = useCatalog(q ? (arabic.length ? { slugs: arabic } : { search: q, limit: PAGE }) : null);
   const categoryList = useCatalog(category && !q ? { category, limit: PAGE } : null);
   const picked = meta.categories.find((c) => c.id === category);
 
@@ -255,7 +257,7 @@ function Browse() {
   } else if (category) {
     body = (
       // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
-      <Shelf title={picked?.name ?? category} count={categoryList.total}>
+      <Shelf title={picked ? categoryWords(picked) : category} count={categoryList.total}>
         <FullList list={categoryList} empty={t('labib.market.apps.nothing')} />
       </Shelf>
     );

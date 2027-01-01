@@ -94,14 +94,15 @@ describe('a team computer, through the handlers (decision 1)', () => {
   const omar: CallCtx = { role: 'full', deviceId: 'omar-phone', member: 'm_omar' };
   const admin: CallCtx = { role: 'owner', deviceId: 'admin-laptop', member: 'm_admin' };
 
-  it('a limited member cannot see or touch another member\'s private task; an admin sees everyone\'s', async () => {
+  it('a limited member cannot see or touch another member\'s private task; nor can an admin', async () => {
     const his = await h()['tasks.add']({ title: 'Omar private' }, omar) as Task;
     const shared = await h()['tasks.add']({ title: 'Team shared', shared: true }, omar) as Task;
     const list = (cx: CallCtx) => (h()['tasks.list']({ dismissed: false }, cx) as { items: Task[] }).items.map((t) => t.id);
     expect(list(limitedSara)).toContain(shared.id);
     expect(list(limitedSara)).not.toContain(his.id);
     expect(list(sara)).not.toContain(his.id);
-    expect(list(admin)).toEqual(expect.arrayContaining([his.id, shared.id]));
+    expect(list(admin)).toContain(shared.id);
+    expect(list(admin)).not.toContain(his.id);
     expect(() => h()['tasks.update']({ id: his.id, patch: { status: 'done' } }, limitedSara)).toThrow(RpcError);
     expect(() => h()['tasks.remove']({ id: his.id }, limitedSara)).toThrow(/No task/);
   });
@@ -134,9 +135,9 @@ describe('bots, by their agent token', () => {
     expect(listed).toContain('Draft the reply');
   });
 
-  it('another bot sees none of it; the Office manager reads it all', async () => {
+  it('another of the person\'s bots reads the same list; the Office manager too, and suggests', async () => {
     const other = await asAgent(core.services.bots.create({ name: 'Other' }).id);
-    expect((await other.call('tasks.list', {})).items).toEqual([]);
+    expect((await other.call('tasks.list', {})).items.map((t) => t.title)).toContain('Sign the lease');
     const manager = await asAgent(managerId);
     const t = await manager.call('tasks.add', { title: 'Send the contract', priority: 'high', due: '2026-12-03' });
     expect(t.suggested).toEqual(['priority', 'due']);

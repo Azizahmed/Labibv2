@@ -189,14 +189,14 @@ describe('a bot from the bot wizard (instructions and skills given when it is ma
 });
 
 describe('the goal first, in every bot\'s instructions (docs/LEARNING-PLAN.md)', () => {
-  it('restates a big job and asks Go or Change, and never where a small one or nobody waits', () => {
+  it('starts a job at once with its guesses marked, and asks one question only when a wrong guess would cost', () => {
     const text = renderAgentInstructions(BotSchema.parse({ id: 'b', slug: 'ada', name: 'Ada', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 }));
-    const line = text.split('\n').filter((l) => l.startsWith('- Before a big job'));
+    const line = text.split('\n').filter((l) => l.startsWith('- When the user gives you a job'));
     expect(line).toHaveLength(1);
-    for (const part of ['`ask_user`', '"Go" and "Change"', '«ابدأ» and «غيّر»', 'what you don\'t know yet', 'Never do this for a small or clear request', 'in a routine, a workflow, a group or for another bot', '`start_goal` shows its own card']) expect(line[0]).toContain(part);
+    for (const part of ['start it in that same turn', '«[يحتاج تأكيد]»', 'Never make up a fact', 'one question, once, with `ask_user`', '"Go" and "Change"', '«ابدأ» and «غيّر»', 'In a routine, a workflow, a group or for another bot', '`start_goal` shows its own card', 'hand it over and stop']) expect(line[0]).toContain(part);
     // no tanween in the Arabic a bot is told to write
     expect(line[0]).not.toMatch(/[\u064B-\u064D]/);
-    expect(text.indexOf('- Before a big job')).toBeLessThan(text.indexOf('## Keep these instructions'));
+    expect(text.indexOf('- When the user gives you a job')).toBeLessThan(text.indexOf('## Keep these instructions'));
     expect(text).toContain('It may wait for the user to keep it');
   });
 });

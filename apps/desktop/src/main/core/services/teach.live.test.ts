@@ -48,6 +48,16 @@ afterAll(async () => {
 });
 
 describe('teach mode through the screen', () => {
+  // LABIB: an employee on a company's computer: the shared screen is its admins', so the steps are written, not recorded
+  it('works from the written steps, recording nothing, when it is told to', async () => {
+    const teach = core.services.teach;
+    const before = runtime.prompts.length;
+    const s = await teach.start(core.services.bots.list()[0]!.id, 'Send the report', 'Open it, then send it', { describe: true });
+    expect(s.status).toBe('summarizing');
+    await vi.waitFor(() => expect(runtime.prompts.slice(before).some((p) => textOf(p.blocks).includes('work from this description'))).toBe(true), { timeout: 8000 });
+    await teach.stop(s.id, true);
+  });
+
   it('records what a device does on the screen through Labib and hands the steps to the bot', async () => {
     const teach = core.services.teach;
     expect(await teach.support()).toEqual({ recording: true, how: 'live' });

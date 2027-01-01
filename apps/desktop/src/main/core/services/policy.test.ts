@@ -20,21 +20,22 @@ describe('a new bot setting itself up', () => {
     expect(p).toContain('One follow-up that fits their answer');
     expect(p).toContain('What to call you');
     expect(p).toContain('always or never do');
+    expect(p).toContain('Never more than 3 questions in all');
     expect(p).toContain('one at a time with the `ask_user` tool');
     expect(p).toContain('update_bot` with the name they picked, and your job (one short line), and your instructions');
   });
 
   // LABIB: the goal first (docs/LEARNING-PLAN.md, step 3)
-  it('asks first for the result and how they will know, offers an interview, and ends with what it hasn’t asked, in five questions', () => {
+  it('asks first for the result and how they will know, offers an interview, and keeps to a question or three', () => {
     const base = { id: 'b', slug: 'x', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 };
     const asked = (bot: object) => { const p = renderIntroPrompt(BotSchema.parse({ ...base, ...bot })); return { p, lines: p.split('\n').filter((l) => l.startsWith('- ')) }; };
     for (const bot of [{ name: 'New Bot' }, { name: 'Pip' }, { name: 'Ledger', job: 'Bookkeeping' }, { name: 'New Bot', job: 'Bookkeeping' }]) {
       const { p, lines } = asked(bot);
-      expect(lines.length).toBeLessThanOrEqual(5);
+      expect(lines.length).toBeLessThanOrEqual('job' in bot ? 2 : 3);
       expect(lines[0]).toMatch(/result.*how (?:will you|they will) know it went well/);
-      expect(lines.at(-1)).toContain('anything I haven\'t asked');
       expect(p).toContain('ask you to interview them');
-      expect(p).toContain('Never more than 5 questions in all');
+      expect(p).toMatch(/Never more than (?:one question|[23] questions) in all/);
+      expect(p).toContain('If they give you a job instead of an answer, do the job.');
       expect(p).toContain('the result they want and how they will know it went well');
     }
     expect(asked({ name: 'New Bot' }).lines[0]).toContain('interview me');
@@ -47,7 +48,8 @@ describe('a new bot setting itself up', () => {
     expect(named).not.toContain('What to call you');
     const template = renderIntroPrompt(BotSchema.parse({ ...base, name: 'Ledger', job: 'Bookkeeping', instructions: '- Ask first' }));
     expect(template).toContain('mentioning your job (Bookkeeping)');
-    expect(template).toContain('fit your job (Bookkeeping) to them');
+    expect(template).toContain('fits your job (Bookkeeping) to them');
+    expect(template).toContain('Never more than one question in all');
     expect(template).not.toContain("What they'd like you for");
     expect(template).not.toContain('What to call you');
     expect(template).toContain('keep the lines already there');

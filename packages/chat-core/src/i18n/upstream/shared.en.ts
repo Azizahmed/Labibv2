@@ -363,6 +363,8 @@ export const en = {
   'shared.step.movingFile': 'Moving a file',
   'shared.step.searchingFiles': 'Searching your files',
   'shared.step.runningCommand': 'Running a command',
+  'shared.step.workingOn': 'Working on {name}', // LABIB
+  'shared.step.gettingTool': 'Getting a tool ready', // LABIB
   'shared.step.searchingWebFor': 'Searching the web for “{query}”',
   'shared.step.searchingWeb': 'Searching the web',
   'shared.step.usingComputer': 'Using the computer',

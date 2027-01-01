@@ -84,13 +84,14 @@ describe('a team computer, through the handlers', () => {
   const omar: CallCtx = { role: 'full', deviceId: 'omar-phone', member: 'm_omar' };
   const admin: CallCtx = { role: 'owner', deviceId: 'admin-laptop', member: 'm_admin' };
 
-  it('a limited member cannot see or touch another member\'s private note; an admin sees everyone\'s', async () => {
+  it('a limited member cannot see or touch another member\'s private note; nor can an admin', async () => {
     const his = await h()['notes.add']({ title: 'Omar private', body: 'salary' }, omar) as Note;
     const shared = await h()['notes.add']({ title: 'Team shared', shared: true }, omar) as Note;
     const list = (cx: CallCtx) => (h()['notes.list']({}, cx) as { items: { id: string }[] }).items.map((t) => t.id);
     expect(list(limitedSara)).toContain(shared.id);
     expect(list(limitedSara)).not.toContain(his.id);
-    expect(list(admin)).toEqual(expect.arrayContaining([his.id, shared.id]));
+    expect(list(admin)).toContain(shared.id);
+    expect(list(admin)).not.toContain(his.id);
     expect(() => h()['notes.get']({ id: his.id }, limitedSara)).toThrow(/No note/);
     expect(() => h()['notes.update']({ id: his.id, patch: { body: 'x' } }, limitedSara)).toThrow(/No note/);
     expect(() => h()['notes.remove']({ id: shared.id }, limitedSara)).toThrow(/Only the person/);

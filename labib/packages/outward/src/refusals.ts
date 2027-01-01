@@ -44,6 +44,11 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   nameRequired: { en: 'Name is required', ar: 'الاسم مطلوب.' },
   groupName: { en: 'A group needs a name', ar: 'تحتاج المجموعة إلى اسم.' },
   groupBot: { en: 'A group needs at least one bot', ar: 'تحتاج المجموعة إلى وكيل واحد على الأقل.' },
+  // a company's computer, where each person's agents work in folders of their own (services/fileAccess.ts, groups.ts)
+  folderOfAnother: { en: 'This agent can’t work in that folder: it belongs to someone else. Choose another one.', ar: 'لا يستطيع هذا الوكيل العمل في هذا المجلد لأنه يخص شخصا آخر. اختر مجلدا غيره.' },
+  folderOnePerson: { en: 'Agents of different people can’t share one folder. Leave it out: each agent then works in its own.', ar: 'لا يشترك وكلاء أشخاص مختلفين في مجلد واحد. اتركه فارغا ليعمل كل وكيل في مجلده.' },
+  // the one screen of a company's computer (handlers.ts, `SHARED_SCREEN_METHODS`)
+  sharedScreen: { en: 'Only the company’s admins can open its shared computer’s screen.', ar: 'لا يفتح شاشة كمبيوتر الشركة إلا مشرفوها.' },
   groupLead: { en: 'The lead must be one of the members', ar: 'يجب أن يكون القائد أحد أعضاء المجموعة.' },
   routineNamePrompt: { en: 'A routine needs a name and a prompt', ar: 'يحتاج الروتين إلى اسم وطلب.' },
   scheduleNever: { en: 'Schedule: this never runs', ar: 'الجدول: لن يعمل هذا أبدا.' },

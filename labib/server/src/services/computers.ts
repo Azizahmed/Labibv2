@@ -711,7 +711,7 @@ export class ComputerService {
     const owner = c.ownerKind === 'account' ? await this.ctx.repo.accounts.get(c.ownerId) : null;
     const team = c.ownerKind === 'team' ? await this.ctx.repo.teams.get(c.ownerId) : null;
     return {
-      publicUrl, backendUrl: this.ctx.config.publicUrl, hostName: c.hostName,
+      publicUrl, backendUrl: this.ctx.config.publicUrl, hostName: team?.name ?? c.hostName,
       ...(owner?.timeZone ? { timeZone: owner.timeZone } : {}), ...(owner?.locale ? { locale: owner.locale } : {}), ...(team ? { logins: teamLogins(team) } : {}),
     };
   }

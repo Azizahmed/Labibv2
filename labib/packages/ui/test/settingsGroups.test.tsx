@@ -20,17 +20,19 @@ afterEach(() => setLocale('en', false));
 
 describe('the four groups', () => {
   it('are the owner’s, in his order, each with his pages first and in his order', () => {
-    expect(SETTINGS_GROUPS.map((g) => g.id)).toEqual(['general', 'agents', 'integrations', 'account']);
-    expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['General settings & info', 'Agent capabilities', 'Integrations & data', 'Account & administration']);
+    expect(SETTINGS_GROUPS.map((g) => g.id)).toEqual(['general', 'agents', 'integrations', 'account', 'advanced']);
+    expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['General settings & info', 'Agent capabilities', 'Integrations & data', 'Account & administration', 'Advanced']);
     const pages = (id: string) => SETTINGS_GROUPS.find((g) => g.id === id)!.pages;
     // About left the group for the column's foot, What's new inside it (wave 5 #7, #11); Keyboard shortcuts after Appearance (wave 4C)
-    expect(pages('general')).toEqual(['general', 'appearance', 'keyboard']);
+    expect(pages('general')).toEqual(['general', 'appearance']);
     // Account, Billing, Usage, Permissions, Workspace as he listed them; Team (only on a team) after
-    expect(pages('account')).toEqual(['account', 'billing', 'usage', 'permissions', 'workspace', 'team']);
-    expect(pages('agents')).toEqual(['providers', 'instructions', 'voice', 'photos', 'computer', 'folders']);
-    // Apps, Connectivity, Devices, Vault, Storage, Import, Shared pages as he listed them; Backups and API after Storage
-    // (waves 4A, 4C); Transfer after
-    expect(pages('integrations')).toEqual(['apps', 'channels', 'devices', 'vault', 'storage', 'backups', 'api', 'import', 'shares', 'transfer']);
+    expect(pages('account')).toEqual(['account', 'billing', 'usage', 'workspace', 'team']);
+    expect(pages('agents')).toEqual(['providers', 'instructions', 'voice']);
+    expect(pages('integrations')).toEqual(['apps', 'channels', 'devices']);
+    // what people rarely open waits folded at the end (2027-01-01: a new customer met 23 pages)
+    expect(pages('advanced')).toEqual(['permissions', 'computer', 'folders', 'vault', 'shares', 'storage', 'backups', 'import', 'transfer', 'photos', 'api', 'keyboard']);
+    expect(SETTINGS_GROUPS.filter((g) => g.folded).map((g) => g.id)).toEqual(['advanced']);
+    expect(SETTINGS_GROUPS.filter((g) => !g.folded).flatMap((g) => g.pages).length).toBeLessThanOrEqual(13);
   });
 
   it('give every page one group', () => {
@@ -48,8 +50,8 @@ describe('the four groups', () => {
   });
 
   it('list only the pages that show here', () => {
-    expect(settingsGroupPages('account', (p) => p !== 'team' && p !== 'workspace')).toEqual(['account', 'billing', 'usage', 'permissions']);
-    expect(settingsGroupPages('agents', (p) => p !== 'computer' && p !== 'folders')).toEqual(['providers', 'instructions', 'voice', 'photos']);
+    expect(settingsGroupPages('account', (p) => p !== 'team' && p !== 'workspace')).toEqual(['account', 'billing', 'usage']);
+    expect(settingsGroupPages('agents', (p) => p !== 'voice')).toEqual(['providers', 'instructions']);
   });
 
   it('have no tabs left: no tab row, no tab keys, no tab kept per section', () => {
@@ -68,7 +70,7 @@ describe('the column’s words', () => {
   it('say all of it in Arabic in the app’s voice', () => {
     setLocale('ar', false);
     addTranslations({ ar: { ...TRANSLATIONS.ar, ...SETTINGS_GROUPS_AR } });
-    expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['الإعدادات العامة والمعلومات', 'قدرات الوكلاء', 'التكامل والبيانات', 'الحساب والإدارة']);
+    expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['الإعدادات العامة والمعلومات', 'قدرات الوكلاء', 'التكامل والبيانات', 'الحساب والإدارة', 'إعدادات متقدمة']);
     expect(SETTINGS_GROUPS_AR['labib.settings.title']).toBe('الإعدادات');
     expect(Object.keys(SETTINGS_GROUPS_AR).sort()).toEqual(Object.keys(SETTINGS_GROUPS_EN).sort());
   });

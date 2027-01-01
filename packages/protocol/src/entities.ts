@@ -725,6 +725,9 @@ export const PartSchema = z.discriminatedUnion('type', [
     values: z.record(z.string(), FormValue).optional(),
     declined: z.boolean().optional(),
     savedId: Id.optional(),
+    // LABIB: when it was asked and answered: the wait for the person isn't counted as the agent's work
+    askedAt: Timestamp.optional(),
+    answeredAt: Timestamp.optional(),
   }),
   /**
    * A note from the app in the thread. `signIn`: the turn stopped because this agent isn't signed in on the computer
@@ -732,7 +735,7 @@ export const PartSchema = z.discriminatedUnion('type', [
    */
   z.object({
     type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'), signIn: z.object({ providerId: Id }).optional(),
-    model: z.object({ providerId: Id, modelId: z.string().optional(), reason: z.enum(['limit', 'sign-in', 'down', 'back']) }).optional(),
+    model: z.object({ providerId: Id, modelId: z.string().optional(), reason: z.enum(['limit', 'sign-in', 'down', 'back']), /* LABIB: the chosen model's name, when it is no longer there and another answered */ gone: z.string().max(200).optional() }).optional(),
     // LABIB: what the bot learned from the chat on its own (labib/packages/learning): the window offers Undo (`learning.undo`);
     // `waiting`: a suggestion the person keeps, edits or discards; `skill`: a skill's name; `quote`: their words it comes from
     learned: z.object({

@@ -20,6 +20,8 @@ export interface NoteCaller {
   role: 'owner' | 'full' | 'limited' | 'agent';
   /** a team's computer: the member the device belongs to */
   member?: string;
+  /** the computer's own account on a team's computer: a person beside the members */
+  account?: boolean;
   /** an agent session: its bot and chat */
   agent?: { botId: string; threadId: string };
 }
@@ -154,9 +156,9 @@ export function createNotesHost(core: NotesCore, o: NotesHostOptions): NotesHost
       const member = core.s.bots.get(botId)?.memberId;
       return { kind: 'bot', botId, ...(member ? { member } : {}), askedByPerson: () => askedByPerson(threadId) };
     }
-    // the computer's owner and a team's admin see everyone's; the owner's own phone too (a full device of no member)
+    // the computer's owner, a team's admin, and the owner's own phone (a full device of no member)
     const admin = who.role === 'owner' || (who.role === 'full' && !who.member);
-    return { kind: 'person', admin, ...(who.member ? { member: who.member } : {}) };
+    return { kind: 'person', admin, ...(who.member ? { member: who.member } : {}), ...(who.account ? { account: true } : {}) };
   };
 
   const run = <T>(fn: () => T): T => {

@@ -39,6 +39,8 @@ export interface SuggestionFacts {
   routines: number;
   /** groups on this computer; undefined where the computer has none to offer */
   groups?: number;
+  /** LABIB: a cloud computer, which has none of the person's own folders */
+  cloudComputer?: boolean;
   /** a phone (iOS or Android) paired with this computer */
   phonePaired?: boolean;
   /** this bot answers on Telegram */
@@ -92,7 +94,7 @@ export function eligibleSuggestions(f: SuggestionFacts): Suggestion[] {
   if (apps.has('github')) out.push(ask('github', 'What changed on GitHub today?'));
   if (apps.has('notion')) out.push(ask('notion', 'Find my notes in Notion'));
   if (f.computerUse) {
-    out.push(ask('downloads', 'Tidy up my Downloads folder'));
+    if (!f.cloudComputer) out.push(ask('downloads', 'Tidy up my Downloads folder')); // LABIB: a cloud computer has no Downloads of the person's
     out.push(ask('find-file', 'Find a file for me'));
   }
   if (f.groups !== undefined && f.groups === 0 && f.bots >= 2) out.push(ask('team-ask', 'Put my bots in a group'));

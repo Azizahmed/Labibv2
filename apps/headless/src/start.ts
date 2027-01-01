@@ -86,7 +86,7 @@ export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): 
   const control = new ControlApi({ cfg, cloud, locale, log, core: () => core });
   // the share links' public route first (`/p/<key>`, @labib/share), then the control API and the screen
   let shares: ShareHostApi | undefined;
-  const controlRoutes = controlEdge(control, { vncPort: cfg.vncPort, voxlPort: cfg.voxlPort, log });
+  const controlRoutes = controlEdge(control, { vncPort: cfg.vncPort, vncSocket: cfg.vncSocket, voxlPort: cfg.voxlPort, screenKeyFile: cfg.screenKeyFile, log });
   const edge: GatewayEdge = {
     request: (req, res) => !!shares?.request(req, res) || !!controlRoutes.request?.(req, res),
     upgrade: (req, socket, head) => !!controlRoutes.upgrade?.(req, socket, head),

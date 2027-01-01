@@ -25,6 +25,7 @@ import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import type { DataRecord, DataSource } from '../sync/dataSource'; // LABIB
 import { BRAKE_PAUSE } from './brake'; // LABIB
+import { NOT_THEIR_FOLDER } from './fileAccess'; // LABIB
 import { errMsg, notFound, RpcError } from '../util';
 
 /** how many of the room's latest messages a member sees with the one it answers */
@@ -187,13 +188,26 @@ export class GroupsService {
     return ids;
   }
 
+  /** LABIB: a room's folder; on a company's computer one person's, so it holds only a room whose agents are all theirs */
+  private roomFolder(folder: string, botIds: readonly string[]): string {
+    const people = this.ctx.deps.people;
+    const scopes = new Set(botIds.map((id) => this.ctx.s.logins.scopeOfBotId(id)));
+    const [scope] = scopes;
+    if (!people || !scope) return roomFolder(folder).dir;
+    if (scopes.size > 1) throw new RpcError('forbidden', 'Agents of different people can’t share one folder. Leave it out: each agent then works in its own.');
+    const { dir, made } = roomFolder(folder);
+    if (made) people.keep(made, scope);
+    if (!people.may(scope, dir, true)) throw new RpcError('forbidden', NOT_THEIR_FOLDER);
+    return dir;
+  }
+
   create(p: MethodParams<'groups.create'>): Group {
     const name = p.name.trim();
     if (!name) throw new RpcError('invalid_params', 'A group needs a name');
     const botIds = this.checkMembers(p.botIds);
     if (p.leadId && !botIds.includes(p.leadId)) throw new RpcError('invalid_params', 'The lead must be one of the members');
     const now = Date.now();
-    const folder = p.folder !== undefined ? roomFolder(p.folder) : undefined; // LABIB: the folder the room works in
+    const folder = p.folder !== undefined ? this.roomFolder(p.folder, botIds) : undefined; // LABIB: the folder the room works in
     const made = this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), ...(p.hopsMax ? { hopsMax: p.hopsMax, hopsChosen: true as const } : {} /* LABIB: this room's own hop limit */), ...(folder ? { folder } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
     // LABIB: its members get a sidebar section of its name; a restore or a transfer asks for none (they keep their own)
     if (!p.noSection) this.fileSections(() => newTeamFiling(this.ctx.s.settings.get().rosterFolders, made));
@@ -210,7 +224,8 @@ export class GroupsService {
     const next: Group = { ...g, name, botIds, leadId, updatedAt: Date.now() };
     if (!leadId) delete next.leadId;
     if (patch.hopsMax !== undefined) { if (patch.hopsMax) { next.hopsMax = patch.hopsMax; next.hopsChosen = true; } else { delete next.hopsMax; delete next.hopsChosen; } } // LABIB: 0 is the default again, 3 per member
-    if (patch.folder !== undefined) { if (patch.folder.trim()) next.folder = roomFolder(patch.folder); else delete next.folder; } // LABIB: '' is each member's own folder again
+    if (patch.folder !== undefined) { if (patch.folder.trim()) next.folder = this.roomFolder(patch.folder, botIds); else delete next.folder; } // LABIB: '' is each member's own folder again
+    else if (next.folder && patch.botIds) this.roomFolder(next.folder, botIds); // LABIB: a company's: someone else's agent can't join a room that works in one person's folder
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
     if (patch.rosterFolder !== undefined) { const rf = cleanFolderName(patch.rosterFolder); if (rf) next.rosterFolder = rf; else delete next.rosterFolder; }
     if (patch.role !== undefined) { if (patch.role) next.role = patch.role; else delete next.role; } // LABIB: its role line; '' takes it off
@@ -795,11 +810,12 @@ export class GroupsService {
 const roomRecord = (l: readonly GroupMessage[]): DataRecord => Object.fromEntries(l.map((m) => [m.id, m]));
 
 /** LABIB: a room's folder as given: absolute, made when missing. */
-function roomFolder(folder: string): string {
+function roomFolder(folder: string): { dir: string; /** the first folder it made, when it made any */ made?: string } {
   const dir = folder.trim();
   if (!isAbsolute(dir)) throw new RpcError('invalid_params', 'A room\'s folder must be a full path');
-  try { mkdirSync(dir, { recursive: true }); } catch (e) { throw new RpcError('invalid_params', `The folder ${dir} can't be made: ${errMsg(e)}`); }
-  return dir;
+  let made: string | undefined;
+  try { made = mkdirSync(dir, { recursive: true }); } catch (e) { throw new RpcError('invalid_params', `The folder ${dir} can't be made: ${errMsg(e)}`); }
+  return { dir, ...(made ? { made } : {}) };
 }
 
 /**

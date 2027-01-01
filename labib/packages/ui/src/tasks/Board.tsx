@@ -58,7 +58,7 @@ function Card({ task, items, bots, bridge, kit, today, dragging, onDragStart, on
         <div className="lb-tasks-cardtop">
           <StatusMenu task={task} kit={kit} onPick={(st) => onMove(task, st)} />
           <span className="lb-tasks-cardtitle" dir="auto">{task.title}</span>
-          <span className="lb-tasks-cardwho"><Assignee task={task} bots={bots} /></span>
+          <span className="lb-tasks-cardwho"><Assignee task={task} bots={bots} team={bridge.useTeam?.() ?? null} /></span>
         </div>
         {parent ? <div className="lb-tasks-cardparent"><Subtasks size={12} /><span dir="auto">{t('labib.tasks.subtaskOf', { title: parent.title })}</span></div> : null}
         <div className="lb-tasks-cardmeta">

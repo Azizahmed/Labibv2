@@ -21,7 +21,7 @@ import { openInPages } from '../pages/pagesNav';
 import { openInApp } from '../files/FileViewer'; // LABIB: a visual answer opens by itself
 import { call } from '../../lib/actions'; // LABIB
 import '../pages/pages.css';
-import { localGatewayUrl, rpc } from '../../lib/gateway';
+import { localGatewayUrl, rpc, webPageUrl } from '../../lib/gateway';
 import { LruStore } from '../../lib/lruStore';
 import { native } from '../../lib/native';
 import { useIsDark } from '../../lib/theme';
@@ -69,13 +69,15 @@ export function usePageSrc(file: { id: string; name: string }, dark: boolean): {
     const done = (r: PageCopy | null) => { if (r) usePageSrcs.setState({ [key]: { path: r.path, tag: r.id } }); };
     const fail = () => { if (alive && !usePageSrcs.getState()[key]) setFailed(key); };
     // a remote page is asked again each time (the core answers from disk; a background check may find a newer copy)
-    if (remote) remotePagePath(remote, team, file, { fetch: fetchable, onChanged: done }).then(done, fail);
+    // LABIB: the web version loads it from the computer on screen, which keeps its viewing key until it starts again
+    if (IS_WEB) { if (fetchable) rpc('files.pageView', { id: file.id }).then((r) => done({ path: r.path, id: file.id }), fail); }
+    else if (remote) remotePagePath(remote, team, file, { fetch: fetchable, onChanged: done }).then(done, fail);
     else if (!usePageSrcs.getState()[key]) rpc('files.pageView', { id: file.id }).then((r) => done({ path: r.path, id: file.id }), fail);
     return () => { alive = false; };
   }, [key, file.name, team, fetchable]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!got) return { src: failed === key ? 'error' : null, tag: file.id, key };
   // a remote computer's page loads from this Mac's own gateway (its copy), a local one from the computer on screen
-  const url = localGatewayUrl(got.path);
+  const url = IS_WEB ? webPageUrl(got.path) : localGatewayUrl(got.path); // LABIB
   // `font=app`: the page is set in the window's own face (sent inside its document: a page has no network)
   return { src: url ? `${url}&theme=${dark ? 'dark' : 'light'}&font=app` : 'error', tag: got.tag, key };
 }
@@ -183,8 +185,7 @@ function PageFrame({ src, title, fileId, heightKey }: { src: string; title: stri
   return <div ref={host} style={{ minHeight: height }} />;
 }
 
-// LABIB: a browser has nowhere safe to run an agent's page (no copy of it, no frame of its own origin): said, not tried
-const CANT_SHOW = IS_WEB ? 'labib.web.pageElsewhere' : 'labib.chat.page.cantShow';
+const CANT_SHOW = 'labib.chat.page.cantShow';
 
 /** The card a page sits in: the reply bubble's own fill, sheen and corners, as wide as the chat's column. */
 const PAGE_CARD = 'chat-page my-1.5 w-full overflow-hidden rounded-[18px] bg-agent-bubble';

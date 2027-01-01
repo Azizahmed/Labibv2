@@ -61,10 +61,29 @@ const isStep = (p: Part) => isWork(p) || p.type === 'plan';
 
 /**
  * A live turn in the answers-only chat view: what the bot asks or sends you (questions, files, images, notices),
- * without its narration, thoughts, tool calls or plan; its reply shows once the turn is done.
+ * without its narration, thoughts, tool calls or plan. LABIB: and its reply as it is written (the owner, 2027-01-01):
+ * the text after its last step, once it is longer than a line said before the next step would be.
  */
 export function liveAnswerParts(parts: Part[]): Indexed[] {
-  return parts.flatMap((part, index) => (hidden(part) || isStep(part) ? [] : [{ part, index }]));
+  const from = replyFrom(parts);
+  return parts.flatMap((part, index) => (hidden(part) || (isStep(part) && !(index >= from && hasText({ part, index }))) ? [] : [{ part, index }]));
+}
+
+/** LABIB: how much is written before it reads as the reply, not as "Let me check the file first." */
+export const REPLY_LIVE_CHARS = 140;
+
+/** LABIB: where the reply being written starts: after the last step, when it is long enough to be one */
+function replyFrom(parts: Part[]): number {
+  let from = parts.length;
+  let chars = 0;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const part = parts[i]!;
+    if (part.type === 'tool_call' || part.type === 'thought' || part.type === 'plan') break;
+    if (part.type !== 'text' || part.said) continue;
+    from = i;
+    chars += part.text.trim().length;
+  }
+  return chars >= REPLY_LIVE_CHARS ? from : parts.length;
 }
 
 /** A settled turn in the answers-only chat view: its reply, and what it asked or sent along the way (no plan). */
@@ -186,9 +205,21 @@ export function summarizeGroup(tools: ToolCallPart[], settled: boolean): GroupSu
 export type TurnOutcome = 'completed' | 'stopped' | 'interrupted';
 export interface TurnHeader { elapsed: string | null; outcome: TurnOutcome; reason: string | null }
 
+/**
+ * LABIB: how long a turn stood waiting for the person: from each question to its answer (or to the turn's end), two open
+ * at once counted once. Not the agent's work: an agent with unanswered questions said it "worked for 21 minutes".
+ */
+export function waitedMs(msg: Partial<Pick<Message, 'parts'>>, endAt: number): number {
+  const spans = (msg.parts ?? []).flatMap((p) => (p.type === 'question' && p.askedAt ? [[p.askedAt, Math.min(p.answeredAt ?? endAt, endAt)] as const] : [])).sort((a, b) => a[0] - b[0]);
+  let sum = 0;
+  let upTo = 0;
+  for (const [from, to] of spans) { sum += Math.max(0, to - Math.max(from, upTo)); upTo = Math.max(upTo, to); }
+  return sum;
+}
+
 /** A settled turn's header; `endAt` is when it stopped streaming (later `updatedAt` bumps don't stretch it). */
-export function turnHeader(msg: Pick<Message, 'status' | 'error' | 'createdAt' | 'updatedAt'>, endAt = msg.updatedAt): TurnHeader {
-  const ms = endAt - msg.createdAt;
+export function turnHeader(msg: Pick<Message, 'status' | 'error' | 'createdAt' | 'updatedAt'> & Partial<Pick<Message, 'parts'>>, endAt = msg.updatedAt): TurnHeader {
+  const ms = endAt - msg.createdAt - waitedMs(msg, endAt); // LABIB
   return {
     elapsed: Number.isFinite(ms) && ms >= 0 ? formatDuration(ms) : null,
     outcome: msg.status === 'cancelled' ? 'stopped' : msg.status === 'error' ? 'interrupted' : 'completed',

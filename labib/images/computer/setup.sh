@@ -59,6 +59,16 @@ chown -R labib:labib /data/home /data/workspace /var/log/labib
 chown -R labib-core:labib-core /data/core
 chmod 0700 /data/core
 
+step "a company's people: 200 users, one for each person's agents"
+# apps/headless/src/people.ts: on a company's computer each person's agents run as one of labib-p000 to labib-p199, so no
+# colleague's agent can open their work, memory or sign-ins. The numbers are fixed (4000 to 4199): the files under /data keep
+# them across a new image. No password, no shell of their own; nobody uses them on a personal computer.
+for n in $(seq 0 199); do
+  p=$(printf 'labib-p%03d' "$n")
+  getent group "$p" >/dev/null || groupadd -g $((4000 + n)) "$p"
+  id "$p" >/dev/null 2>&1 || useradd -M -N -u $((4000 + n)) -g "$p" -d /nonexistent -s /usr/sbin/nologin "$p"
+done
+
 step "the network hold: the egress's user, the agent sessions' 64 groups, the rules"
 # docs/design/network-hold.md: each agent session's programs run with one of labib-n00 to labib-n63 as their group
 # (apps/headless/src/agentUser.ts), and the rules (labib-net-rules) send that group's connections to the egress, which runs

@@ -1628,7 +1628,7 @@ export default {
   'workflows.template.issues.summary': 'رد وتصنيف لكل مشكلة جديدة في GitHub.',
   'workflows.template.issues.task': 'اقرأ المشكلة الجديدة. حدّد السبب الأرجح، ثم اكتب ردا قصيرا وودودا واختر لها تصنيفا واحدا.',
   'workflows.template.report.title': 'حصاد الأسبوع',
-  'workflows.template.report.summary': 'ملخص للأسبوع يوم الجمعة الساعة 16:00، يُرسل بعد موافقتك.',
+  'workflows.template.report.summary': 'ملخص للأسبوع يوم الخميس الساعة 16:00، يُرسل بعد موافقتك.',
   'workflows.template.report.task': 'لخّص هذا الأسبوع: ما الذي أُنجز، وما المتعثّر، وما التالي. اجعله أقل من 200 كلمة.',
   'workflows.template.report.question': 'هل تريد إرسال تقرير هذا الأسبوع؟',
   'workflows.template.price.title': 'تنبيه انخفاض السعر',

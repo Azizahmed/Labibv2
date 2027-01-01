@@ -3,12 +3,14 @@
  * viewer from the caller's role, team member id and bot id (host.ts `viewerOf`), never from anything a bot or a message
  * says.
  *
- * - A person on a team's computer sees their own tasks and the team's shared ones; an admin sees everyone's. On a
- *   person's own computer there is one person, who sees all of them.
+ * - A person on a team's computer sees their own tasks, the ones given to them or by them, and the team's shared ones.
+ *   So does an admin: a colleague's private task is nobody else's (the owner, 2027-01-01). An admin changes and removes
+ *   the tasks they see. On a person's own computer there is one person, who sees all of them.
  * - Any bot may add a task for the person without asking: it arrives captured (`review: 'pending'`), with Keep and
  *   Dismiss. A bot assigns a task to itself only for work the person asked for (the turn came from the person).
- * - A bot sees and changes only tasks assigned to itself (and sees the ones it captured); it never completes, keeps or
- *   dismisses the person's task. The Office manager reads every task and may suggest a priority and a due date.
+ * - A bot reads what its own person sees as theirs (their tasks and the shared ones), so it can answer "what do I have
+ *   today?", and changes only tasks assigned to itself; it never completes, keeps or dismisses the person's task. The
+ *   Office manager may also suggest a priority and a due date.
  * - Only a person removes a task, and only the assignee themselves (or an admin) completes a person's task.
  */
 import type { Task, TaskPatch } from '@appubot/protocol';
@@ -18,8 +20,10 @@ export type TaskViewer =
     kind: 'person';
     /** the team member (a team's computer); absent: the computer's own person */
     member?: string;
-    /** sees and changes every task: the computer's owner, a team's admin */
+    /** changes and removes every task they see: the computer's owner, a team's admin */
     admin: boolean;
+    /** the account's own device on a team's computer: one more person there, who sees no one else's */
+    account?: boolean;
   }
   | {
     kind: 'bot';
@@ -43,12 +47,15 @@ const forbidden = (why: string): TaskError => new TaskError('forbidden', why);
 
 /** a task assigned to this bot */
 export const assignedToBot = (t: Task, botId: string): boolean => t.assignee.kind === 'bot' && t.assignee.id === botId;
+/** the person whose own computer this is, alone on it */
+export const alone = (v: { member?: string; admin: boolean; account?: boolean }): boolean => v.admin && !v.member && !v.account;
 /** a task this bot captured */
 export const capturedBy = (t: Task, botId: string): boolean => t.source.kind === 'bot' && t.source.id === botId;
 
 export function canSee(t: Task, v: TaskViewer): boolean {
-  if (v.kind === 'bot') return v.manager || assignedToBot(t, v.botId) || capturedBy(t, v.botId);
-  return v.admin || t.shared || t.owner === v.member;
+  if (t.shared || t.owner === v.member) return true;
+  if (v.kind === 'bot') return assignedToBot(t, v.botId) || capturedBy(t, v.botId);
+  return alone(v) || (!!v.member && ((t.assignee.kind === 'person' && t.assignee.id === v.member) || (t.source.kind === 'person' && t.source.id === v.member)));
 }
 
 /** what a bot may change on a task of its own: its words, its state, its dates; never who it is for, or Keep/Dismiss */

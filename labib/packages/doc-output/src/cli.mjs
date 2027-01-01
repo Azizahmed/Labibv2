@@ -29,10 +29,12 @@ import { accessSync, constants, copyFileSync, existsSync, mkdtempSync, readFileS
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BusinessError, businessDocx, businessNote, picture, readBusiness } from './business.mjs';
 import { fixDocument, fixSlide, isSlidePart } from './ooxml.mjs';
 import { readZip, writeZip, zipNames } from './zip.mjs';
 
 export const USAGE = `Usage: labib-doc <input.md> --to docx|pdf|pptx|html [--lang ar|en] [-o <output>]
+       labib-doc <quotation.json> --to docx|pdf [-o <output>]
        labib-doc read <file> [-o <output.md>]
 
 Makes a Word file (docx), a PDF, a PowerPoint deck (pptx) or a web page (html) from Markdown, in Arabic (right to left)
@@ -43,6 +45,17 @@ or English.
 English paragraphs in an Arabic document (and Arabic ones in an English document) get their own direction by
 themselves. To set one yourself, put the block between "::: {dir=ltr lang=en}" (or "::: {dir=rtl lang=ar}") and ":::".
 In a deck, each "# heading" starts a new slide. A web page is one file, with its pictures inside and nothing to fetch.
+
+A quotation, an invoice or a letter has a ready design: write what it says as JSON and give that file instead. The
+layout, the VAT and the totals are made for you; leave out what you don't know, and it is marked "to confirm".
+  { "design": "quotation", "lang": "ar", "number": "Q-1024", "date": "2027-01-05", "until": "2027-01-20",
+    "from": { "name": "", "tagline": "", "cr": "", "vat": "", "address": "", "phone": "", "email": "", "web": "" },
+    "to": { "name": "", "person": "", "address": "" }, "subject": "", "intro": "",
+    "items": [{ "title": "", "details": "", "qty": 2, "unit": "", "price": 1500 }],
+    "discount": "10%", "vat": 15, "pricesIncludeVat": false, "currency": "SAR", "terms": [""], "notes": "",
+    "bank": { "name": "", "account": "", "iban": "" }, "color": "#0F766E", "logo": "logo.png" }
+"design": "invoice" takes the same ("due" instead of "until"). "design": "letter" takes from, to, date, subject,
+"body": ["paragraph", ...], "closing", "signer": { "name": "", "title": "" }, color and logo. "vat": 0 for none.
 
 read turns a Word (.docx), PowerPoint (.pptx) or Excel (.xlsx) file, or .odt, .rtf, .epub, .html, .csv or .tsv, into
 Markdown: headings, lists and tables, "Slide N:" before each slide and "Sheet N:" before each sheet. It prints the text,
@@ -284,7 +297,9 @@ export async function convert(a, o = {}) {
   if (!statSync(input).isFile()) throw new DocError(`${a.input} is not a file`);
   const text = readFileSync(input, 'utf8');
   if (!text.trim()) throw new DocError(`${a.input} is empty`);
-  const lang = a.lang ?? detectLang(text);
+  const business = extname(input).toLowerCase() === '.json' ? asked(() => readBusiness(text, a.lang)) : undefined;
+  if (business && a.to !== 'docx' && a.to !== 'pdf') throw new DocError(`a ${business.design} is made as --to docx or --to pdf`, 2);
+  const lang = business?.lang ?? a.lang ?? detectLang(text);
   let output = resolve(a.output ?? join(dirname(input), `${basename(input, extname(input))}.${a.to}`));
   if (!extname(output)) output += `.${a.to}`;
   if (output === input) throw new DocError('the output would replace the input; give another name with -o');
@@ -292,7 +307,7 @@ export async function convert(a, o = {}) {
   try { accessSync(dirname(output), constants.W_OK); } catch { throw new DocError(`cannot write to the folder ${dirname(output)}; give another place with -o`); }
   const reference = join(referenceDir, `labib-${lang}.docx`);
   if ((a.to === 'docx' || a.to === 'pdf') && !existsSync(reference)) throw new DocError(`Labib's ${lang === 'ar' ? 'Arabic' : 'English'} reference document is missing (${reference})`);
-  if (!existsSync(filter)) throw new DocError(`Labib's direction filter for Weavon is missing (${filter})`);
+  if (!business && !existsSync(filter)) throw new DocError(`Labib's direction filter for Weavon is missing (${filter})`);
   const htmlFilter = o.htmlFilter ?? DEFAULT_HTML_FILTER;
   const template = o.template ?? DEFAULT_TEMPLATE;
   if (a.to === 'html') {
@@ -305,12 +320,16 @@ export async function convert(a, o = {}) {
     // Weavon makes a Word file (also for a PDF), a deck or a web page
     const kind = a.to === 'pptx' ? 'pptx' : a.to === 'html' ? 'html' : 'docx';
     const made = join(work, `${basename(output, extname(output))}.${kind}`);
-    const w = await run(weavon, weavonArgs({ kind, lang, reference, filter, htmlFilter, template, input, output: made }), { cwd: dirname(input), timeoutMs });
-    if (w.missing) throw new DocError('Weavon is not installed on this computer (the weavon command was not found)');
-    if (w.timedOut) throw new DocError(`Weavon took longer than ${seconds(timeoutMs)} on ${a.input} and was stopped`);
-    if (w.code !== 0 || !existsSync(made)) throw new DocError(`Weavon could not convert ${a.input}: ${firstLine(w.stderr) || `exit ${w.code ?? w.signal}`}`);
-    if (kind === 'html') writeFileSync(made, logicalAlign(readFileSync(made, 'utf8')));
-    else postProcess(made, kind, lang, a.input);
+    if (business) {
+      writeFileSync(made, asked(() => businessDocx(business, readFileSync(reference), business.logo === undefined ? undefined : logoOf(resolve(dirname(input), business.logo)))));
+    } else {
+      const w = await run(weavon, weavonArgs({ kind, lang, reference, filter, htmlFilter, template, input, output: made }), { cwd: dirname(input), timeoutMs });
+      if (w.missing) throw new DocError('Weavon is not installed on this computer (the weavon command was not found)');
+      if (w.timedOut) throw new DocError(`Weavon took longer than ${seconds(timeoutMs)} on ${a.input} and was stopped`);
+      if (w.code !== 0 || !existsSync(made)) throw new DocError(`Weavon could not convert ${a.input}: ${firstLine(w.stderr) || `exit ${w.code ?? w.signal}`}`);
+      if (kind === 'html') writeFileSync(made, logicalAlign(readFileSync(made, 'utf8')));
+      else postProcess(made, kind, lang, a.input);
+    }
     if (a.to !== 'pdf') {
       place(made, output);
       return output;
@@ -340,6 +359,17 @@ export async function convert(a, o = {}) {
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+/** a mistake in a business document's JSON, said as labib-doc says its own @template T @param {() => T} f @returns {T} */
+function asked(f) {
+  try { return f(); } catch (e) { throw e instanceof BusinessError ? new DocError(`${e.message}. ${hint()}`) : e; }
+}
+
+/** @param {string} file */
+function logoOf(file) {
+  if (!existsSync(file)) throw new BusinessError(`the logo ${file} does not exist`);
+  return picture(readFileSync(file));
 }
 
 /**
@@ -528,6 +558,8 @@ export async function main(argv, o = {}) {
     if ('help' in a) { out(USAGE); return 0; }
     if ('read' in a) { out(await read(a, o)); return 0; }
     out(await convert(a, o));
+    // the sums and what is still to confirm, for the agent's reply
+    if (extname(a.input).toLowerCase() === '.json') { const note = businessNote(readBusiness(readFileSync(a.input, 'utf8'), a.lang)); if (note) out(note); }
     return 0;
   } catch (e) {
     if (e instanceof DocError) { err(`labib-doc: ${e.message}`); return e.code; }

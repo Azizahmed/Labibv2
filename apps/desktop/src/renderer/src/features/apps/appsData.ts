@@ -8,6 +8,7 @@ import { setState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { signInToCloud, useCloud } from '../cloud/cloudAccount'; // LABIB
 import { listenForAppsSignIn, onCloud, startCloudConnect, startCloudSignIn } from './cloudApps';
+import { LOCAL_APPS } from '@labib/ui/localApps'; // LABIB
 import { JADAWEL_ALIAS, JADAWEL_SLUG } from '@labib/ui/jadawel'; // LABIB: Jadawel is on its own server
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
@@ -16,8 +17,8 @@ import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language 
    connect / disconnect flows and which bots may use each app. On the cloud computer (features/cloud) the sign-in and
    the link pages open in this computer's browser instead (`cloudApps.ts`). */
 
-/** Popular toolkits "Recommended for you" draws from: the first few that exist and aren't connected yet. */
-export const RECOMMENDED = ['gmail', 'googlecalendar', 'slack', 'notion', 'github', 'googledrive', 'linear', 'googlesheets', 'outlook', 'hubspot', 'jira', 'discord'];
+/** LABIB: the apps the page opens on, on their shelves (@labib/ui/market localApps.ts): a business's own before developers' tools. */
+export const RECOMMENDED: string[] = [...LOCAL_APPS];
 
 export interface CatalogQuery { search?: string; category?: string; slugs?: string[]; limit?: number }
 type Page = MethodResult<'apps.catalog'>;

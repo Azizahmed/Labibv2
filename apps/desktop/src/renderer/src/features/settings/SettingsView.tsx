@@ -1,16 +1,16 @@
 import { heading as drawn } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
-import { useT } from '../../lib/i18n';
+import { t, useT } from '../../lib/i18n';
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
-import { X } from '../../components/ui/icons';
+import { ChevronRight, X } from '../../components/ui/icons';
 import { SettingsArrowLeft, SettingsSearch } from './settingsIcons'; // LABIB: the column's back control
 import './settings.css';
 import { Icon, Kbd, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { ui, useStore, type SettingsSection } from '../../lib/store';
-import { SHOW_COMPUTER_SETTINGS, transferTitle, settingsPage } from './nav';
+import { SHOW_COMPUTER_SETTINGS, keepAwakeTitle, openAtLoginTitle, settingAnchorId, transferTitle, settingsPage } from './nav';
 // LABIB: Settings' four groups, every page listed under its group's heading (@labib/ui/settingsGroups, wave 3 #4)
 // and About alone at the foot of the column, set apart (wave 5 #11)
-import { SETTINGS_FOOT_PAGE, SETTINGS_GROUPS, settingsGroupLabel, settingsGroupPages } from '@labib/ui/settingsGroups';
+import { SETTINGS_FOOT_PAGE, SETTINGS_GROUPS, settingsGroupLabel, settingsGroupOf, settingsGroupPages } from '@labib/ui/settingsGroups';
 import { agentLimits } from '@appubot/chat-core'; // LABIB: Usage's dot while an agent's plan runs low
 import { useWhatsNewUnseen } from '../whatsNew/WhatsNew'; // LABIB: About's dot after an update, for its What's new
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
@@ -47,6 +47,8 @@ import { useSync } from '../cloud/oneLabib'; // LABIB: one Labib on the person's
 import { useMacName } from '../../lib/macName';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useCloud } from '../cloud/cloudAccount';
+import { useTeamMember } from '../cloud/teamMember'; // LABIB
+import { IS_WEB } from '../../lib/platform'; // LABIB
 // LABIB: Settings › Workspace (@labib/ui/workspaces): its page, its heading and whether this computer has workspaces
 import { WorkspaceSettingsSection, useWorkspaceSettingsShown } from '../workspaces/WorkspacesHost';
 import { SharesSection } from './sections/Shares'; // LABIB: Settings › Shared pages (@labib/ui/shares)
@@ -104,6 +106,14 @@ const NAV_ROW_ACTIVE = 'bg-[var(--st-selected)]';
 /** whether a page is listed here: shown, and Computer use only where it exists (a link to it still opens it) */
 const listed = (id: SettingsSection, shown: (id: SettingsSection) => boolean): boolean => shown(id) && (id !== 'computer' || SHOW_COMPUTER_SETTINGS);
 
+/**
+ * LABIB: pages that need the app on this computer: a browser has no apps of it to let agents use, no agents to bring from
+ * it and no window shortcuts of its own.
+ */
+const NOT_ON_WEB = new Set<SettingsSection>(['computer', 'transfer', 'keyboard']);
+/** LABIB: what the team's computer refuses an employee: its copies, its keys for other programs, its photo service and its storage */
+const NOT_A_MEMBERS = new Set<SettingsSection>(['backups', 'api', 'photos', 'storage']);
+
 /** Which pages show here: Voice on a cloud computer only once it reads aloud, no Account/Billing without the account service, Team only on a team. */
 function useShownPages(): (id: SettingsSection) => boolean {
   // the cloud computer hears nothing, but one that reads aloud (`VoiceStatus.speaks`) has its voice to pick; Permissions
@@ -118,11 +128,20 @@ function useShownPages(): (id: SettingsSection) => boolean {
   // LABIB: nothing to bring to their own cloud computer once it has the same agents (features/cloud/oneLabib.ts)
   const same = useSync((s) => !!s.status?.one);
   const ownCloud = useCloudLink((s) => s.computer === 'cloud' && !s.team);
+  const member = useTeamMember(); // LABIB
   const workspaces = useWorkspaceSettingsShown(); // LABIB: the Workspace page only where this computer keeps workspaces
   return (id) => !(id === 'workspace' && !workspaces) && !(id === 'voice' && lacks.voice && !speaks)
     && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && (!onCloud || (same && ownCloud)))
     && !(id === 'shares' && !onCloud) // LABIB: share links are a cloud computer's alone
-    && !(id === 'folders' && onCloud); // LABIB: and the folders agents may use are this computer's alone
+    && !(id === 'folders' && onCloud) // LABIB: and the folders agents may use are this computer's alone
+    && !(IS_WEB && NOT_ON_WEB.has(id)) // LABIB: nothing of this computer's own in a browser
+    && !(member && NOT_A_MEMBERS.has(id)); // LABIB: the company's, its managers' to change
+}
+
+/** LABIB: settings a page leaves out on the computer on screen, so the search does not send people to an empty place */
+function useHiddenSettings(): Set<string> {
+  const lacks = useCloudLacks();
+  return new Set([...(lacks.power ? [keepAwakeTitle(), t('general.lid')] : []), ...(IS_WEB ? [openAtLoginTitle()] : [])].map(settingAnchorId));
 }
 
 /**
@@ -149,6 +168,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
   const news = useNews();
   const searching = query.trim().length > 0;
   const foot = SETTINGS_FOOT_PAGE as SettingsSection;
+  const [unfolded, setUnfolded] = useState<boolean | null>(null); // LABIB: Advanced, as the person left it
 
   /** a page's row: its icon, its name and its dot, the open page's filled */
   const row = (id: SettingsSection) => {
@@ -220,6 +240,28 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
           const pages = settingsGroupPages(g.id, (p) => listed(p as SettingsSection, shown)) as SettingsSection[];
           if (!pages.length) return null;
           const heading = `settings-group-${g.id}`;
+          // LABIB: Advanced is one row until it is pressed (or one of its pages is open), its dot the dot of a page inside
+          if (g.folded) {
+            const open = unfolded ?? settingsGroupOf(active)?.id === g.id;
+            return (
+              <section key={g.id} aria-labelledby={heading} className="pt-4">
+                <button
+                  type="button"
+                  id={heading}
+                  aria-expanded={open}
+                  aria-controls={`${heading}-pages`}
+                  data-settings-advanced
+                  className={cn(NAV_ROW, NAV_ROW_IDLE)}
+                  onClick={() => setUnfolded(!open)}
+                >
+                  <Icon icon={ChevronRight} size={16} className={cn('shrink-0 text-fg-2 transition-transform duration-150', open ? 'rotate-90' : 'rtl:-scale-x-100')} />
+                  <span className="min-w-0 flex-1 truncate">{settingsGroupLabel(g.id)}</span>
+                  {!open && pages.some(news) ? <span role="img" aria-label={t('labib.settings.news')} className="ms-auto size-2 shrink-0 rounded-full bg-attention" /> : null}
+                </button>
+                {open ? <ul id={`${heading}-pages`} className="flex flex-col gap-0.5 pt-0.5">{pages.map((id) => <li key={id}>{row(id)}</li>)}</ul> : null}
+              </section>
+            );
+          }
           return (
             <section key={g.id} aria-labelledby={heading} className="pt-3">
               <h2 id={heading} className="lb-title px-2.5 pb-1 text-[18px] leading-7 text-fg" {...drawn(settingsGroupLabel(g.id))} />
@@ -348,7 +390,8 @@ export function SettingsPage() {
   const shown = useShownPages();
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
-  const results = searchSettings(settingRows().filter((r) => shown(r.section)), query);
+  const hidden = useHiddenSettings(); // LABIB
+  const results = searchSettings(settingRows().filter((r) => shown(r.section) && !(r.anchor && hidden.has(r.anchor))), query);
   const searching = query.trim().length > 0;
   const current = results[Math.min(at, results.length - 1)];
   useEffect(() => { setAt(0); }, [query]);

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Starts and stops what a Labib computer runs, without systemd (a container or a sandbox may not have it):
-#   - Xvnc on display :1 (localhost only) with an Xfce session, the agents' screen;
-#   - voxl streaming display :1 on 127.0.0.1 (the headless core forwards it through the relay; never exposed raw);
+#   - Xvnc on display :1 with an Xfce session, the computer's screen. Its doors are all shut to the other users on the
+#     machine (a company's people, labib-p000..): the display takes labib and labib-core alone, its VNC side is a socket
+#     file of labib's and no port;
+#   - voxl streaming display :1 on 127.0.0.1, behind a key the headless core alone is given (never exposed raw);
 #   - the network hold's egress (docs/design/network-hold.md), as labib-net, when the host lets the rules be written;
 #   - Labib's headless core (apps/headless), when installed at /opt/labib/headless.
 # Two users (docs/DEV-PLAN.md, B.4): the screen, voxl and every program the core starts (agents, terminals, sign-ins,
@@ -21,6 +23,9 @@ RUN=/run/labib
 DISPLAY_NUM=${LABIB_DISPLAY:-1}
 GEOMETRY=${LABIB_GEOMETRY:-1440x900}
 VOXL_PORT=${LABIB_VOXL_PORT:-7900}
+# the screen's private doors (desktop_start): Xvnc's socket, and the key voxl asks for, new at every start
+VNC_SOCKET=$RUN/vnc.sock
+SCREEN_KEY=$RUN/screen.key
 # the desktop's session bus, at an address the core knows: computer use reaches the accessibility bus through it (the core
 # may connect: setup.sh allows labib-core on both buses)
 BUS="unix:path=$RUN/bus"
@@ -83,11 +88,9 @@ prepare() {
   touch "$LOG/headless.log"; chown labib-core:labib-core "$LOG/headless.log"; chmod 0600 "$LOG/headless.log"
 }
 
-# The core's umask: without ACLs, group write must survive it in the agents' setgid folders (group labib, one member).
-core_umask() {
-  local share=${DATA_SHARE:-$(cat "$RUN/agents-share" 2>/dev/null || echo acl)}
-  if [ "$share" = group ]; then echo 0002; else echo 0022; fi
-}
+# The core's umask: without ACLs, group write must survive it in the agents' setgid folders (group labib, one member), and
+# in a company's people's folders, which carry no ACL anywhere (each group has its one person).
+core_umask() { echo 0002; }
 
 # gVisor's netstack can't reach Docker's own resolver on a user-defined network (127.0.0.11: Docker reaches it through
 # DNAT rules in the container's namespace, which gVisor never passes through; host1 2026-12-05: no name resolved for
@@ -126,11 +129,13 @@ acl_works() {
 # hard link made in the agents' folders must not hand them a file from elsewhere).
 share_by_group() {
   local d=$1
-  find "$d" -xdev -type d ! -group labib -print0 | xargs -0r chgrp labib || return 1
+  # a company's people (setup.sh: labib-p000 to labib-p199, 4000 to 4199): what is theirs stays theirs alone
+  local theirs=(-type d -gid +3999 -gid -4200 -prune -o)
+  find "$d" -xdev "${theirs[@]}" -type d ! -group labib -print0 | xargs -0r chgrp labib || return 1
   # the kernel (and gVisor) drops setgid from a chmod by a caller outside the folder's group that lacks CAP_FSETID, which
   # hostd doesn't give (host1, 2026-12-05: 0 of 652 folders); with labib among root's groups for the chmod it sticks
-  find "$d" -xdev -type d ! -perm -2000 -print0 | xargs -0r setpriv --groups=labib chmod g+s || return 1
-  find "$d" -xdev ! -user labib ! -type l \( -type d -o -links 1 \) \( ! -group labib -o ! -perm -0060 -o -type d ! -perm -0010 \) -print0 |
+  find "$d" -xdev "${theirs[@]}" -type d ! -perm -2000 -print0 | xargs -0r setpriv --groups=labib chmod g+s || return 1
+  find "$d" -xdev "${theirs[@]}" ! -user labib ! -type l \( -type d -o -links 1 \) \( ! -group labib -o ! -perm -0060 -o -type d ! -perm -0010 \) -print0 |
     xargs -0r sh -c 'chgrp labib "$@" && chmod g+rwX "$@"' _ || return 1
 }
 
@@ -157,7 +162,7 @@ spawn() { # name, command... (a command that says whose it is: "${AS_LABIB[@]}" 
 clear_stale() {
   local boot; boot=$(cut -d' ' -f22 /proc/1/stat 2>/dev/null || echo unknown)
   [ "$(cat "$RUN/boot" 2>/dev/null)" = "$boot" ] && return
-  rm -f "$RUN"/*.pid "$RUN/bus" "$RUN/net-ready" "$RUN/net-starting" "/tmp/.X$DISPLAY_NUM-lock" "/tmp/.X11-unix/X$DISPLAY_NUM"
+  rm -f "$RUN"/*.pid "$RUN/bus" "$VNC_SOCKET" "$SCREEN_KEY" "$RUN/Xauthority" "$RUN/net-ready" "$RUN/net-starting" "/tmp/.X$DISPLAY_NUM-lock" "/tmp/.X11-unix/X$DISPLAY_NUM"
   echo "$boot" > "$RUN/boot"
 }
 
@@ -277,16 +282,28 @@ net_recheck() {
 desktop_start() {
   # Give headless and netboot a brief head start on 1-2 vCPU hosts before Xfce4 spawns its GUI daemons.
   sleep 0.3
-  spawn xvnc "${AS_LABIB[@]}" Xvnc ":$DISPLAY_NUM" -geometry "$GEOMETRY" -depth 24 -localhost -SecurityTypes None -AlwaysShared
+  # Without a cookie file an X server lets in every user of the machine, whatever xhost says, so a company's person could
+  # have driven this desktop as labib (found 2027-01-02). The cookie shuts that; labib and the core are then let in by name.
+  # The VNC side and voxl had the same gap: a socket file only labib (and the core, dac_override) opens, and a key.
+  local auth=$RUN/Xauthority
+  "${AS_LABIB[@]}" bash -c 'umask 077; rm -f "$1" "$2" "$3"; : > "$1"; echo "add :$4 . $(mcookie)" | xauth -q -f "$1" source -; mcookie > "$2"' \
+    screen-keys "$auth" "$SCREEN_KEY" "$VNC_SOCKET" "$DISPLAY_NUM"
+  spawn xvnc "${AS_LABIB[@]}" Xvnc ":$DISPLAY_NUM" -geometry "$GEOMETRY" -depth 24 -auth "$auth" \
+    -rfbport=-1 -rfbunixpath="$VNC_SOCKET" -rfbunixmode=384 -SecurityTypes None -AlwaysShared
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$DISPLAY_NUM" ] && break; sleep 0.1; done
-  # the core (another user) may use the display too: computer use
-  "${AS_LABIB[@]}" xhost +SI:localuser:labib-core >/dev/null 2>&1 || true
+  # the core (another user) may use the display too: computer use. Tried for 5 s: without it the desktop itself can't start
+  for _ in $(seq 50); do
+    "${AS_LABIB[@]}" XAUTHORITY="$auth" xhost +SI:localuser:labib +SI:localuser:labib-core >/dev/null 2>&1 && break; sleep 0.1
+  done
   spawn bus "${AS_LABIB[@]}" dbus-daemon --session --nofork --nopidfile --address="$BUS"
   for _ in $(seq 50); do [ -S "$RUN/bus" ] && break; sleep 0.1; done
   spawn desktop "${AS_LABIB[@]}" startxfce4
-  # voxl's own sign-in is off: it listens on 127.0.0.1 only, and its one door is the headless core's /screen/ proxy,
-  # which takes a signed link (apps/headless/src/screen.ts)
-  if command -v voxl >/dev/null; then spawn voxl "${AS_LABIB[@]}" voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace --enable-basic-auth=false; fi
+  # voxl listens on 127.0.0.1 only and asks for the key; its one way in is the headless core's /screen/ proxy, which takes
+  # a signed link and adds the key itself (apps/headless/src/screen.ts). The key never rides a command line (ps shows those)
+  if command -v voxl >/dev/null; then
+    spawn voxl "${AS_LABIB[@]}" bash -c 'VOXL_PASSWORD=$(cat "$1") && export VOXL_PASSWORD && exec voxl --addr=127.0.0.1 --port="$2" --title=Labib --files-root=/workspace --enable-basic-auth=true --basic-auth-user=labib' \
+      voxl "$SCREEN_KEY" "$VOXL_PORT"
+  fi
 }
 
 start() {
@@ -306,7 +323,7 @@ start() {
   if [ -x /opt/labib/headless/bin/labib-headless ]; then
     # without ACLs, what the core makes in the agents' setgid folders is group labib's: group-writable, as the ACL made it
     ( umask "$(core_umask)"
-      spawn headless "${AS_CORE[@]}" LABIB_ENV_FILE="$(labib_env_file)" /opt/labib/headless/bin/labib-headless --data /data/core/.labib --agents /data/home/.labib --bots /workspace )
+      spawn headless "${AS_CORE[@]}" LABIB_ENV_FILE="$(labib_env_file)" LABIB_VNC_SOCKET="$VNC_SOCKET" LABIB_SCREEN_KEY_FILE="$SCREEN_KEY" /opt/labib/headless/bin/labib-headless --data /data/core/.labib --agents /data/home/.labib --bots /workspace )
   else
     echo "headless: not installed (/opt/labib/headless), skipped"
   fi

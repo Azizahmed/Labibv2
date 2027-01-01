@@ -76,17 +76,21 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
   /** the process env of an agent under a person's logins (`LoginEnv`): their home, and their saved keys */
   function withLogin(env: NodeJS.ProcessEnv, spec: ProviderSpec, login: LoginEnv | undefined): NodeJS.ProcessEnv {
     if (!login?.loginHome) return env;
-    return applyLoginHome(env, login.loginHome, Object.values(PROFILE_HOME_ENV), spec.profile && profileHomeEnv(spec.profile.of, spec.profile.home));
+    const out = applyLoginHome(env, login.loginHome, Object.values(PROFILE_HOME_ENV), spec.profile && profileHomeEnv(spec.profile.of, spec.profile.home));
+    return login.personEnv ? Object.assign(out, login.personEnv) : out; // LABIB: whose it is, on a company's computer
   }
+
+  /** LABIB: where an agent's own folders go: on a company's computer in its person's home, which only they can open */
+  const ownDirs = (login?: LoginEnv): string => (login?.personEnv && login.loginHome ? join(login.loginHome, '.labib') : dataDir);
 
   async function buildSpawnSpec(spec: ProviderSpec, extraEnv: Record<string, string> | undefined, login?: LoginEnv): Promise<SpawnSpec> {
     const PATH = await getPathString();
     const base: NodeJS.ProcessEnv = withPath(hostEnv(), PATH);
     const runtimeEnv = await providerRuntimeEnv(spec, base);
     const quirks = quirksFor(spec);
-    const ctx = quirks && quirkCtx(spec, dataDir, opts.own); // LABIB: its folders handed to the agents' user
-    if (quirks && ctx && !scratched.has(spec.id)) {
-      scratched.add(spec.id);
+    const ctx = quirks && quirkCtx(spec, ownDirs(login), opts.own); // LABIB: its folders handed to the agents' user
+    if (quirks && ctx && !scratched.has(`${ctx.dataDir}\n${spec.id}`)) {
+      scratched.add(`${ctx.dataDir}\n${spec.id}`);
       clearScratch(quirks, ctx);
     }
     const env: NodeJS.ProcessEnv = withLogin(mergeEnv([base, runtimeEnv, quirks && ctx ? quirks.env(ctx) : undefined, spec.env, hooks.secretEnv?.(spec.id, login?.loginScope), extraEnv]), spec, login);
@@ -300,9 +304,9 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       const spec = getSpec(providerId);
       // a sign-in made for another device: its page is caught (`BROWSER`, else what the agent prints) and handed over,
       // never opened here
-      const session = await handshakeSession(spec, login, onAuthUrl ? { env: { BROWSER: captureBrowser(dataDir) }, openAuthUrl: onAuthUrl } : undefined);
+      const session = await handshakeSession(spec, login, onAuthUrl ? { env: { BROWSER: captureBrowser(ownDirs(login)) }, openAuthUrl: onAuthUrl } : undefined);
       hooks.log('info', `[${spec.id}] signing in with ${methodId}${login?.loginScope ? ` (${login.loginScope})` : ''}`);
-      quirksFor(spec)?.beforeLogin?.(quirkCtx(spec, dataDir, opts.own), methodId, hooks.secretEnv?.(spec.id, login?.loginScope) ?? {});
+      quirksFor(spec)?.beforeLogin?.(quirkCtx(spec, ownDirs(login), opts.own), methodId, hooks.secretEnv?.(spec.id, login?.loginScope) ?? {});
       await session.login(methodId, timeoutMs);
       patchStatus(spec.id, { installed: true, authStatus: 'authenticated', lastError: undefined });
     },
@@ -337,7 +341,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       // LABIB: Antigravity prints its sign-in link and takes a code back (`AgentQuirks.loginArgs`), in the folder it starts with
       const quirks = quirksFor(spec);
       if (quirks?.loginArgs) {
-        const env = loginVars({ ...(quirks.env(quirkCtx(spec, dataDir, opts.own))), ...spec.env });
+        const env = loginVars({ ...(quirks.env(quirkCtx(spec, ownDirs(login), opts.own))), ...spec.env });
         const args = quirks.loginArgs(spec, methodId, env);
         const command = args && (await resolveExecutable(spec.command));
         if (args && command) return { command, args, env };

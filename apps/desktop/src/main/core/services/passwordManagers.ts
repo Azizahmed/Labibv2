@@ -46,14 +46,17 @@ export interface ManagerLogin {
 }
 export type ManagerField = 'username' | 'password' | 'otp';
 
+/** LABIB: a person's home, and what starts `bw` as them on a company's computer */
+export interface ManagerHome { dir: string; env: Record<string, string> }
+
 /** What AppuBot needs of a password manager (tests swap them: `deps.passwordManagers`). */
 export interface ManagerBackend {
   /** checks the token: who it signs in as and its vaults; throws words when it doesn't work */
-  open(token: string, home: string | undefined): Promise<{ account?: string; vaults: { id: string; name: string }[] }>;
+  open(token: string, home: ManagerHome | undefined): Promise<{ account?: string; vaults: { id: string; name: string }[] }>;
   /** the logins of one vault, without their secrets */
-  logins(token: string, home: string | undefined, vaultId: string): Promise<ManagerLogin[]>;
+  logins(token: string, home: ManagerHome | undefined, vaultId: string): Promise<ManagerLogin[]>;
   /** a field of one login of that vault, read now; undefined when it has none */
-  field(token: string, home: string | undefined, vaultId: string, itemId: string, field: ManagerField): Promise<string | undefined>;
+  field(token: string, home: ManagerHome | undefined, vaultId: string, itemId: string, field: ManagerField): Promise<string | undefined>;
 }
 
 /** the host of a login's first address (`https://github.com/login` → `github.com`); the address as it is if it isn't one */
@@ -161,12 +164,12 @@ export function bitwardenLogin(i: BitwardenItem): ManagerLogin {
 }
 
 export function bitwarden(io: ProgramIo = defaultIo): ManagerBackend {
-  const bw = async (token: string, home: string | undefined, args: string[], timeoutMs = 30_000): Promise<string> => {
+  const bw = async (token: string, home: ManagerHome | undefined, args: string[], timeoutMs = 30_000): Promise<string> => {
     const exe = await io.which('bw');
     if (!exe) throw new RpcError('unavailable', t('main.vault.managers.bwMissing'));
     const env: NodeJS.ProcessEnv = {
       ...process.env, PATH: await getPathString().catch(() => process.env.PATH ?? ''),
-      ...(home ? { HOME: home, USERPROFILE: home } : {}),
+      ...(home ? { HOME: home.dir, USERPROFILE: home.dir, ...home.env } : {}),
       // the key in the environment, never on a command line another program could read
       BW_SESSION: token, BW_NOINTERACTION: 'true',
     };
@@ -359,7 +362,10 @@ export class PasswordManagersService {
   }
 
   /** the home `bw` reads its data from: a team member's own on a team's computer sorted by person, else as it is */
-  private home(scope: string): string | undefined { return scope ? this.ctx.s.logins.homeOf(scope) : undefined; }
+  private home(scope: string): ManagerHome | undefined {
+    const dir = scope ? this.ctx.s.logins.homeOf(scope) : undefined;
+    return dir ? { dir, env: this.ctx.s.logins.personEnv(scope) } : undefined;
+  }
 
   // ---------- storage ----------
 

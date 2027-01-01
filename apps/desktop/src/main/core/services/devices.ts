@@ -247,6 +247,8 @@ export class DevicesService {
       this.ctx.gateway.disconnectDevice(d.id);
       this.ctx.bus.emit('device.deleted', { id: d.id });
     }
+    // LABIB: an admin sees the agents they left from now on (memberAccess `seesBot`), without opening Labib again
+    for (const b of this.ctx.s.bots?.list() ?? []) if (b.memberId === memberId) this.ctx.bus.emit('bot.updated', b);
     if (gone.length) this.ctx.log.info(`devices: a team member was removed; ${gone.length} of their device(s) revoked`);
     return gone.length;
   }
