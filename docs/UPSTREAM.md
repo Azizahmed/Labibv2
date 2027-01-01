@@ -748,6 +748,7 @@
 | `apps/desktop/src/renderer/src/features/cloud/ComputerPanel.tsx`, `ComputerPromo.tsx` | حُذفا | لا شاشة للكمبيوتر السحابي في لبيب | feat/pc-control (‏2027-01-01) |
 | `apps/desktop/src/renderer/src/components/layout/RightPanel.tsx`, `features/chat/{HeaderTools,ChatHeader}.tsx`, `features/groups/{GroupView,TeamPanel}.tsx`, `features/cloud/cloudView.ts`, `lib/store.ts` واختباراتها | إزالة زر شاشة الكمبيوتر السحابي وتبويبها، وإخفاء التعليم بالمشاهدة هناك | قرار المالك: لا استخدام للكمبيوتر السحابي، والوكلاء يستخدمون كمبيوتر الشخص نفسه | feat/pc-control (‏2027-01-01) |
 | `apps/desktop/src/renderer/src/dev/{MockGateway,mockData,mockHandlers}.ts` | أجوبة `pcUse.*` و`macLink.create {for}` في البيانات التجريبية | لتجربة الشاشة دون حساب | feat/pc-control (‏2027-01-01) |
+| `packages/chat-core/src/{releases,whatsNew.test}.ts` | ما الجديد في 2027.101.1 | إصدار جديد | release/2027.101.1 (‏2027-01-01) |
 
 ## سجل الدمج
 
