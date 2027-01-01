@@ -496,8 +496,9 @@ export async function renameThread(threadId: string, title: string): Promise<boo
   return !!res;
 }
 
-/** Ask, then delete a thread (its messages; the bot's memory keeps what it saved): gone at once, back if refused. */
-export function deleteThread(threadId: string): void {
+/** Ask, then delete a thread (its messages; the bot's memory keeps what it saved): gone at once, back if refused.
+ * LABIB: `before` runs once the person agreed, ahead of the removal (the voice conversation closes its tab). */
+export function deleteThread(threadId: string, before?: () => void): void {
   const s = getState();
   const t = s.threads.find((x) => x.id === threadId);
   if (!t) return;
@@ -507,6 +508,7 @@ export function deleteThread(threadId: string): void {
     body: lo('labib.lo.thread.deleteBody', { bot }),
     confirmLabel: lo('labib.lo.thread.delete'), danger: true,
     onConfirm: () => {
+      before?.(); // LABIB
       void optimistic(
         [{ kind: 'remove', coll: 'threads', id: threadId }],
         () => whenUp(() => rpc('threads.delete', { id: threadId })),
@@ -519,7 +521,8 @@ export function deleteThread(threadId: string): void {
 /** Ask, then delete a bot (its chats; its workspace folder stays): gone from the roster at once, back if refused. */
 export function deleteBot(bot: { id: string; name: string }, opts: { body: string; confirmLabel: string; deleteWorkspace?: boolean }): void {
   confirm({
-    title: `Delete ${bot.name}?`, body: opts.body, confirmLabel: opts.confirmLabel, danger: true,
+    title: lo('labib.lo.bot.deleteTitle', { name: bot.name }), body: opts.body, // LABIB: the title in the interface's language
+    confirmLabel: opts.confirmLabel, danger: true,
     onConfirm: () => {
       const s = getState();
       // another bot on screen meanwhile (the next one in the roster)

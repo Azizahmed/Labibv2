@@ -56,6 +56,7 @@ export const LEFTOVERS_EN: Table = {
   'labib.lo.thread.theBot': 'the agent',
   'labib.lo.thread.delete': 'Delete',
   'labib.lo.thread.deleteFailed': 'Could not delete the thread',
+  'labib.lo.bot.deleteTitle': 'Delete {name}?',
   'labib.lo.bot.deleteFailed': 'Could not delete {name}',
 
   /* ---------- updates ---------- */
@@ -83,6 +84,10 @@ export const LEFTOVERS_EN: Table = {
   'labib.lo.apps.botAppsFailed': 'Couldn’t change {bot}’s apps',
   'labib.lo.apps.connectFailed': 'Couldn’t connect {app}',
   'labib.lo.apps.defaultFailed': 'Couldn’t change {app}’s default account',
+  'labib.lo.apps.accountN': 'Account {n}',
+  'labib.lo.apps.removeTitle': 'Remove {name}?',
+  'labib.lo.apps.removeBody': 'Your agents lose access to this {app} account. Your other accounts there stay connected.',
+  'labib.lo.apps.remove': 'Remove',
   'labib.lo.apps.removeFailed': 'Couldn’t remove {name}',
   'labib.lo.apps.disconnectTitle': 'Disconnect {app}?',
   'labib.lo.apps.disconnectBody': 'Your agents lose access to {app}. You can add it again any time.',
@@ -146,6 +151,7 @@ export const LEFTOVERS_AR: Table = {
   'labib.lo.thread.theBot': 'الوكيل',
   'labib.lo.thread.delete': 'حذف',
   'labib.lo.thread.deleteFailed': 'تعذّر حذف المحادثة',
+  'labib.lo.bot.deleteTitle': 'حذف {name}؟',
   'labib.lo.bot.deleteFailed': 'تعذّر حذف {name}',
 
   'labib.lo.update.checkFailed': 'تعذّر البحث عن تحديثات',
@@ -174,6 +180,10 @@ export const LEFTOVERS_AR: Table = {
   'labib.lo.apps.botAppsFailed': 'تعذّر تغيير تطبيقات {bot}',
   'labib.lo.apps.connectFailed': 'تعذّر ربط {app}',
   'labib.lo.apps.defaultFailed': 'تعذّر تغيير الحساب الافتراضي في {app}',
+  'labib.lo.apps.accountN': 'الحساب {n}',
+  'labib.lo.apps.removeTitle': 'إزالة {name}؟',
+  'labib.lo.apps.removeBody': 'لن يصل الوكلاء إلى هذا الحساب في {app}، وتبقى حساباتك الأخرى فيه مربوطة.',
+  'labib.lo.apps.remove': 'إزالة',
   'labib.lo.apps.removeFailed': 'تعذّرت إزالة {name}',
   'labib.lo.apps.disconnectTitle': 'فصل {app}؟',
   'labib.lo.apps.disconnectBody': 'لن يصل الوكلاء إلى {app}. يمكن ربطه من جديد في أي وقت.',
