@@ -56,6 +56,7 @@ export const LEFTOVERS_EN: Table = {
   'labib.lo.thread.theBot': 'the agent',
   'labib.lo.thread.delete': 'Delete',
   'labib.lo.thread.deleteFailed': 'Could not delete the thread',
+  'labib.lo.bot.deleteTitle': 'Delete {name}?',
   'labib.lo.bot.deleteFailed': 'Could not delete {name}',
 
   /* ---------- updates ---------- */
@@ -146,6 +147,7 @@ export const LEFTOVERS_AR: Table = {
   'labib.lo.thread.theBot': 'الوكيل',
   'labib.lo.thread.delete': 'حذف',
   'labib.lo.thread.deleteFailed': 'تعذّر حذف المحادثة',
+  'labib.lo.bot.deleteTitle': 'حذف {name}؟',
   'labib.lo.bot.deleteFailed': 'تعذّر حذف {name}',
 
   'labib.lo.update.checkFailed': 'تعذّر البحث عن تحديثات',

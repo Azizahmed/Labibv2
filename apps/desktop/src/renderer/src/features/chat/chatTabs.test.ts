@@ -118,6 +118,55 @@ describe("the chat's tabs (wave 4)", async () => {
     expect(getState().convo[talk.id]?.byId.m1).toMatchObject({ parts: [{ text: 'Said in the call' }] });
   });
 
+  it('deletes the voice conversation from its row, once the person agreed: its tab closes, Home stays, and it can be made again', async () => {
+    const { VoiceConversationRow } = await import('./ThreadsPanel');
+    const { deleteConversation } = await import('./conversationTab');
+    const row = () => renderToStaticMarkup(createElement(VoiceConversationRow, { botId: 'b1' }));
+    const bin = 'aria-label="Delete the voice conversation"';
+    const asked = () => getState().modal as unknown as { title: string; onConfirm: () => void } | null;
+    setState({ modal: null });
+    // nothing said yet: nothing to delete
+    expect(row()).not.toContain(bin);
+    deleteConversation('b1');
+    expect(asked()).toBeNull();
+
+    await openConversation('b1');
+    expect(row()).toContain(bin);
+    // not while a call is on
+    setState({ voiceMode: { botId: 'b1', threadId: talk.id } });
+    expect(row()).not.toContain(bin);
+    setState({ voiceMode: null });
+
+    deleteConversation('b1');
+    // asked first: nothing has gone
+    expect(asked()?.title).toBeTruthy();
+    expect(getState().threads.some((t) => t.id === talk.id)).toBe(true);
+    expect(tabs().open).toEqual([VOICE]);
+
+    asked()!.onConfirm();
+    await vi.waitFor(() => expect(gateway.rpc).toHaveBeenCalledWith('threads.delete', { id: talk.id }));
+    expect(getState().threads.some((t) => t.id === talk.id)).toBe(false);
+    expect(tabs()).toEqual({ open: [], on: null });
+    expect(getState().selectedThreadId).toBe(home.id);
+    expect(row()).not.toContain(bin);
+
+    await openConversation('b1');
+    expect(gateway.rpc.mock.calls.filter(([m]) => m === 'threads.voice')).toHaveLength(2);
+  });
+
+  it("asks before deleting an agent in the interface's language", async () => {
+    const { TRANSLATIONS, addTranslations, setLocale } = await import('@appubot/chat-core');
+    addTranslations(TRANSLATIONS);
+    const title = () => (getState().modal as unknown as { title: string }).title;
+    actions.deleteBot(bot, { body: '', confirmLabel: '' });
+    expect(title()).toBe('Delete Echo?');
+    setLocale('ar');
+    try {
+      // the Arabic words load a moment after the switch
+      await vi.waitFor(() => { actions.deleteBot(bot, { body: '', confirmLabel: '' }); expect(title()).toBe('حذف Echo؟'); });
+    } finally { setLocale('en'); }
+  });
+
   it('runs a call in the voice conversation, never in Home', async () => {
     await openConversation('b1', { call: true });
     expect(voice.startVoice).toHaveBeenCalledWith('b1', talk.id);

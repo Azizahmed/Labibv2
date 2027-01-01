@@ -5,11 +5,11 @@
  * left in English and the right in Arabic, where a row's reading begins: owner, wave 2 #13).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { botThreads } from '@appubot/protocol';
-import { AudioLines, MessageSquare, SquarePen } from '../../components/ui/icons';
+import { botThreads, voiceThread } from '@appubot/protocol';
+import { AudioLines, MessageSquare, SquarePen, Trash2 } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
-import { openConversation } from './conversationTab'; // LABIB: the Voice conversation row (wave 4)
-import { Button, EmptyState } from '../../components/ui';
+import { deleteConversation, openConversation } from './conversationTab'; // LABIB: the Voice conversation row (wave 4)
+import { Button, EmptyState, Tooltip } from '../../components/ui';
 import { NEW_CHAT_ROW, PanelHeader } from '../../components/layout/PanelChrome'; // LABIB: New chat at the start
 import { openThread, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
@@ -80,25 +80,36 @@ export function ThreadsPanel() {
 
 /**
  * LABIB: the agent's voice conversation (wave 4): the row that opens the chat's Conversation tab, what was said in its
- * calls (no call starts from here: the tab's own button starts one). In full ink while that tab is on screen.
+ * calls (no call starts from here: the tab's own button starts one). In full ink while that tab is on screen. Deletes on
+ * hover like a thread's row, once there is a conversation and no call is on.
  */
 export function VoiceConversationRow({ botId }: { botId: string }) {
   const onScreen = useStore((s) => s.selectedBotId === botId && !!s.threads.find((t) => t.id === s.selectedThreadId)?.voice);
   const live = useStore((s) => s.voiceMode?.botId === botId);
+  const made = useStore((s) => !!voiceThread(s.threads, botId));
   return (
-    <button
-      type="button"
-      data-voice-conversation=""
-      aria-current={onScreen || undefined}
-      onClick={() => void openConversation(botId)}
-      className={cn(
-        'squircle mb-1 flex h-10 w-full min-w-0 items-center gap-2 rounded-row px-2.5 text-start text-copy outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_4.5%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
-        onScreen ? 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] text-fg' : 'text-fg-2',
-      )}
-    >
-      <Icon icon={AudioLines} size={16} className="shrink-0 text-muted" />
-      <span className="min-w-0 flex-1 truncate">{say('labib.chatTabs.panelRow')}</span>
-      {live ? <span role="img" aria-label={say('labib.chatTabs.live')} className="size-2 shrink-0 animate-pulse rounded-full bg-danger" /> : null}
-    </button>
+    <div className="group/voice relative mb-1">
+      <button
+        type="button"
+        data-voice-conversation=""
+        aria-current={onScreen || undefined}
+        onClick={() => void openConversation(botId)}
+        className={cn(
+          'squircle flex h-10 w-full min-w-0 items-center gap-2 rounded-row px-2.5 text-start text-copy outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_4.5%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
+          onScreen ? 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] text-fg' : 'text-fg-2',
+        )}
+      >
+        <Icon icon={AudioLines} size={16} className="shrink-0 text-muted" />
+        <span className="min-w-0 flex-1 truncate">{say('labib.chatTabs.panelRow')}</span>
+        {live ? <span role="img" aria-label={say('labib.chatTabs.live')} className="size-2 shrink-0 animate-pulse rounded-full bg-danger" /> : null}
+      </button>
+      {made && !live ? (
+        <span className="pointer-events-none absolute top-1/2 end-1 -translate-y-1/2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/voice:pointer-events-auto group-hover/voice:opacity-100">
+          <Tooltip label={say('common.delete')}>
+            <Button size="icon-xs" variant="ghost" icon={Trash2} aria-label={say('labib.chatTabs.delete')} onClick={() => deleteConversation(botId)} className="hover:text-danger" />
+          </Tooltip>
+        </span>
+      ) : null}
+    </div>
   );
 }

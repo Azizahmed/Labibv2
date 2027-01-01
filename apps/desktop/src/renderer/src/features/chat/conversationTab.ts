@@ -8,7 +8,7 @@
 // the chat on screen, as it did.
 import { voiceThread, type Thread } from '@appubot/protocol';
 import { GatewayError, rpc } from '../../lib/gateway';
-import { toastCallError } from '../../lib/actions';
+import { deleteThread, toastCallError } from '../../lib/actions';
 import { getState, ui, upsertThreads } from '../../lib/store';
 import { VOICE } from '../../lib/chatTabs'; // LABIB: its entry among the agent's tabs (wave 5)
 import { endVoice, startVoice } from '../voice/useVoiceConversation';
@@ -58,4 +58,10 @@ export function showHome(botId: string): void {
 export function closeConversation(botId: string): void {
   if (getState().voiceMode?.botId === botId) endVoice();
   ui.closeTab(botId, VOICE);
+}
+
+/** Deletes what was said in the agent's voice calls (asked first): its tab closes, and the next call starts a new one. */
+export function deleteConversation(botId: string): void {
+  const thread = voiceThread(getState().threads, botId);
+  if (thread) deleteThread(thread.id, () => closeConversation(botId));
 }

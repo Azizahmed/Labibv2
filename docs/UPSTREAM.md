@@ -755,6 +755,7 @@
 | `apps/desktop/src/renderer/src/dev/{MockGateway,mockData,mockHandlers}.ts` | أجوبة `pcUse.*` و`macLink.create {for}` في البيانات التجريبية | لتجربة الشاشة دون حساب | feat/pc-control (‏2027-01-01) |
 | `packages/chat-core/src/{releases,whatsNew.test}.ts` | ما الجديد في 2027.101.1 | إصدار جديد | release/2027.101.1 (‏2027-01-01) |
 | `packages/chat-core/src/rosterFolders.ts`، `packages/protocol/src/wire.ts`، `apps/desktop/src/main/core/services/{groups,bots}.ts`، `core/sync/mergeBackup.ts`، `renderer/src/features/transfer/transferPlan.ts`، `renderer/src/dev/{mockHandlers,mockData}.ts` | فاصل جديد باسم الفريق يضم أعضاءه دون غرفته (`newTeamFiling`/`changedTeamFiling`، `BotsService.fileUnder`، `groups.create {noSection}` للاستعادة والنقل)؛ يتبع إضافة الأعضاء وتغيير الاسم | طلب المالك: أعضاء الفريق الجديد يظهرون تحت فاصل باسمه | feat/team-sections (‏2027-01-01) |
+| `apps/desktop/src/renderer/src/lib/actions.ts`، `features/chat/{ThreadsPanel.tsx,conversationTab.ts,chatTabs.test.ts}` | عنوان نافذة حذف الوكيل بلغة الواجهة؛ وزر حذف في صف «المحادثة الصوتية» (`deleteConversation`، و`deleteThread` يقبل `before` ليغلق تبويبها) | كان العنوان بالإنجليزية، ولم يكن للمحادثة الصوتية حذف بخطوة واحدة | fix/delete-words-voice-chat (‏2027-01-01) |
 
 ## سجل الدمج
 
