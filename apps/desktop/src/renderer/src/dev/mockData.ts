@@ -415,6 +415,7 @@ export const computerStatus: ComputerStatus = {
 };
 
 const system: SystemInfo = {
+  rosterFolders: true, // LABIB: the real app always has sidebar sections, so the sample data shows them too
   groupPins: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
   dataDir: '/Users/sarthak/Library/Application Support/Labib',
