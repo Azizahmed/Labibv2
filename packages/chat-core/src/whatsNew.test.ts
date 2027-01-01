@@ -95,7 +95,7 @@ describe('whatsNew', () => {
   describe('Labib’s notes', () => {
     it('are newest first, each a day’s first release (year.MMDD.1); a day with a second release may have a second entry', () => {
       const days = RELEASES.map((r) => {
-        expect(r.version, r.version).toMatch(/^2026\.(1[0-2])(0[1-9]|[12]\d|3[01])\.\d+$/);
+        expect(r.version, r.version).toMatch(/^20\d\d\.([1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\.\d+$/);
         const d = versionDay(r.version)!;
         return Date.UTC(d.year, d.month - 1, d.day);
       });
