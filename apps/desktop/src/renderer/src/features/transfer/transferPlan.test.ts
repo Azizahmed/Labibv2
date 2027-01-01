@@ -407,7 +407,7 @@ describe('running a group', () => {
     const io = groupIo();
     const end = await runGroupItem(io);
     expect(end).toMatchObject({ status: 'done', groupId: 'g-1', groupSet: true, roomDone: true });
-    expect(io.made).toEqual([{ name: 'Team', botIds: ['new-ada', 'c2'], leadId: 'new-ada' }]);
+    expect(io.made).toEqual([{ name: 'Team', botIds: ['new-ada', 'c2'], leadId: 'new-ada', noSection: true }]);
     expect(io.models).toEqual(['claude-code']);
     expect(io.restored[0]![0]!.messages).toEqual([
       { from: { kind: 'user' }, text: '@Ada go', mentions: ['new-ada'], hop: 0, createdAt: 6 },

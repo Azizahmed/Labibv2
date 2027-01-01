@@ -1,7 +1,7 @@
 /**
  * LABIB: the cloud computer's screen in the window's language (labib.ft.scr.*): the Computer tab's card
  * (`screenCard`), the full viewer's Watching / Take control pill (chat-core `controlPill`, `controlNote`) and its lines.
- * English is theirs word for word; a reason the computer or the link gave (an error) is shown as it came.
+ * English is theirs word for word (but the control notes); a reason the computer or the link gave (an error) is shown as it came.
  */
 import { getLocale, t, type ControlPill } from '@appubot/chat-core';
 import { iso } from '@labib/ui/appWords';
@@ -52,9 +52,12 @@ export function controlPillWords(pill: ControlPill, other: string | undefined, l
   return { ...pill, label, action };
 }
 
-/** chat-core `controlNote` in the window's language */
-export function controlNoteWords(pill: ControlPill, en: string | null, lang: string = getLocale()): string | null {
-  if (lang !== 'ar' || en === null) return en;
+/**
+ * chat-core `controlNote` in the window's language. LABIB: our own words in both languages: theirs say the bots wait
+ * while a person has control, and agents don't use apps on the cloud computer's screen (2027-01-01).
+ */
+export function controlNoteWords(pill: ControlPill, en: string | null): string | null {
+  if (en === null) return null;
   if (pill.mode === 'mine') return t(pill.countdown !== undefined ? 'labib.ft.scr.noteIdle' : 'labib.ft.scr.noteMine');
   return t('labib.ft.scr.noteOther');
 }

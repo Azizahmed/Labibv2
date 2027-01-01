@@ -232,7 +232,7 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
   // LABIB: said in the interface's language (labib.ft.scr.*), English as AppuBot had it
   const ar = getLocale() === 'ar';
   const note = [
-    controlNoteWords(enPill, controlNote(enPill)) ?? (live ? (ar ? t('labib.ft.scr.noteLive') : 'Take control to sign in somewhere or solve a check for a bot; your bots wait meanwhile.') : undefined),
+    controlNoteWords(enPill, controlNote(enPill)) ?? (live ? t('labib.ft.scr.noteLive') : undefined),
     teach // LABIB: each line in Arabic too
       ? (ar ? t('labib.ft.scr.noteTeach') : 'Take control and do the task once; the bot watches and writes the skill when you stop.')
       : signIn // LABIB

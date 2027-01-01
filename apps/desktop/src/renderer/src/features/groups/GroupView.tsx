@@ -41,6 +41,7 @@ import { ForYou, RoomNote, Talk, useOpenRows } from './RoomTalk'; // LABIB: the 
 import { roomItems, type RoomItem } from '@labib/ui/chatLook'; // LABIB
 import { HeaderButtons, HeaderIdentity } from '../chat/HeaderTools'; // LABIB: the chat's header in a team's room (wave 3 #2)
 import { roleLine } from '@labib/ui/appWords'; // LABIB: the team's role line in its header (wave 3 #2)
+import { useCloudLink } from '../cloud/cloudClient'; // LABIB: the screen button on a cloud computer only
 import { loadGroup, loadOlderGroup, memberWorkingSince, updateGroup, sendGroupMessage, stopGroup } from './groups'; // LABIB: New thread, Delete and the threads are the team panel's (item 3)
 
 
@@ -51,8 +52,9 @@ export function GroupHeader({ group }: { group: Group; chat: GroupChat }) {
   const allBots = useStore((s) => s.bots);
   const members = group.botIds.map((id) => allBots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const panelOpen = useStore((s) => s.rightOpen);
-  // LABIB: wave 3 #2: the team's tile, name and role line, and its button for the team panel; a team has no call and no
-  // browser of its own
+  // LABIB: wave 3 #2: the team's tile, name and role line, and its icon buttons: the screen (its panel's Computer tab, a
+  // cloud computer only) and the team panel; a team has no call and no browser of its own
+  const remote = useCloudLink((s) => s.computer === 'cloud') || (import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('screen'));
   return (
     // the chat's own header (ChatHeader): a clear strip, the team in its middle and its buttons at the end
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingInlineEnd: 'calc(12px + var(--wco-end))' }} /* LABIB: the window's buttons' side */>
@@ -62,9 +64,9 @@ export function GroupHeader({ group }: { group: Group; chat: GroupChat }) {
       <div className={CRUMB_CAPSULE}>
         <HeaderIdentity picture={<GroupTile members={members} size={24} bare />} name={group.name} role={roleLine(group)} label={t('labib.app.header.botAria', { bot: group.name })} />
       </div>
-      {/* LABIB: the team's end: its panel button (HeaderTools, wave 3) */}
+      {/* LABIB: the team's end: its screen and panel buttons (HeaderTools, wave 3) */}
       <div className="flex min-w-0 items-center justify-end">
-        <HeaderButtons team />
+        <HeaderButtons screen={remote} team />
       </div>
     </header>
   );

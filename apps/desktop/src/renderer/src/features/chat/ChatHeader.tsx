@@ -96,7 +96,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
       <div className="flex items-center justify-end gap-2">
         {status ? <span className="max-w-40 truncate text-note text-muted">{status}</span> : null}
         {unreadDot}
-        <HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t('labib.meetings.buttonActive') : t('labib.meetings.buttonHint', { name: bot.name })} meetingRef={mtgRef} browser={!remote} />
+        <HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t('labib.meetings.buttonActive') : t('labib.meetings.buttonHint', { name: bot.name })} meetingRef={mtgRef} screen={remote} browser={!remote} />
         <Popover open={mtgOpen} onClose={() => setMtgOpen(false)} anchor={mtgRef} side="bottom" align={isRtl ? 'start' : 'end'} label={t('labib.meetings.button')}>
           <StartMeetingPopover bridge={meetingsBridge} bot={bot} {...(thread?.id ? { threadId: thread.id } : {})} onClose={() => setMtgOpen(false)} />
         </Popover>

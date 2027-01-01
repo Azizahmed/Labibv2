@@ -205,8 +205,9 @@ describe('the pieces of the mapping', () => {
     expect(Object.keys(MAPPING_NOTES).sort()).toEqual(['answers', 'apps', 'asks', 'engine', 'face', 'hops', 'knowledge', 'routines', 'skills', 'starter']);
     // groups.create takes a hop limit of its own (Labib's `hopsMax`), but a hired team leaves it out and keeps the
     // default, 3 per member; and the folder the room works in (`folder`), which the hire-a-team wizard chooses
+    // (`noSection` is for a restore or a transfer: a hired team's members do get their sidebar section)
     const shape = Methods['groups.create'].params.shape as Record<string, unknown>;
-    expect(Object.keys(shape).sort()).toEqual(['botIds', 'folder', 'hopsMax', 'leadId', 'name']);
+    expect(Object.keys(shape).sort()).toEqual(['botIds', 'folder', 'hopsMax', 'leadId', 'name', 'noSection']);
     for (const entry of catalogue.teams) {
       const p = planTeam(catalogue, entry, entry.languages[0]!);
       if (!p.group) continue;

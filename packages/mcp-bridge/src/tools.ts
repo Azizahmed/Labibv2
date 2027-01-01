@@ -48,7 +48,9 @@ const STEP = z.object({
   amount: z.number().int().min(1).max(50).optional().describe('scroll: lines (default 5)'),
   to_x: z.number().optional().describe('drag: end X (x/y is the start)'),
   to_y: z.number().optional().describe('drag: end Y'),
-  ms: z.number().int().min(50).max(15000).optional().describe('wait: how long (default 1000). Only for slow things (a page or file loading): the batch already lets the app draw after each step and before its final look'),
+  // LABIB: a wait with a label ends the moment it shows
+  ms: z.number().int().min(50).max(15000).optional().describe('wait: how long at most (default 1000, with a label 10000). With label: until that text shows in the window, which ends it at once. Only for slow things; a step aimed by label already waits for its label by itself'),
+  url: z.string().optional().describe('open_app: a web address or file to open in it'), // LABIB
   app: z.string().optional().describe(MAC ? 'open_app: the app name or bundle id; later steps work in its window' : 'open_app: the app name; later steps work in its window'),
   modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl'])).optional().describe('click: modifier keys held'),
   front,
@@ -61,6 +63,9 @@ export const computerTools = {
       'The fast way to use an app: several steps in ONE call (click, type, key, scroll, drag, wait, open_app), done back to back, then one look at the window at the end (its picture, elements and the text it shows). ' +
       'Put every step you can already plan into one batch, e.g. a whole form or a sequence of button presses, instead of one tool call per action. ' +
       'Aim steps by label (e.g. {do:"click", label:"Save"}), by element number from the latest snapshot, or by x/y pixels of the latest picture. ' +
+      // LABIB: a whole job in one call
+      'A step aimed by label waits up to 6 seconds for it to show, so you can send steps for what the earlier ones will open, a whole job in the FIRST call: ' +
+      `[{do:"open_app", app:"${MAC ? 'TextEdit' : 'Notepad'}"}, {do:"type", text:"Hello"}], or [{do:"open_app", app:"${MAC ? 'Safari' : 'Google Chrome'}", url:"https://…"}, {do:"type", label:"Search", text:"…"}, {do:"key", key:"enter"}]. ` +
       `Steps go to pid/window_id (or the window an open_app step opened). Prefer keys for text work (${CMD}+a, shift+down, ${CMD}+b): they are instant and exact.` + ' No wait steps after ordinary actions. The first failing step stops the batch and says why.',
     input: z.object({ ...optWin, steps: z.array(STEP).min(1).max(60), look: z.enum(['window', 'picture', 'none']).default('window').describe('What comes back at the end: window = picture + elements (default), picture = picture only, none = nothing') }),
   },
@@ -79,7 +84,7 @@ export const computerTools = {
   computer_drag: { description: MAC
     ? "Drag inside an app window with the left button; from/to are pixels of its latest picture. macOS can only drag with the user's real mouse pointer, so this briefly brings the window to the front, moves their pointer along the path and then switches back to the app they were in: use it when keys, menus or clicks can't do the job."
     : "Drag inside an app window with the left button; from/to are pixels of its latest picture. It drags with the user's real mouse pointer: the window comes to the front and their pointer moves along the path. Use it when keys, menus or clicks can't do the job.", input: z.object({ ...win, from_x: z.number(), from_y: z.number(), to_x: z.number(), to_y: z.number(), duration_ms: z.number().int().default(400) }) },
-  computer_wait: { description: 'Wait for something slow (a page loading, a download), then return a fresh view of the window (pid/window_id) or the whole screen. Not needed after an ordinary click or keypress.', input: z.object({ ms: z.number().int().min(100).max(15000).default(1000), ...optWin }) },
+  computer_wait: { description: 'Wait for something slow (a page loading, a download), then return a fresh view of the window (pid/window_id) or the whole screen. Give label to wait for that text to show: it ends the moment it does. Not needed after an ordinary click or keypress.', input: z.object({ ms: z.number().int().min(100).max(15000).default(1000), label: z.string().optional().describe('The text to wait for in the window (ms is then the longest it waits)'), ...optWin }) },
   computer_screenshot: {
     description: 'See the whole screen (overview only). To act on an app, use computer_open_app or computer_list_windows, then work in its window.',
     input: z.object({ max_width: z.number().int().min(320).max(2560).optional().describe('Downscale width, default 2048') }),

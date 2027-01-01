@@ -58,6 +58,8 @@ function backend(log: ComputerAction[], onAct?: (a: ComputerAction) => void | Pr
 
 /** the sign on the PC's screen, as the app would draw it */
 class Sign implements PcSignHost {
+  cleared: { x: number; y: number }[] = [];
+  async clear(pt: { x: number; y: number }): Promise<void> { this.cleared.push(pt); }
   names: string[] = [];
   seen: string[][] = [];
   press: (() => void) | null = null;

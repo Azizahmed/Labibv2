@@ -1,12 +1,13 @@
 // LABIB: whole file. The chat's header of wave 3 (owner's reference wave3-02): the agent's (or team's) picture, its name
 // and its short description (the role line of wave 2, @labib/ui/appWords `roleLine`) on one line in the middle, and a
-// row of icon buttons at its end, each one a thing Labib already does: talk by voice (the call), the browser
-// (the side panel's Browser tab, on this computer) and the agent panel itself, opened and closed. A button with nothing behind it isn't shown (a team has no call and no browser).
+// row of icon buttons at its end, each one a thing Labib already does: talk by voice (the call), the computer's screen
+// (the side panel's Computer tab, on a cloud computer), the browser (its Browser tab, on this computer) and the agent
+// panel itself, opened and closed. A button with nothing behind it isn't shown (a team has no call and no browser).
 // The grid is logical, so in Arabic it mirrors: the buttons on the left, by the window's own buttons there.
 import type { ReactNode, RefObject } from 'react';
 import { SidebarRightIcon } from '@hugeicons/core-free-icons';
 import { Tooltip, cn } from '../../components/ui';
-import { Globe, Video, VoiceWave, createIcon, type IconComponent } from '../../components/ui/icons';
+import { Globe, Monitor, Video, VoiceWave, createIcon, type IconComponent } from '../../components/ui/icons';
 import { setState, ui, useStore, type RightTab } from '../../lib/store';
 import { t as say } from '../../lib/i18n';
 
@@ -61,6 +62,8 @@ export interface HeaderTools {
   meetingActive?: boolean;
   meetingLabel?: string;
   meetingRef?: RefObject<HTMLButtonElement | null>;
+  /** the computer's screen in the panel: a cloud computer only (this computer can't watch itself) */
+  screen?: boolean;
   /** the agent's pages in the Labib browser: this computer only */
   browser?: boolean;
   /** a team's panel rather than an agent's (its words) */
@@ -74,8 +77,8 @@ function toggleTab(tab: RightTab): void {
   else ui.openRight(tab);
 }
 
-/** The row at the header's end: voice, meeting, the browser and the panel, each only where Labib has it. */
-export function HeaderButtons({ voice, meeting, meetingActive, meetingLabel, meetingRef, browser, team }: HeaderTools) {
+/** The row at the header's end: voice, meeting, the screen, the browser and the panel, each only where Labib has it. */
+export function HeaderButtons({ voice, meeting, meetingActive, meetingLabel, meetingRef, screen, browser, team }: HeaderTools) {
   const open = useStore((s) => s.rightOpen);
   const tab = useStore((s) => s.rightTab);
   const panel = team
@@ -85,6 +88,7 @@ export function HeaderButtons({ voice, meeting, meetingActive, meetingLabel, mee
     <div className={HEAD_TOOLS}>
       {voice ? <HeadButton icon={VoiceWave} label={say('labib.chatLook.header.voice')} onClick={voice} /> : null}
       {meeting ? <HeadButton icon={Video} label={meetingLabel ?? say('labib.meetings.button')} pressed={meetingActive} onClick={meeting} btnRef={meetingRef} /> : null}
+      {screen ? <HeadButton icon={Monitor} label={say('labib.chatLook.header.screen')} pressed={open && tab === 'computer'} onClick={() => toggleTab('computer')} /> : null}
       {browser ? <HeadButton icon={Globe} label={say('labib.chatLook.header.browser')} pressed={open && tab === 'browser'} onClick={() => toggleTab('browser')} /> : null}
       <HeadButton icon={PanelSide} mirror label={panel} pressed={open} onClick={() => (open ? setState({ rightOpen: false }) : ui.openRight('threads'))} />
     </div>

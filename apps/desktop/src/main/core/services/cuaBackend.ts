@@ -3,17 +3,17 @@ import type { ComputerAction, ComputerTarget } from '@appubot/protocol';
 import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE, PC_SIGN_TITLE /* LABIB */ } from './agentCursor';
 import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
-import { WindowsWindows, coveredInBackground, staleToken, watchSettle, type WalkedElement } from './cuaWindows';
+import { WindowsWindows, coveredInBackground, lostFront, staleToken, watchSettle, type WalkedElement } from './cuaWindows';
 import { LinuxRoutes, WHEEL_REST_MS, frontPastPanels } from './cuaLinux';
 import { MacRoutes } from './cuaMac';
 import { listText } from './computerView';
-import { NEEDS_WINDOW_HINT, clampText, cuaModifier, findRunningApp, formatAppList, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles, type CuaApp } from './computerHelpers';
+import { NEEDS_WINDOW_HINT, clampText, cuaModifier, exeOf, findRunningApp, formatAppList, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles, type CuaApp } from './computerHelpers';
 
 /* =================================================================== Cua backend */
 
 type CuaElement = {
   element_index?: number; element_token?: string; role?: string; label?: string; value?: unknown; parent_index?: number; actions?: string[];
-  frame?: Rect; screenshot_frame?: Rect; in_web_content?: boolean;
+  frame?: Rect; screenshot_frame?: Rect; in_web_content?: boolean; is_password?: boolean /* LABIB */;
 };
 interface CuaWindowState {
   app_name?: string; window_title?: string; snapshot_id?: string; tree_markdown?: string;
@@ -239,6 +239,8 @@ interface CuaDriverLike { callTool(name: string, args: string): Promise<CuaToolR
 /** Input that changes what a window shows (Windows: it ends what the bot's last look at the window stands for). */
 const WINDOW_INPUT = new Set<ComputerAction['type']>(['click', 'double_click', 'right_click', 'drag', 'type', 'key', 'hotkey', 'scroll']);
 /** Cua's answer when the target won't take input in the background: the same action goes again with foreground delivery. */
+/** LABIB: an answer with nothing in it */
+const ok0: CuaToolResult = { text: '', images: [], isError: false };
 const BACKGROUND_REFUSED = 'background_unavailable';
 /** Inside a borrowed step, where the user has already paused: what the app refuses climbs to the foreground at once. */
 const HELD: Borrow = (send) => send();
@@ -348,7 +350,13 @@ export class CuaBackend implements ComputerBackend {
     if (this.os !== 'darwin' && Date.now() - this.lastCall > 60_000) await this.hideCuaCursor();
     this.lastCall = Date.now();
     const clean = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
-    const r = await this.driver.callTool(name, JSON.stringify(clean));
+    let r = await this.driver.callTool(name, JSON.stringify(clean));
+    // LABIB: a browser opening a tab takes the front from its own window for a moment, and Cua sends nothing then
+    for (let i = 0; i < 3 && r.isError && typeof clean.window_id === 'number' && lostFront(r); i++) {
+      await sleep(150 * (i + 1));
+      await this.driver.callTool('bring_to_front', JSON.stringify({ pid: clean.pid, window_id: clean.window_id }));
+      r = await this.driver.callTool(name, JSON.stringify(clean));
+    }
     if (r.isError) throw Object.assign(new Error(r.text || `${name} failed`), { code: r.errorCode });
     return r;
   }
@@ -772,6 +780,8 @@ export class CuaBackend implements ComputerBackend {
     return !!o.front && !a.element && a.pid !== undefined && a.windowId !== undefined && (await this.isFront(a.pid, a.windowId).catch(() => false));
   }
 
+  get readsBack(): boolean { return this.os === 'win32'; } // LABIB
+
   async screenshot(o: { maxWidth: number }): Promise<Shot> {
     // Cua maps desktop-scope coordinates to the LAST get_desktop_state image, so keep one size.
     this.dim = o.maxWidth || this.dim || this.opts.defaultDim();
@@ -814,7 +824,7 @@ export class CuaBackend implements ComputerBackend {
     const list: WindowList = {
       title: st.window_title ?? '', app: st.app_name ?? 'app', shown: said,
       rows: (st.elements ?? []).filter((e) => e.element_token && e.element_index !== undefined && !menus.has(e.element_index)).slice(0, o.maxElements)
-        .map((e) => ({ index: e.element_index!, token: e.element_token!, role: e.role ?? '', label: e.label ?? '', value: e.value ? String(e.value) : '' })),
+        .map((e) => ({ index: e.element_index!, token: e.element_token!, role: e.role ?? '', label: e.label ?? '', value: e.value ? String(e.value) : '', ...(e.is_password ? { password: true } : {}) /* LABIB */ })),
     };
     const listed = listText(list);
     const head = `Window "${list.title}" of ${list.app} (pid ${o.pid}, window_id ${o.windowId}) · image ${geometry.shotWidth}x${geometry.shotHeight}px`;
@@ -954,9 +964,24 @@ export class CuaBackend implements ComputerBackend {
     };
   }
 
+  /** LABIB: Windows: the program file behind an app's name, asked for once (see `exeOf`; the whole list takes a second) */
+  private exes = new Map<string, Promise<ReturnType<typeof exeOf>>>();
+  private exeFor(name: string): Promise<ReturnType<typeof exeOf>> {
+    const key = name.trim().toLowerCase();
+    const known = this.exes.get(key);
+    if (known) return known;
+    const asked = this.call('list_apps').then((r) => exeOf(this.structured<{ apps?: CuaApp[] }>(r)?.apps ?? [], name)).catch(() => undefined);
+    this.exes.set(key, asked);
+    // (an app installed later is found then)
+    void asked.then((exe) => { if (!exe) this.exes.delete(key); });
+    return asked;
+  }
+
   private async pidForApp(name: string): Promise<number | undefined> {
-    const s = this.structured<{ apps?: { name?: string; pid?: number; running?: boolean; bundle_id?: string }[] }>(await this.call('list_apps'));
-    return findRunningApp(s?.apps ?? [], name, this.os)?.pid || undefined;
+    const s = this.structured<{ apps?: CuaApp[] }>(await this.call('list_apps'));
+    const apps = s?.apps ?? [];
+    const exe = this.os === 'win32' ? exeOf(apps, name)?.file : undefined; // LABIB: "Google Chrome" runs as "chrome.exe"
+    return (findRunningApp(apps, name, this.os) ?? (exe ? findRunningApp(apps, exe, this.os) : undefined))?.pid || undefined;
   }
 
   async act(a: ComputerAction, o: ActOptions = { desktop: false }): Promise<{ text?: string; opened?: Opened; lines?: number }> {
@@ -1011,7 +1036,7 @@ export class CuaBackend implements ComputerBackend {
         // its button, link or text field straight through UI Automation: no search of the window, no pointer, no focus
         if (quick?.press && click.button === 'left' && click.count === 1) {
           try { return clickOut(await this.staysBehind(a, o, () => this.call('click', { element_token: quick.press!, delivery_mode: 'background' }))); }
-          catch (e) { if (!staleToken(e)) throw e; }
+          catch (e) { if (!staleToken(e) && !coveredInBackground(e) /* LABIB: covered: it goes on to the click below, which climbs */) throw e; }
         }
         // a page takes Cua's posted click (a trusted one, with the browser behind other windows); what it refuses climbs
         if (real) return clickOut(await this.staysBehind(a, o, () => this.deliver('click', { ...xy, ...click, ...pointerWhere(true) }, o.borrow)));
@@ -1090,19 +1115,51 @@ export class CuaBackend implements ComputerBackend {
         const userFront = o.borrow ? await this.front() : undefined;
         let r: CuaToolResult | undefined;
         let quick: number | undefined;
+        const named = this.os === 'win32' && a.app ? this.exeFor(a.app) : undefined; // LABIB: asked while it starts
+        // LABIB: Windows: what the windows are called now: a page handed to an open browser is there once its title changes
+        const titles = this.os === 'win32' && d.url ? new Map((this.structured<{ windows?: CuaWindowInfo[] }>(await this.call('list_windows', {}).catch(() => ok0))?.windows ?? []).map((w) => [w.window_id, w.title ?? ''])) : undefined;
         if (this.opts.launch) {
           try { quick = (await this.opts.launch({ name: bundleId ? undefined : a.app, bundleId, ...(d.url ? { urls: [String(d.url)] } : {}), activate: !!o.front })).pid; }
           catch (e) { this.opts.log.debug('quick launch failed, using Cua', errMsg(e)); }
         }
         r ??= quick ? { text: `Opened ${a.app ?? bundleId ?? 'the app'}.`, images: [], isError: false, structuredJson: JSON.stringify({ pid: quick }) }
-          : await this.call('launch_app', launchArgs(this.os, { app: a.app, bundleId, url: d.url ? String(d.url) : undefined }));
-        const s = this.structured<{ pid?: number }>(r);
+          // LABIB: Windows starts an installed app by its Start menu entry, which drops what it was asked to open (the
+          // browser came up with an empty tab): with an address, the program itself is started
+          : await this.call('launch_app', launchArgs(this.os, { app: (d.url ? (await named)?.path : undefined) ?? a.app, bundleId, url: d.url ? String(d.url) : undefined }));
+        const s = this.structured<{ pid?: number; launch_state?: { process_running?: boolean } }>(r);
         let pid = s?.pid ?? (a.app ? await this.pidForApp(a.app).catch(() => undefined) : undefined);
         if (!pid) return out(r);
-        type Win = { window_id: number; title?: string; is_on_screen?: boolean; layer?: number; bounds?: { width: number; height: number } };
+        type Win = { window_id: number; title?: string; is_on_screen?: boolean; layer?: number; bounds?: { width: number; height: number }; pid?: number; app_name?: string; z_index?: number | null; minimized?: boolean };
         let wins: Win[] = [];
+        // LABIB: Windows: a browser already running takes the page and the started copy quits, so its window is looked for
+        // by its program file at the same time (waiting for the copy's own, then asking for every app, took 5 seconds)
+        // (an app that starts a copy of its own gets the time to show it: a window of an older copy is not the one asked for)
+        const exe = (await named)?.file;
+        const from = Date.now();
+        const handedOver = s?.launch_state?.process_running === false;
         // a freshly launched app takes a moment to put its window up
         for (let i = 0; i < 40; i++) {
+          if (exe) {
+            const all = this.structured<{ windows?: Win[] }>(await this.call('list_windows', {}).catch(() => r!))?.windows ?? [];
+            wins = all.filter((w) => w.pid === pid);
+            if (!wins.some((w) => w.is_on_screen !== false && (w.layer ?? 0) === 0) && (handedOver || Date.now() - from > 2000)) {
+              const size = (w: Win) => (w.bounds ? w.bounds.width * w.bounds.height : 0);
+              const big = Math.max(0, ...all.filter((w) => w.app_name?.toLowerCase() === exe && w.is_on_screen !== false).map(size));
+              const theirs = all.filter((w) => w.pid !== undefined && w.pid !== pid && w.app_name?.toLowerCase() === exe && (w.layer ?? 0) === 0 && !!w.title)
+                // a small bubble over the browser ("Restore pages?") is not its window
+                .sort((x, y) => Number(size(y) * 3 >= big) - Number(size(x) * 3 >= big) || Number(y.is_on_screen !== false) - Number(x.is_on_screen !== false) || (y.z_index ?? 0) - (x.z_index ?? 0));
+              // (one that is only minimised is brought back, once it is clear that no other comes)
+              const top = theirs[0];
+              if (top && (top.is_on_screen !== false || Date.now() - from > 600)) {
+                pid = top.pid!;
+                wins = [{ ...top, is_on_screen: true }, ...theirs.filter((w) => w !== top && w.pid === pid)];
+                if (top.is_on_screen === false) await this.raise(pid, top.window_id).catch((e) => this.opts.log.debug('bringing a minimised window back failed', errMsg(e)));
+              }
+            }
+            if (wins.some((w) => w.is_on_screen !== false && (w.layer ?? 0) === 0)) break;
+            await sleep(50);
+            continue;
+          }
           wins = this.structured<{ windows?: Win[] }>(await this.call('list_windows', { pid }).catch(() => r!))?.windows ?? [];
           if (wins.some((w) => w.is_on_screen !== false && (w.layer ?? 0) === 0)) break;
           await sleep(50);
@@ -1116,6 +1173,12 @@ export class CuaBackend implements ComputerBackend {
             if (theirs.length) { pid = running; wins = theirs; }
           }
         }
+        // LABIB: until then the window still shows the page before it, and the next step would land there
+        const opening = titles && handedOver ? wins[0]?.window_id : undefined;
+        for (const end = Date.now() + 2500; opening !== undefined && titles!.has(opening) && Date.now() < end; await sleep(50)) {
+          const now = (this.structured<{ windows?: Win[] }>(await this.call('list_windows', { pid }).catch(() => r!))?.windows ?? []).find((w) => w.window_id === opening);
+          if (!now || (now.title ?? '') !== titles!.get(opening)) break;
+        }
         const main = wins.find((w) => w.is_on_screen !== false && (w.layer ?? 0) === 0 && (w.bounds?.width ?? 2) > 1);
         // Cua's launch_app (the fallback) opens the app in the background: bring it forward when the user watches
         if (!quick && o.front && main) await this.raise(pid, main.window_id).catch((e) => this.opts.log.debug('raise after launch failed', errMsg(e)));
@@ -1126,7 +1189,8 @@ export class CuaBackend implements ComputerBackend {
         this.onScreen = null;
         const list = wins.map((w) => `- window_id ${w.window_id}${w.title ? ` "${truncate(w.title, 80)}"` : ''}${w.is_on_screen === false ? ' (not on screen)' : ''}`).join('\n');
         return {
-          text: clampText(`${r.text || 'Opened.'}\npid ${pid}${list ? `\nwindows:\n${list}` : '\n(no windows yet: wait, then computer_list_windows)'}`),
+          // LABIB: a page handed to the browser already open: Cua's "may have failed to start" sent the agent looking for it
+          text: clampText(`${(handedOver && main ? 'Opened in its window.' : r.text) || 'Opened.'}\npid ${pid}${list ? `\nwindows:\n${list}` : '\n(no windows yet: wait, then computer_list_windows)'}`),
           opened: { pid, windowId: main?.window_id },
         };
       }
