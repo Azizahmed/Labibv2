@@ -245,9 +245,10 @@ export class LinuxRoutes {
     if (o.borrow) await this.held?.gone;
     const held = this.held;
     held?.cancel();
-    const was = o.borrow || held ? undefined : this.parse<Px>(await this.host.call('get_cursor_position', {}).catch(() => undefined));
+    // LABIB: cua-driver 0.86 merged its small tools into others: get_cursor_position is get_desktop_state's pointer, move_cursor is hover
+    const was = o.borrow || held ? undefined : this.parse<Px>(await this.host.call('get_desktop_state', { metadata_only: 'pointer' }).catch(() => undefined));
     const to = o.borrow ? null : held?.to ?? (was?.x !== undefined && was.y !== undefined ? this.host.desktopPx(was) : null);
-    const put = async (): Promise<void> => { if (to) await this.host.call('move_cursor', { ...to, scope: 'desktop' }).catch(() => undefined); };
+    const put = async (): Promise<void> => { if (to) await this.host.call('hover', { ...to, scope: 'desktop' }).catch(() => undefined); };
     const wait = to && hold ? await hold().catch(() => undefined) : undefined;
     try {
       await send();
@@ -390,9 +391,9 @@ export class LinuxRoutes {
     const keys = (a.key ?? '').split('+').map((s) => s.trim()).filter(Boolean).map((k, i, all) => (i < all.length - 1 ? cuaModifier(k, 'linux') : k));
     if (!keys.length) return undefined;
     const field = this.fields.get(win.key);
-    const press = (): Promise<unknown> => this.focusField(o, win).then(() => (keys.length < 2
-      ? this.host.call('press_key', { key: keys[0], scope: 'desktop' })
-      : this.host.call('hotkey', { keys, scope: 'desktop' })));
+    // LABIB: cua-driver 0.86 merged its small tools into others: hotkey is press_key with modifiers
+    const chord = { key: keys.at(-1)!, ...(keys.length > 1 ? { modifiers: keys.slice(0, -1) } : {}) };
+    const press = (): Promise<unknown> => this.focusField(o, win).then(() => this.host.call('press_key', { ...chord, scope: 'desktop' }));
     if (await this.onTop(o, win)) {
       if (!field || field.focused) return undefined;
       await press();
@@ -408,7 +409,7 @@ export class LinuxRoutes {
     if (!field && !a.front && !this.refusedKeys.has(win.key)) {
       try {
         const where = { pid: win.pid, window_id: win.windowId, delivery_mode: 'background' };
-        const r = await (keys.length < 2 ? this.host.call('press_key', { key: keys[0], ...where }) : this.host.call('hotkey', { keys, ...where }));
+        const r = await this.host.call('press_key', { ...chord, ...where });
         if (!this.host.refused(r)) return { text: 'ok' };
       } catch (e) {
         if (!this.host.refused(e)) throw e;
