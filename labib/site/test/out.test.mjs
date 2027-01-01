@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const OUT = join(import.meta.dirname, '..', 'out');
-const PAGES = ['/', '/pricing/', '/download/', '/account/', '/admin/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/', '/licences/',
+const PAGES = ['/', '/pricing/', '/download/', '/account/', '/admin/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/', '/licences/', '/help/', '/status/', '/contact/',
   ...readdirSync(join(import.meta.dirname, '../../packages/catalogue/data/teams')).map((f) => `/teams/${f.replace(/\.md$/, '')}/`)];
 const ALL = [...PAGES.map((p) => ({ lang: 'ar', path: p })), ...PAGES.map((p) => ({ lang: 'en', path: p === '/' ? '/en/' : `/en${p}` }))];
 const ALLOWED_EXTERNAL = [
@@ -70,7 +70,8 @@ for (const { lang, path } of ALL) {
       const page = target === '' ? path : target;
       assert.ok(page.startsWith('/'), `relative link ${href}`);
       assert.ok(existsSync(fileFor(page)), `${href} has no file`);
-      if (hash) assert.match(html(page), new RegExp(`id="${hash}"`), `${href}: no #${hash}`);
+      // (the account page's sections are opened by its script, by the name after the #)
+      if (hash && !(/\/account\/$/.test(page) && ['plan', 'billing', 'support', 'profile'].includes(hash))) assert.match(html(page), new RegExp(`id="${hash}"`), `${href}: no #${hash}`);
     }
   });
 

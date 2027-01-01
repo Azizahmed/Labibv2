@@ -78,6 +78,8 @@ import { createHelperTransport } from './services/nativeHelper';
 import { traceMark } from './startupTrace';
 // LABIB: a bot's outward actions wait with Undo (labib/packages/outward); always on, so no app can leave it out
 import { createOutwardGate } from '@labib/outward';
+import { outwardRecord } from './services/outwardRecord'; // LABIB: what became of each, kept
+import { BrakeService } from './services/brake'; // LABIB: Stop all agents, and the day's limit
 import { createLabibBridge } from '@labib/bridge/host'; // LABIB: Labib in Chrome
 import { FileAccessService } from './services/fileAccess'; // LABIB: the folders agents may use
 import { newId } from '@appubot/protocol';
@@ -223,12 +225,14 @@ export function createCore(deps: CoreDeps): Core {
   s.inspector = deps.inspector?.(ctx); // LABIB: the developer Inspector (labib/packages/inspector)
   // LABIB: sending, posting, paying or deleting in the person's accounts waits `settings.undoSeconds` with Undo
   // (labib/packages/outward), in the core itself so every app and every bot meets it
+  s.outwardRecord = outwardRecord(ctx);
   s.outward = createOutwardGate({
     delayMs: () => deps.undoDelayMs ?? s.settings.get().undoSeconds * 1000,
-    pending: (h) => bus.emit('outward.pending', h),
-    settled: (e) => bus.emit('outward.settled', e),
+    pending: (h) => { s.outwardRecord.pending(h); bus.emit('outward.pending', h); },
+    settled: (e) => { s.outwardRecord.settled(e); bus.emit('outward.settled', e); },
     newId: () => newId('out'),
   });
+  s.brake = new BrakeService(ctx); // LABIB
   s.bridge = createLabibBridge(ctx); // LABIB: Labib in Chrome (labib/packages/bridge)
   ctx.runtime = deps.runtime(s.chat.hooks);
   const gateway = new Gateway(ctx);

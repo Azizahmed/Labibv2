@@ -475,6 +475,26 @@ A checkout started there returns to `/checkout/return?...&to=web`, which answers
 
 **The pass.** `v1.<payload>.<signature>`, both base64url: Ed25519 by `JADAWEL_LINK_SECRET_HEX` over `"labib-jadawel-pass-v1\n"` and the payload's bytes. The payload is JSON: `i` a random id (used once), `s` the account's id, `m` its verified email, `n` its name if any, `l` `ar`/`en`, `c` the request's `code_challenge` (absent when only signing in), `e` when it ends (10 minutes; Jadawel takes at most 15). It travels as `<JADAWEL_URL>/labib#pass=…&request=…` or `…&next=…`, behind the `#`, so no server or log is sent it. Jadawel holds only the public key (`docs/LABIB_ACCOUNT.md` there says what it does with a pass). The app falls back to the approval page whenever this route fails.
 
+### 2.9 Support, help and operations (2027-01-01)
+
+| Method path | Auth | Answer |
+|---|---|---|
+| `GET /v1/public/status` | P | `{ now, items }`: the incidents an operator chose to show, open ones and recent ones, in both languages |
+| `GET /v1/public/help` | P | the help articles that are published, in both languages |
+| `GET /v1/support/reports` | S | `{ items }`: the person's own reports, each with its reference, state and the answers they were sent |
+| `POST /v1/support/reports` `{ category, text, app?, channel? }` | S | `{ ref, id }`. `category`: `complaint`, `problem`, `billing`, `account`, `suggestion` or `abuse`; `app`: what the app says about itself, only when the person left it on |
+| `POST /v1/support/reports/:id/reply` `{ text }` | S | `{ items }`. Somebody else's report is `not_found` |
+| `POST /v1/account/email/code` | S | a code to the address the account has now |
+| `POST /v1/account/email` `{ email, code }` | S | `{ sent: true }`: a link to the new address, which changes nothing until it is opened there. `conflict` when another account has it, or for an operator's account |
+| `POST /v1/billing/code` `{ code }` | S | a discount code, kept for the person's next checkout |
+
+The panel's own are under `/v1/admin` (an operator's session, section "The operators' panel" of `labib/server/README.md`): `ops` and
+`ops/kind/:kind`, `ops/record/:id` with `note`, `reply`, `renewed`, `readers`, `send` and `evidence`; `reports`; `invoices/missing`;
+`payments/suspects` and `payments/:id/refund`; `customers/:id/days` and `customers/:id/email`; `teams/:id/admin`; `staff`. What
+moves money, an account or a person's rights takes `{ reason, confirm, code }`: why, the customer's email typed out, and a fresh authenticator code.
+
+---
+
 ## 3. The sign-in round trip (browser)
 
 ```

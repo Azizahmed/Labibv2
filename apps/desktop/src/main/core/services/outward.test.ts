@@ -17,6 +17,7 @@ import { createCore, type Core } from '../app';
 import { checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
+import { outwardRecord } from './outwardRecord';
 
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
 const DELAY = 600;
@@ -121,6 +122,11 @@ describe('outward actions wait with Undo', () => {
       expect(Date.now() - at).toBeGreaterThanOrEqual(DELAY - 20);
       expect(ran.filter((t) => t === 'GMAIL_SEND_EMAIL')).toHaveLength(1);
       expect(settledOf(hold.id)).toMatchObject({ outcome: 'done' });
+      // and it is on the record, which a restart reads back (never for a bot or a limited device)
+      expect((await owner.call('outward.history')).items[0]).toMatchObject({ id: hold.id, botId: bot.id, bot: bot.name, kind: 'send', labels: ['Gmail · send email'], outcome: 'done' });
+      expect(outwardRecord(core.ctx).list()).toEqual(core.services.outwardRecord.list());
+      await expect((agent.call as (m: string) => Promise<unknown>)('outward.history')).rejects.toThrow(/not allowed/);
+      expect(() => checkRole('outward.history', {}, { role: 'limited', deviceId: 'phone' })).toThrow();
       // gone: too late for Undo
       expect(await owner.call('outward.undo', { id: hold.id })).toEqual({ undone: false });
     } finally { agent.close(); }

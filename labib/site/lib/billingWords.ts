@@ -37,11 +37,25 @@ export const COMPUTER_AR: Record<string, string> = {
 /** and for buying photos */
 export const PHOTOS_AR: Record<string, string> = { 'Photos can’t be made right now.': 'صنع الصور غير متاح الآن.' };
 
+/** and for writing to support, changing the email and using a discount code */
+export const SUPPORT_AR: Record<string, string> = {
+  'That code doesn’t work. Check it, or it may have ended.': 'الكود لا يعمل. راجع كتابته، أو ربما انتهت مدته.',
+  'That is your email already.': 'هذا بريد حسابك الحالي.',
+  'That email belongs to another account.': 'هذا البريد لحساب آخر.',
+  'This account runs Labib’s admin panel, so its email isn’t changed here.': 'هذا الحساب من حسابات لوحة لبيب، ولا يتغير بريده من هنا.',
+  'This server can’t send a code. Write to support.': 'تعذّر إرسال الرمز. راسل الدعم.',
+  'You sent many reports today. Try again tomorrow, or write to us by email.': 'أرسلت بلاغات كثيرة اليوم. أعد المحاولة غدا، أو راسلنا بالبريد.',
+  'Too many requests. Wait a moment and try again.': 'محاولات كثيرة. انتظر قليلا ثم أعد المحاولة.',
+  'That code isn’t right.': 'الرمز غير صحيح.',
+  'That code has expired. Ask for a new one.': 'انتهت مدة الرمز. اطلب رمزا جديدا.',
+  'Enter a valid email address.': 'اكتب بريدا إلكترونيا صحيحا.',
+};
+
 /** a refusal as the page says it: in Arabic where the line is known, else as it came */
 export function refusalText(e: unknown, lang: Lang): string {
   const text = e instanceof Error ? e.message : String(e);
   if (lang !== 'ar') return text;
   const version = /\((\d+)\)/.exec(text)?.[1];
   const line = text.replace(/\(\d+\)/, '({v})');
-  return REFUSALS_AR[text] ?? PHOTOS_AR[text] ?? COMPUTER_AR[text] ?? COMPUTER_AR[line]?.replace('{v}', version ?? '') ?? text;
+  return REFUSALS_AR[text] ?? PHOTOS_AR[text] ?? SUPPORT_AR[text] ?? COMPUTER_AR[text] ?? COMPUTER_AR[line]?.replace('{v}', version ?? '') ?? text;
 }

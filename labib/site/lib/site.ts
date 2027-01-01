@@ -30,6 +30,9 @@ export const DOWNLOADS = {
 export const LEGAL_DOCS = ['terms', 'privacy', 'refunds', 'acceptable-use'] as const;
 export type LegalDoc = (typeof LEGAL_DOCS)[number];
 
+/** the pages for when something is wrong, each with its name in lib/strings.ts (`<page>.title`) */
+export const HELP_PAGES = ['help', 'status', 'contact'] as const;
+
 /** a ready-made team's own page */
 export const teamPath = (id: string): string => `/teams/${id}/`;
 

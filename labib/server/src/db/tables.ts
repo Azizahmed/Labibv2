@@ -176,6 +176,8 @@ export interface PaymentMeta {
   /** a plan started without a saved card: its webhook, which has the card's token, hasn't come */
   noCard?: boolean;
   trial?: boolean;
+  /** the discount code it was made with (`ops_records`, src/ops/codes.ts) */
+  code?: string;
   /** charged (or, with `trial`, to be charged) at an offer's price: the price, and for a checkout the months it was promised for (0: no limit) */
   offer?: { priceHalalas: number; months?: number };
   returnTo?: string;
@@ -471,7 +473,7 @@ export const panelSessions: TableDef<PanelSessionRow> = {
 export interface PanelAuditRow {
   id: string; at: number;
   /** the operator's email, or `cli` for the commands run on the server */
-  operator: string; action: string; targetKind: 'account' | 'team' | 'operator' | 'computer' | null; targetId: string | null;
+  operator: string; action: string; targetKind: 'account' | 'team' | 'operator' | 'computer' | 'record' | 'payment' | null; targetId: string | null;
   detail: Record<string, unknown> | null; ip: string | null;
 }
 export const panelAudit: TableDef<PanelAuditRow> = {
@@ -649,4 +651,35 @@ export const accountDeletions: TableDef<AccountDeletionRow> = {
 export interface FreeModelsRow { id: string; first: string; second: string | null; /** the operator's email */ changedBy: string; changedAt: number }
 export const freeModels: TableDef<FreeModelsRow> = { name: 'free_models', cols: { id: t(), first: t(), second: t(true), changedBy: t(), changedAt: n() } };
 
-export const ALL_TABLES = [alerts, pulses, freeModels, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, photoUsage, photoPurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves, offsiteCopies] as const;
+/**
+ * What the operators keep in the panel (src/ops/kinds.ts says each kind's statuses and fields): complaints, customers'
+ * files, costs, invoices and the rest, one row each. `data` holds the kind's own fields. NO chats and no agent memory: a
+ * problem report holds only what its person wrote and saw before sending it.
+ */
+export interface OpsRecordRow {
+  id: string; /** what people call it: T-0001 */ ref: string; kind: string; status: string; title: string;
+  /** the customer it is about */
+  accountId: string | null;
+  /** the operator who has it (their email) */
+  assignee: string | null;
+  dueAt: number | null; /** in the smallest unit of its currency */ amount: number | null;
+  data: Record<string, unknown>; /** an operator's email, or `customer`, or `labib` */ createdBy: string; createdAt: number; updatedAt: number; closedAt: number | null;
+}
+export const opsRecords: TableDef<OpsRecordRow> = {
+  name: 'ops_records',
+  cols: { id: t(), ref: t(), kind: t(), status: t(), title: t(), accountId: t(true), assignee: t(true), dueAt: n(true), amount: n(true), data: j(), createdBy: t(), createdAt: n(), updatedAt: n(), closedAt: n(true) },
+  unique: [['ref']],
+  index: [['kind', 'updatedAt'], ['accountId'], ['closedAt', 'dueAt']],
+};
+/** what happened to a record: `in` from the customer, `out` to them, `note` among operators, `change` by itself */
+export interface OpsEventRow { id: string; recordId: string; at: number; by: string; kind: 'in' | 'out' | 'note' | 'change'; text: string; data: Record<string, unknown> | null }
+export const opsEvents: TableDef<OpsEventRow> = {
+  name: 'ops_events',
+  cols: { id: t(), recordId: t(), at: n(), by: t(), kind: t(), text: t(), data: j(true) },
+  index: [['recordId', 'at']],
+};
+/** staff an owner let into the panel from the panel itself, beside PANEL_OPERATORS; never as an owner. `id` is their email */
+export interface PanelMemberRow { id: string; role: string; addedBy: string; addedAt: number; removedAt: number | null }
+export const panelMembers: TableDef<PanelMemberRow> = { name: 'panel_members', cols: { id: t(), role: t(), addedBy: t(), addedAt: n(), removedAt: n(true) } };
+
+export const ALL_TABLES = [opsRecords, opsEvents, panelMembers, alerts, pulses, freeModels, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, photoUsage, photoPurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves, offsiteCopies] as const;

@@ -165,6 +165,12 @@ describe('CloudApi confirms the account’s email', () => {
     await expect(answering(502, { error: { code: 'provider_error', message: 'Down.' } }).api.emailCode()).rejects.toMatchObject({ code: 'provider_error' });
   });
 
+  it('sends a report to support, marked as the app’s, and keeps only its number', async () => {
+    const r = answering(200, { ref: 'S-1001', id: 'ops_1' });
+    expect(await r.api.report({ category: 'problem', text: 'It stopped.', app: 'Labib 1' })).toEqual({ ref: 'S-1001' });
+    expect(r.asked).toEqual([{ path: '/v1/support/reports', body: { category: 'problem', text: 'It stopped.', app: 'Labib 1', channel: 'app' } }]);
+  });
+
   it('gives the code back, with the password only where there is one, and tells the refusals apart', async () => {
     const ok = answering(200, account);
     expect(await ok.api.confirmEmail('123456')).toMatchObject({ state: 'verified', account: { emailVerified: true } });

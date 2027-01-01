@@ -4,7 +4,7 @@
  */
 import { t, type Key, type Lang } from './strings';
 
-export type AccountPart = 'overview' | 'plan' | 'billing' | 'profile';
+export type AccountPart = 'overview' | 'plan' | 'billing' | 'support' | 'profile';
 export type Tone = 'ok' | 'wait' | 'bad' | 'off';
 
 const AR = {
@@ -128,6 +128,36 @@ const AR = {
   phone: 'رقم الجوال (اختياري)',
   save: 'حفظ التغييرات',
   saved: 'حُفظت التغييرات.',
+
+  invoice: 'الفاتورة {n}',
+
+  support: 'الدعم',
+  reportNew: 'بلاغ جديد',
+  reportLine: 'اكتب ما حدث، ومتى حدث. لا تكتب كلمة مرور أو رقم بطاقة. ويمكن أيضا مراسلة {support}.',
+  reportKind: 'النوع',
+  reportText: 'ما الذي حدث؟',
+  reportGo: 'إرسال البلاغ',
+  reportSent: 'وصل البلاغ، ورقمه {ref}. يصل الرد إلى بريدك ويظهر هنا.',
+  reportsMine: 'البلاغات السابقة',
+  reportYou: 'رسالتك',
+  reportUs: 'فريق لبيب',
+  reportAdd: 'إضافة إلى البلاغ',
+  reportAddGo: 'إرسال',
+  reportAdded: 'أُضيفت رسالتك إلى البلاغ.',
+
+  emailChange: 'تغيير البريد',
+  emailChangeLine: 'نرسل رمزا إلى {email} للتأكد أنك صاحب الحساب.',
+  emailCodeGo: 'إرسال الرمز',
+  emailCodeSent: 'اكتب الرمز الذي وصل إلى {email}، والبريد الجديد.',
+  emailNew: 'البريد الجديد',
+  emailCode: 'الرمز (6 أرقام)',
+  emailLinkGo: 'إرسال رابط التأكيد',
+  emailLinkSent: 'أُرسل رابط التأكيد إلى {email}. يتغير البريد بعد فتح الرابط، ويجب تسجيل الدخول بعدها من جديد.',
+
+  codeTitle: 'لديك كود خصم؟',
+  codeLabel: 'كود الخصم',
+  codeGo: 'تطبيق الكود',
+  codeDone: 'قُبل الكود. سعر باقة أساسي بالدفع الشهري: {price}، وعدد الأشهر بهذا السعر: {n}. اختر الباقة للمتابعة.',
 };
 
 const EN: Record<keyof typeof AR, string> = {
@@ -251,6 +281,36 @@ const EN: Record<keyof typeof AR, string> = {
   phone: 'Mobile number (optional)',
   save: 'Save changes',
   saved: 'Your changes were saved.',
+
+  invoice: 'Invoice {n}',
+
+  support: 'Support',
+  reportNew: 'New report',
+  reportLine: 'Say what happened, and when. Leave out passwords and card numbers. You can also write to {support}.',
+  reportKind: 'About',
+  reportText: 'What happened?',
+  reportGo: 'Send the report',
+  reportSent: 'We got your report. Its number is {ref}. The answer comes to your email and shows here.',
+  reportsMine: 'Earlier reports',
+  reportYou: 'You',
+  reportUs: 'The Labib team',
+  reportAdd: 'Add to this report',
+  reportAddGo: 'Send',
+  reportAdded: 'Your message was added.',
+
+  emailChange: 'Change your email',
+  emailChangeLine: 'We send a code to {email} to make sure the account is yours.',
+  emailCodeGo: 'Send the code',
+  emailCodeSent: 'Type the code sent to {email}, and your new email.',
+  emailNew: 'New email',
+  emailCode: 'Code (6 digits)',
+  emailLinkGo: 'Send the link',
+  emailLinkSent: 'A link was sent to {email}. Your email changes once you open it, and you then sign in again.',
+
+  codeTitle: 'Have a discount code?',
+  codeLabel: 'Discount code',
+  codeGo: 'Use the code',
+  codeDone: 'The code works. Starter, paid monthly, costs {price} a month. Months at this price: {n}. Pick the plan to go on.',
 };
 
 export const ACCOUNT_WORDS = { ar: AR, en: EN } satisfies Record<Lang, Record<keyof typeof AR, string>>;
@@ -262,6 +322,17 @@ export function say(lang: Lang, key: AccountWord, params: Record<string, string>
 }
 
 type Named = [ar: string, en: string, tone: Tone];
+
+/** what a report to support is about, and where it stands (labib/server/src/ops/kinds.ts, `ticket`) */
+export const REPORT_KINDS = ['problem', 'complaint', 'billing', 'account', 'suggestion', 'abuse'] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
+const KIND: Record<ReportKind, [string, string]> = {
+  problem: ['مشكلة تقنية', 'A technical problem'], complaint: ['شكوى', 'A complaint'], billing: ['الدفع والباقة', 'Payment or plan'],
+  account: ['الحساب والدخول', 'Account or signing in'], suggestion: ['اقتراح', 'A suggestion'], abuse: ['إساءة استخدام', 'Abuse of Labib'],
+};
+export const reportKind = (k: ReportKind, lang: Lang): string => KIND[k][lang === 'ar' ? 0 : 1];
+const REPORT: Record<string, Named> = { open: ['وصل البلاغ', 'With us', 'wait'], waiting: ['بانتظار ردك', 'Waiting for you', 'ok'], solved: ['مغلق', 'Closed', 'off'] };
+export const reportState = (id: string, lang: Lang): { words: string; tone: Tone } => name(REPORT, id, lang);
 
 /**
  * A computer as its owner sees it. One that is resting is ready like one at work: it answers by itself the moment an

@@ -255,6 +255,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method.startsWith('backup.') && cx.member) deny();
       if (method === 'dashboard.allow' || method === 'dashboard.allowNetwork') deny();
       if ((method === 'backup.restore' || method === 'backup.configure') && params && typeof params === 'object' && ('path' in params || 'folder' in params)) deny();
+      // LABIB: stopping every agent, or their day's limit, is the computer's owner's: not one team member's for all
+      if (cx.member && (method === 'agents.stopAll' || (method === 'settings.update' && params && typeof params === 'object' && ('agentsPaused' in params || 'dailyOwnRuns' in params)))) deny();
       // LABIB: which folders bots may open is set on the computer itself, never widened from a phone
       if (method === 'settings.update' && params && typeof params === 'object' && 'fileAccess' in params) deny();
       // LABIB: a new team, or a join request accepted, spends money: the computer's own window only (deleting a team: its handler)
@@ -542,8 +544,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     'permissions.list': () => s.chat.listPermissions(),
     'permissions.respond': (p, cx) => s.chat.respondPermission(p.id, p.optionId, cx.deviceId),
-    // LABIB: outward actions counting down, and the person's Undo (labib/packages/outward); no bot reaches these
+    // LABIB: Stop all agents, and what the brake holds now (labib/packages/outward `Brake`)
+    'agents.stopAll': () => s.brake.stopAll(),
+    'agents.brake': () => s.brake.state(),
+    // LABIB: outward actions counting down, the person's Undo, and the ones that ended (labib/packages/outward); no bot reaches these
     'outward.list': () => ({ items: s.outward.list(), ...(s.netHold && (s.netHold.on?.() ?? true) ? { netHold: true } : {}) }),
+    'outward.history': () => ({ items: s.outwardRecord.list() }),
     'outward.undo': (p, cx) => ({ undone: s.outward.undo(p.id, cx.deviceId) }),
 
     'providers.list': (_p, cx) => s.providers.list(scopeOf(cx)),
@@ -1036,6 +1042,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.portal': (p) => s.cloudAccount.portal(p.team),
     'cloudAccount.emailCode': () => s.cloudAccount.emailCode(), // LABIB
     'cloudAccount.confirmEmail': (p) => s.cloudAccount.confirmEmail(p), // LABIB
+    'cloudAccount.report': (p) => s.cloudAccount.report(p), // LABIB
     'cloudAccount.extras': () => s.cloudAccount.extras(), // LABIB
     'cloudAccount.jadawelPage': (p) => s.cloudAccount.asAccount((api) => api.jadawelPage(p.url)), // LABIB
     'cloudAccount.buyExtra': (p) => s.cloudAccount.buyExtra(p.extra), // LABIB

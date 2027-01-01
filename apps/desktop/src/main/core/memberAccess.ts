@@ -76,7 +76,7 @@ const USE_METHODS = new Set<string>([
   'bots.history', 'bots.memory.get', 'bots.duplicate', 'threads.list', 'threads.create', 'threads.start', 'threads.history', 'threads.get', 'threads.commands',
   'threads.messages', 'threads.rename', 'threads.setMode', 'threads.setModel', 'threads.setEffort', 'threads.setFast', 'threads.setOption',
   'threads.goal', 'threads.archive', 'threads.warm', 'search.messages',
-  'chat.send', 'chat.cancel', 'chat.hold', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.respond',
+  'outward.undo', /* LABIB */ 'chat.send', 'chat.cancel', 'chat.hold', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.respond',
   'skills.list', 'skills.get', 'routines.list', 'routines.runs', 'files.list', 'files.library', 'files.open', 'files.pageView', 'files.saveToDownloads',
   'voice.speak', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
   'browser.status', 'browser.watch', 'computer.act', 'computer.batch', 'browser.act', 'characters.generate',
@@ -119,6 +119,8 @@ export function botsOfCall(ctx: CoreCtx, method: string, params: unknown): strin
   else if (method === 'permissions.respond' && id) { const r = s.chat.listPermissions().find((x) => x.id === id); if (r) out.push(r.botId); }
   else if (method === 'teach.stop') { const t = s.teach.status(); if (t && t.id === id) out.push(t.botId); }
   else if (area === 'workflows' && id) { const w = (s as DynServices).workflows?.list().find((x) => x.id === id); if (w) out.push(...workflowBots(w.nodes)); }
+  // LABIB: an outward action counting down is its bot's: Undo is for whoever may use the bot (labib/packages/outward)
+  else if (area === 'outward' && id) { const h = s.outward.list().find((x) => x.id === id); if (h) out.push(h.botId); }
   // LABIB: a lesson is its bot's (labib/packages/learning); reading another person's answers without it (`filterResult`),
   // as a shared bot's chat may show its line to them
   else if (area === 'learning' && id && method !== 'learning.get') { const b = s.learning?.botOf(id); if (b) out.push(b); }
@@ -253,6 +255,10 @@ export function filterResult(ctx: CoreCtx, method: MethodName, result: unknown, 
     return { ...r, ...(Array.isArray(r.items) ? { items: items(r.items) } : {}), ...(Array.isArray(r.folders) ? { folders: (r.folders as unknown[]).map((f) => (rec(f) && Array.isArray((f as Rec).peek) ? { ...(f as Rec), peek: items((f as Rec).peek) } : f)) } : {}) };
   }
   if (m === 'teach.status' && rec(result)) return seesItem(ctx, 'item', result, caller) ? result : null;
+  // LABIB: outward actions only of the bots they may use, as their events are (labib/packages/outward)
+  if ((m === 'outward.list' || m === 'outward.history') && rec(result) && Array.isArray((result as Rec).items)) {
+    return { ...(result as Rec), items: ((result as Rec).items as unknown[]).filter((i) => seesItem(ctx, 'item', i, caller)) };
+  }
   // LABIB: lessons only of the bots they may change (labib/packages/learning)
   if (m === 'learning.get' && rec(result) && Array.isArray((result as Rec).items)) {
     return { ...(result as Rec), items: ((result as Rec).items as { botId: string }[]).filter((i) => { const b = ctx.s.bots.get(i.botId); return !!b && mayChange(b, caller); }) };

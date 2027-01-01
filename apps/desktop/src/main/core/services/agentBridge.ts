@@ -910,7 +910,8 @@ export class AgentBridgeService {
     if (since < ROUTINE_RUN_GAP_MS) throw new RpcError('busy', `The routine ${r.name} ran ${Math.max(1, Math.round(since / 1000))} seconds ago. Wait for its result in the chat instead of running it again.`);
     // a cloud computer on hold runs nothing (RoutinesService.run would only list it as skipped): say so
     if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', `The routine ${r.name} can't run now: this computer is paused.`);
-    await this.ctx.s.routines.run(r.id);
+    this.ctx.s.brake.check(); // agents stopped, or their day's limit used up
+    await this.ctx.s.routines.run(r.id, { bot: true });
     return this.withWhen(this.routineOf(a, id));
   }
 

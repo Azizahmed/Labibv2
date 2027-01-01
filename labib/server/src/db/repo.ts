@@ -33,6 +33,9 @@ export interface Repo {
   teamMemberStates: Table<T.TeamMemberStateRow>;
   identities: Table<T.IdentityRow>;
   passwords: Table<T.PasswordRow>;
+  opsRecords: Table<T.OpsRecordRow>;
+  opsEvents: Table<T.OpsEventRow>;
+  panelMembers: Table<T.PanelMemberRow>;
   panelOperators: Table<T.PanelOperatorRow>;
   panelSessions: Table<T.PanelSessionRow>;
   panelAudit: Table<T.PanelAuditRow>;
@@ -109,6 +112,7 @@ export function memoryRepo(): Repo {
     jobs: new MemoryTable(T.jobs), relayRooms: new MemoryTable(T.relayRooms),
     teamSpaces: new MemoryTable(T.teamSpaces), joinCodes: new MemoryTable(T.joinCodes), joinRequests: new MemoryTable(T.joinRequests), teamMemberStates: new MemoryTable(T.teamMemberStates),
     identities: new MemoryTable(T.identities), passwords: new MemoryTable(T.passwords),
+    opsRecords: new MemoryTable(T.opsRecords), opsEvents: new MemoryTable(T.opsEvents), panelMembers: new MemoryTable(T.panelMembers),
     panelOperators: new MemoryTable(T.panelOperators), panelSessions: new MemoryTable(T.panelSessions), panelAudit: new MemoryTable(T.panelAudit),
     voiceUsage: new MemoryTable(T.voiceUsage), voicePurchases: new MemoryTable(T.voicePurchases), photoUsage: new MemoryTable(T.photoUsage), photoPurchases: new MemoryTable(T.photoPurchases), subscriptionOffers: new MemoryTable(T.subscriptionOffers),
     computeHosts: new MemoryTable(T.computeHosts), hostEnrolTokens: new MemoryTable(T.hostEnrolTokens),
@@ -249,6 +253,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     jobs: new PgTable(pool, T.jobs), relayRooms: new PgTable(pool, T.relayRooms),
     teamSpaces: new PgTable(pool, T.teamSpaces), joinCodes: new PgTable(pool, T.joinCodes), joinRequests: new PgTable(pool, T.joinRequests), teamMemberStates: new PgTable(pool, T.teamMemberStates),
     identities: new PgTable(pool, T.identities), passwords: new PgTable(pool, T.passwords),
+    opsRecords: new PgTable(pool, T.opsRecords), opsEvents: new PgTable(pool, T.opsEvents), panelMembers: new PgTable(pool, T.panelMembers),
     panelOperators: new PgTable(pool, T.panelOperators), panelSessions: new PgTable(pool, T.panelSessions), panelAudit: new PgTable(pool, T.panelAudit),
     voiceUsage: new PgTable(pool, T.voiceUsage), voicePurchases: new PgTable(pool, T.voicePurchases), photoUsage: new PgTable(pool, T.photoUsage), photoPurchases: new PgTable(pool, T.photoPurchases), subscriptionOffers: new PgTable(pool, T.subscriptionOffers),
     computeHosts: new PgTable(pool, T.computeHosts), hostEnrolTokens: new PgTable(pool, T.hostEnrolTokens),

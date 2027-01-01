@@ -1226,6 +1226,13 @@ export type CloudEmailConfirmRequest = z.infer<typeof CloudEmailConfirmRequestSc
 /** LABIB: what became of it: confirmed, a wrong code, one that ran out, a wrong or missing password, or too many tries (`wait` seconds) */
 export const CloudEmailConfirmSchema = z.object({ state: z.enum(['verified', 'code', 'expired', 'password', 'wait']), wait: z.number().int().nonnegative().optional() });
 export type CloudEmailConfirm = z.infer<typeof CloudEmailConfirmSchema>;
+/** LABIB: a report to Labib's support from the app (`cloudAccount.report`; docs/contracts/backend-api.md, "Reports to support"). `app`: what the person was shown about their app, and chose to send */
+export const CLOUD_REPORT_KINDS = ['problem', 'complaint', 'billing', 'account', 'suggestion', 'abuse'] as const;
+export type CloudReportKind = (typeof CLOUD_REPORT_KINDS)[number];
+export const CloudReportRequestSchema = z.object({ category: z.enum(CLOUD_REPORT_KINDS), text: z.string().min(1).max(5_000), app: z.string().max(20_000).optional() });
+export type CloudReportRequest = z.infer<typeof CloudReportRequestSchema>;
+export const CloudReportSchema = z.object({ ref: z.string() });
+export type CloudReport = z.infer<typeof CloudReportSchema>;
 
 // ---------------------------------------------------------------------------------------------------------------
 // LABIB: spoken replies (docs/contracts/backend-api.md, "Spoken replies"). Labib's server reads a reply aloud (Google
@@ -1312,6 +1319,8 @@ export const CloudGatewayMethods = {
   /** LABIB: a code to the account's own email (`CloudEmailCodeSchema`), and that code back (`CloudEmailConfirmSchema`); the view follows */
   'cloudAccount.emailCode': { params: z.object({}), result: CloudEmailCodeSchema },
   'cloudAccount.confirmEmail': { params: CloudEmailConfirmRequestSchema, result: CloudEmailConfirmSchema },
+  /** LABIB: a report to Labib's support, under the person's account */
+  'cloudAccount.report': { params: CloudReportRequestSchema, result: CloudReportSchema },
   /** the web account page (`account.appubot.com/account`, or a team's page), opened in the browser */
   // LABIB: `page: 'delete'`: the page where the person deletes their own account
   'cloudAccount.accountPage': { params: z.object({ ...Target, page: z.literal('delete').optional() }), result: z.object({ url: z.string().url() }) },

@@ -6,7 +6,7 @@ import { ExternalLink, Mail, RefreshCw } from '../../../components/ui/icons'; //
 import { Button, Logo, cn } from '../../../components/ui';
 import { macCall, refreshMacSystem, useAppUpdate, useMacSystem } from '../../../lib/thisMac';
 import { FOUNDER_X_HANDLE, FOUNDER_X_URL, TELEGRAM_GROUP_HANDLE, TELEGRAM_GROUP_URL, X_HANDLE, X_URL } from '../../../lib/links';
-import { SUPPORT_EMAIL, emailSupport } from '../../support/support'; // LABIB: support is email
+import { SUPPORT_EMAIL, emailSupport, reportProblem } from '../../support/support'; // LABIB: support is email
 import { restartToUpdate } from '../../update/restartToUpdate';
 import { native } from '../../../lib/native';
 import { CREDITS_TITLE, LINKS_TITLE, SHOW_CREDITS, WHATS_NEW_TITLE, settingAnchorId } from '../nav';
@@ -98,6 +98,9 @@ export function AboutSection() {
 
       <SettingsGroup title={LINKS_TITLE}>
         {/* LABIB: Email support in place of Crisp's "Chat with Sarthak" (the owner's decision, Jadawel 1171 #25) */}
+        <SettingRow title={t('labib.report.title')} description={t('labib.report.about')}>
+          <Button size="sm" variant="outline" onClick={reportProblem}>{t('labib.report.title')}</Button>
+        </SettingRow>
         <SettingRow title={t('labib.support.email')} description={t('labib.support.about', { email: SUPPORT_EMAIL })}>
           <Button size="sm" variant="outline" icon={Mail} onClick={emailSupport}><bdi>{SUPPORT_EMAIL}</bdi></Button>
         </SettingRow>

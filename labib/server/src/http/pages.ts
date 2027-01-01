@@ -22,6 +22,12 @@ const T = {
   webDownload: { ar: 'تنزيل لبيب', en: 'Download Labib' },
   // Jadawel, opened with the person's Labib account
   jadawelTitle: { ar: 'إلى جداول', en: 'On to Jadawel' },
+  emailMove: { ar: 'تأكيد البريد الجديد', en: 'Confirm your new email' },
+  emailMoveText: { ar: 'سينتقل حساب لبيب إلى {email}، ويُستخدم هذا البريد لتسجيل الدخول من الآن. ستخرج من كل الأجهزة وتدخل من جديد.', en: 'Your Labib account moves to {email}, and you sign in with it from now on. You are signed out everywhere and sign in again.' },
+  emailMoveGo: { ar: 'تأكيد ونقل الحساب', en: 'Confirm and move' },
+  emailMoved: { ar: 'تم تغيير البريد', en: 'Your email was changed' },
+  emailMovedText: { ar: 'سجّل الدخول ببريدك الجديد في لبيب وعلى كل جهاز.', en: 'Sign in with your new email in Labib and on each device.' },
+  emailMovedGo: { ar: 'تسجيل الدخول', en: 'Sign in' },
   jadawelAsk: { ar: 'ربط لبيب بجداول', en: 'Connect Labib to Jadawel' },
   jadawelAskText: { ar: 'يبني وكلاؤك التطبيقات في جداول ويحفظونها هناك. نستخدم حسابك {email}، وننشئ لك حسابا في جداول إن لم يكن لديك واحد.', en: 'Your agents build apps in Jadawel and keep them there. We use your account {email}, and make you one in Jadawel if you have none.' },
   jadawelGo: { ar: 'ربط', en: 'Connect' },
@@ -300,6 +306,11 @@ export function messagePage(at: Shown, m: MessageParts): string {
 export const jadawelPage = (at: Shown, d: { email: string; request: string }): string => layout(at, {
   title: tr('jadawelAsk', at.lang), eyes: 'open',
   body: `<div class="head"><h1>${esc(tr('jadawelAsk', at.lang))}</h1><p>${fill(tr('jadawelAskText', at.lang), { email: `<bdi>${esc(d.email)}</bdi>` })}</p></div><form method="post" action="/jadawel"><input type="hidden" name="request" value="${esc(d.request)}"><button type="submit" class="btn main">${esc(tr('jadawelGo', at.lang))}</button></form>`,
+});
+/** an account is about to move to this email: one button */
+export const changeEmailPage = (at: Shown, d: { to: string; token: string }): string => layout(at, {
+  title: tr('emailMove', at.lang), eyes: 'open',
+  body: `<div class="head"><h1>${esc(tr('emailMove', at.lang))}</h1><p>${fill(tr('emailMoveText', at.lang), { email: `<bdi dir="ltr">${esc(d.to)}</bdi>` })}</p></div><form method="post" action="/change-email"><input type="hidden" name="t" value="${esc(d.token)}"><button type="submit" class="btn main">${esc(tr('emailMoveGo', at.lang))}</button></form>`,
 });
 export const badLinkPage = (at: Shown): string => messagePage(at, { title: tr('badLinkTitle', at.lang), text: tr('badLink', at.lang), eyes: 'closed' });
 

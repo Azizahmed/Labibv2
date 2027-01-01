@@ -6,8 +6,8 @@ import { errMessage } from '../util';
 
 /**
  * The operator's refund (docs/PLAN.md, 5.3): `pnpm --filter @labib/server refund <order id> [halalas]`, run where the
- * server runs, with its environment. There is no HTTP route on purpose: only someone with the server's own settings can
- * refund. All of the payment by default; one refund per payment (the gateway's rule). For a refund that was asked for and
+ * server runs, with its environment. An owner can also refund from the panel (ops/acts.ts, by the same rules, with a reason and
+ * an authenticator code); what the gateway never answered is settled here alone. All of the payment by default; one refund per payment (the gateway's rule). For a refund that was asked for and
  * never answered, after looking it up at the gateway: `refund <order id> again` when nothing went back, `refund <order id> done`
  * when it did (also one made in the gateway's own dashboard). `done` sends nothing, but the plan ends by it too.
  *

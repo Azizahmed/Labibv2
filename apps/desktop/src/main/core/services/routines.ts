@@ -283,8 +283,8 @@ export class RoutinesService {
     this.waits.delete(id);
   }
 
-  /** `due`: its time came (Run now never waits for a limit, nor is skipped for one). */
-  async run(id: string, o: { due?: boolean } = {}): Promise<Thread> {
+  /** `due`: its time came (Run now never waits for a limit, nor is skipped for one). LABIB: `bot`: an agent runs it (`run_routine`), not the person */
+  async run(id: string, o: { due?: boolean; bot?: boolean } = {}): Promise<Thread> {
     const r = this.require(id);
     // LABIB: Labib works elsewhere: a run that came due is that one's, and isn't noted here as skipped; Run now is refused
     if (this.ctx.s.home?.quiet) {
@@ -299,6 +299,13 @@ export class RoutinesService {
       this.skipped.set(r.botId, list);
       this.ctx.log.info(`routine ${r.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
       this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), skipped: true, ...(o.due ? {} : { manual: true }) });
+      this.finish(r, {}, o.due);
+      return this.ctx.s.threads.chatFor(r.botId);
+    }
+    // LABIB: agents stopped, or their day's limit used up (labib/packages/outward `Brake`): this run is let go
+    if (o.due && this.ctx.s.brake.why()) {
+      this.ctx.log.info(`routine ${r.name} skipped: ${this.ctx.s.brake.why() === 'paused' ? 'agents are stopped' : 'the day’s limit is used up'}`);
+      this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), skipped: true });
       this.finish(r, {}, o.due);
       return this.ctx.s.threads.chatFor(r.botId);
     }
@@ -327,7 +334,7 @@ export class RoutinesService {
       : this.ctx.s.threads.chatFor(r.botId);
     // "Just keep it in the chat": no notification when it's done (errors still notify)
     // (named on the message, so the chat shows it as one line under its name and folds its runs with nothing to say)
-    const sent = this.ctx.s.chat.send({ threadId: thread.id, text: r.prompt, attachments: [], images: [] }, 'routine', { quiet: r.deliverTo === 'thread', routine: { id: r.id, name: r.name } });
+    const sent = this.ctx.s.chat.send({ threadId: thread.id, text: r.prompt, attachments: [], images: [] }, 'routine', { quiet: r.deliverTo === 'thread', routine: { id: r.id, name: r.name }, asked: !o.due && !o.bot /* LABIB */ });
     this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), threadId: thread.id, messageId: sent.agentMessageId, ...(o.due ? {} : { manual: true }) });
     (this.ctx.s.analytics as { noteRoutineReply?: (id: string) => void } | undefined)?.noteRoutineReply?.(sent.agentMessageId);
     this.finish(r, { lastRunAt: Date.now(), lastThreadId: thread.id }, o.due);

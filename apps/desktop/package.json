@@ -21,6 +21,7 @@
     "dist:linux": "electron-vite build && electron-builder --linux",
     "apps-directory": "tsx scripts/composio-directory.mts",
     "apps-unavailable": "tsx scripts/composio-unavailable.mts",
+    "model-check": "tsx scripts/model-check.mts",
     "bench": "node bench/run.mjs"
   },
   "dependencies": {

@@ -232,6 +232,7 @@ Each package is private ESM, run as source, and tested with `pnpm --filter @labi
 - Local run: `cp .env.example .env`, then either set `MEMORY_DB=1` or point at a Postgres, then `pnpm --filter @labib/server dev`. Sign-in codes are printed in the log.
 - The EdfaPay and CranL adapters have never been run against the live services.
 - The operator panel is on the website: `labib/site/components/pages/AdminConsole.tsx` and `AdminRecords.tsx`, at `https://labib.bot/admin/` and `/en/admin/`. Its API is `src/panel` (`api.ts` for the routes under `/v1/admin`, `service.ts`, `moves.ts`, `totp.ts`). It is off unless `PANEL_OPERATORS` is set. An operator is an account session, an email on that list and a TOTP code (`panel-enrol` command); one without an authenticator is refused. Every change is written to `panel_audit`. The old address, `/panel` on the backend, leads there (`routes.ts`).
+- Operations in the panel (complaints, disputes, incidents, suppliers, invoices, leads, staff, refunds, notices, reports): `labib/server/src/ops`, screens in `labib/site/components/ops`. A person's report from the app is `cloudAccount.report` to `POST /v1/support/reports` (`features/support/ReportDialog.tsx`).
 - The test checkout page works only with fake payments, outside production, and for `TEST_CHECKOUT_EMAILS`.
 
 **Relay:**

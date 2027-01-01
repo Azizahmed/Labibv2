@@ -42,4 +42,12 @@ The model is `builds/2026-11-30-b52731b/REPORT.md`. `builds/` is excluded throug
 
    **Done when** the report states what was not checked, and nothing has been pushed.
 
+## A version for some people first
+
+For a risky change, after the owner's yes to publish: `node apps/desktop/scripts/rollout.mjs 10 latest.yml latest-mac.yml latest-linux.yml` on the release's update files, before they are uploaded. Raise it (30, then 100) once a day has passed with no new reports in the panel; each raise is a publish too. `0` stops it for everybody who hasn't updated: whoever has the bad version needs a newer one. The phone apps and the website's download buttons don't follow it.
+
+## A new default model
+
+`pnpm -C apps/desktop model-check <model>` says how many paid requests it would make; run it with `--yes` only once the owner has agreed to the cost. Keep the result with `--save` in the builds folder and compare the next one with `--before`.
+
 Pushing, tagging, uploading the APK or publishing a release waits for the owner's yes.

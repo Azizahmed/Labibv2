@@ -24,7 +24,7 @@ import {
   type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
 import type { CloudPhonePairing, CloudTakeout as CloudTakeoutState } from '@appubot/protocol'; // LABIB
-import type { CloudEmailCode, CloudEmailConfirm, CloudEmailConfirmRequest } from '@appubot/protocol'; // LABIB: confirming the account's email
+import type { CloudEmailCode, CloudEmailConfirm, CloudEmailConfirmRequest, CloudReport, CloudReportRequest } from '@appubot/protocol'; // LABIB: confirming the account's email
 import type { CloudHomeRequest, CloudHomeResponse } from '@appubot/protocol'; // LABIB: where Labib works
 import type { CloudCheckoutResponse, CloudExtra, CloudExtras } from '@appubot/protocol'; // LABIB: photos and minutes bought on top
 import { CloudRunnerSchema, CloudSealedSchema, type CloudRunner, type CloudRunnerRequest, type CloudSealed, type CloudSealedRequest } from '@appubot/protocol'; // LABIB: the runner lease, the sealed shelf
@@ -736,6 +736,9 @@ export class CloudAccountService {
     if (r.state === 'verified' || r.state === 'sent') void this.refresh();
     return r;
   }
+
+  /** LABIB: a report to Labib's support, as the signed-in account */
+  report(p: CloudReportRequest): Promise<CloudReport> { return this.call(() => this.api.report(p)); }
 
   /** LABIB: the code back; the view says the email is confirmed at once, then what waited for it (invites) is read */
   async confirmEmail(p: CloudEmailConfirmRequest): Promise<CloudEmailConfirm> {

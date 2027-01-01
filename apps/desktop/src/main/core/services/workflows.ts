@@ -565,7 +565,8 @@ export class WorkflowsService {
   private startDue(w: Workflow, nodeId: string): void {
     if (this.ctx.s.home?.quiet) return; // LABIB: it runs where Labib works
     try {
-      if (!this.ctx.s.system.cloudWorking()) this.ctx.log.info(`workflow ${w.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
+      if (this.ctx.s.brake.why()) this.ctx.log.info(`workflow ${w.name} skipped: ${this.ctx.s.brake.why() === 'paused' ? 'agents are stopped' : 'the day’s limit is used up'}`); // LABIB
+      else if (!this.ctx.s.system.cloudWorking()) this.ctx.log.info(`workflow ${w.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
       else { this.versionBeforeRun(w); this.enqueue(w, { trigger: 'schedule', from: nodeId }); }
     } catch (e) {
       this.ctx.log.warn(`workflow ${w.name}: its scheduled run didn't start`, errMsg(e));
@@ -652,6 +653,8 @@ export class WorkflowsService {
       if (!w.enabled) continue;
       for (const n of w.nodes) {
         if (n.kind !== 'trigger' || n.locked || !listensTo(n.trigger, m)) continue;
+        // LABIB: agents stopped, or their day's limit used up: this run is let go, and the bot doesn't take the message on by itself either
+        if (this.ctx.s.brake.why()) { this.ctx.log.info(`workflow ${w.name}: a message didn't start it, agents are held`); took = true; continue; }
         const input = m.text.slice(0, WORKFLOW_TEXT_MAX);
         try {
           this.inputFits(w, runScope(w.nodes, w.edges, n.id), input);
@@ -908,7 +911,7 @@ export class WorkflowsService {
       case 'chat': {
         const threadId = this.ctx.s.threads.chatFor(node.botId!).id;
         if (node.asNote) this.ctx.s.chat.say(threadId, text);
-        else this.ctx.s.chat.send({ threadId, text, attachments: [], images: [] }, 'routine', { routine: { id: r.workflowId, name: r.name } });
+        else this.ctx.s.chat.send({ threadId, text, attachments: [], images: [] }, 'routine', { routine: { id: r.workflowId, name: r.name }, asked: r.trigger === 'manual' /* LABIB */ });
         return null;
       }
       default: {
@@ -961,7 +964,7 @@ export class WorkflowsService {
     try {
       const threadId = s.threadId && this.ctx.s.threads.get(s.threadId) ? s.threadId : this.ctx.s.threads.create({ botId, title: r.name, workflow: { id: r.workflowId, runId }, ...(model?.providerId ? { model } : {}) }).id;
       this.moveStep(runId, index, null, { threadId, ...(fixing ? {} : { sent: clip(text) }) });
-      const { agentMessageId } = this.ctx.s.chat.send({ threadId, text, attachments: files, images: [] }, 'routine', { quiet: true, routine: { id: r.workflowId, name: r.name } });
+      const { agentMessageId } = this.ctx.s.chat.send({ threadId, text, attachments: files, images: [] }, 'routine', { quiet: true, routine: { id: r.workflowId, name: r.name }, asked: r.trigger === 'manual' /* LABIB */ });
       const limit = (node.timeoutMin ?? WORKFLOW_TIMEOUT_DEFAULT_MIN) * 60_000; // LABIB
       const turn: Turn = {
         runId, index, threadId, fixing,
@@ -1151,6 +1154,13 @@ export class WorkflowsService {
     if (!isLiveRun(r)) throw new RpcError('invalid_params', t('main.workflows.notGoing'));
     this.stopRun(runId, true);
     return this.getRun(runId);
+  }
+
+  /** LABIB: every run going or waiting its turn ends (Stop all agents); how many */
+  stopAll(): number {
+    const live = this.allRuns().filter(isLiveRun);
+    for (const r of live) this.stopRun(r.id, true);
+    return live.length;
   }
 
   private stopRun(runId: string, cancelTurn: boolean): void {

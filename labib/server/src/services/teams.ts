@@ -172,12 +172,16 @@ export class TeamService {
     const m = await this.ctx.repo.teamMembers.get(`${teamId}:${memberId}`);
     if (!m) throw E.notFound('No such member.');
     if (m.role === 'admin' && role === 'member' && !(await this.isSuspended(teamId, memberId)) && (await this.admins(teamId)) === 1) throw E.lastAdmin();
+    await this.applyRole(teamId, memberId, role);
+    return this.fresh(account, teamId);
+  }
+  /** the same with nobody asked: for an operator, who checked it (src/ops/acts.ts) */
+  async applyRole(teamId: string, memberId: string, role: CloudTeamRole): Promise<void> {
     // the card they paid for the team with goes first, so a stop between the two can't leave it behind
     if (role === 'member') await this.billing.dropCard(teamId, memberId);
-    await this.ctx.repo.teamMembers.update(m.id, { role });
+    await this.ctx.repo.teamMembers.update(`${teamId}:${memberId}`, { role });
     const c = await this.ctx.repo.computers.one({ ownerKind: 'team', ownerId: teamId });
     if (c) await this.computers.memberRole(c.id, memberId, role === 'admin' ? 'owner' : 'full');
-    return this.fresh(account, teamId);
   }
 
   /**

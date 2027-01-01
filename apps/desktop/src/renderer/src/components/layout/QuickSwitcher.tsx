@@ -13,7 +13,9 @@ import { SETTINGS_PAGES } from '../../features/settings/nav';
 import { settingRows as settingSearchRows } from '../../features/settings/settingsSearch';
 import { updateSettings } from '../../features/settings/sections/shared';
 import { openFind } from '../../features/chat/ThreadSearch';
-import { SUPPORT_EMAIL, emailSupport } from '../../features/support/support'; // LABIB: support is email
+import { PauseCircle, Play } from '../ui/icons'; // LABIB
+import { startAgents, stopAllAgents } from '../../features/support/brake'; // LABIB
+import { SUPPORT_EMAIL, emailSupport, reportProblem } from '../../features/support/support'; // LABIB: support is email
 import { openConversation } from '../../features/chat/conversationTab'; // LABIB: a call happens in the Conversation tab (wave 4)
 import { canLiveCall } from '../../features/voice/macVoice';
 import { cloudLacks } from '../../features/cloud/cloudView';
@@ -181,6 +183,11 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     ...page('theme', t('labib.app.qs.themeMore'), 'appearance dark light mode colour color theme'),
     // found by what people type when they need help, not only by the label
     // LABIB: support is email only (no Crisp chat), its label in the window's language
+    // LABIB: a report to Labib's support, and Stop all agents
+    a('report', Mail, t('labib.report.title'), reportProblem, undefined, 'report a problem bug complaint support help feedback بلاغ إبلاغ مشكلة شكوى دعم'),
+    s.settings?.agentsPaused
+      ? a('start-agents', Play, t('labib.brake.start.agents'), () => void startAgents(), undefined, 'start agents again resume paused تشغيل الوكلاء استئناف')
+      : a('stop-agents', PauseCircle, t('labib.brake.stop'), () => void stopAllAgents(), undefined, 'stop all agents pause emergency halt إيقاف الوكلاء وقف الكل'),
     a('email-support', Mail, t('labib.support.find', { email: SUPPORT_EMAIL }), emailSupport, undefined, 'help contact feedback bug problem question mail support دعم مساعدة'),
     a('whats-new', Sparkles, t('labib.app.qs.whatsNew'), openWhatsNew, undefined, 'changelog release notes what’s new whats new'),
     a('update', RefreshCw, t('labib.app.qs.update'), () => void macCall('system.checkForUpdate', {}, { errorTitle: t('labib.app.qs.updateFailed') }), undefined, 'upgrade version check for updates'),

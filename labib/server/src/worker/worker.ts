@@ -18,6 +18,7 @@ import { Watch, WORKER_PULSE_MS } from '../services/watch';
  *  - writes to people about their plan and its money (`mail.plan`; `mail.due` looks for what a date brings: services/planNews.ts),
  *  - moves computers between servers (`computer.move`, services/moves.ts) and deletes the copies left behind (`computer.move-clean`),
  *  - keeps the newest nightly copy of each computer off its server too, where a store is set up (`offsite.copy`, `offsite.sweep`: services/offsite.ts),
+ *  - looks for what is due in the panel and sends the notices to customers (`ops.due`, `ops.notice`: src/ops/service.ts),
  *  - deletes the accounts whose day has come (`account.delete`), and old rows (`rows.clean`),
  *  - purges a team workspace its owner deleted, six months on, unless it was bought again (`team.purge`).
  * Periodic work is queued under a key per time slot, so however many processes tick, a slot runs once.
@@ -45,6 +46,8 @@ const POLICIES: Record<string, Policy> = {
   'account.delete': { maxAttempts: 5, backoffMs: expo(MINUTE, 15 * MINUTE) },
   // it lets go by itself after a week (services/planNews.ts)
   'mail.plan': { maxAttempts: 200, backoffMs: expo(5 * MINUTE, 60 * MINUTE) },
+  // the hourly round queues it again too (src/ops/service.ts)
+  'ops.notice': { maxAttempts: 20, backoffMs: expo(MINUTE, 30 * MINUTE) },
   'computer.revoke': { maxAttempts: 500, backoffMs: () => 10 * MINUTE },
   // it says itself when it is tried again, and the operators hear of a copy that is too old (services/watch.ts)
   'offsite.copy': { maxAttempts: 200, backoffMs: () => 10 * MINUTE },
@@ -60,6 +63,7 @@ const JOB_NAMES: Record<string, string> = {
   'computer.delete': 'A cloud computer could not be deleted', 'computer.stop': 'A cloud computer could not be stopped', 'billing.renewals': 'Renewals did not run', 'billing.look': 'A payment could not be looked up',
   'computer.move': 'Moving a cloud computer to another server stopped', 'computer.move-clean': 'A copy a moved cloud computer left behind could not be deleted',
   'account.delete': 'An account could not be deleted yet', 'rows.clean': 'Old rows were not cleaned up',
+  'ops.due': 'What is due in the admin panel was not looked for', 'ops.notice': 'A notice to customers did not go out in full',
   'mail.plan': 'An email about a plan could not be sent', 'mail.due': 'The emails that are due about plans were not looked for',
   'offsite.copy': 'A copy off the servers could not be made', 'offsite.sweep': 'The hourly check of the copies off the servers did not run',
   'computers.sweep': 'The minute check of the cloud computers did not run', 'team.purge': 'A deleted team could not be cleared', 'provider.credit': 'The compute credit could not be read',
@@ -149,6 +153,12 @@ export class Worker {
       case 'mail.due': await this.s.planNews.sweep(); break;
       case 'accounts.deletions': await this.s.deletion.sweep(); break;
       case 'rows.clean': await this.s.cleanup.run(); break;
+      case 'ops.due': await this.s.ops.sweep(); break;
+      case 'ops.notice': {
+        const at = await this.s.ops.runNotice(String(p.recordId));
+        if (at !== null) return { retryAt: at, waited: true };
+        break;
+      }
       case 'computers.sweep': await cs.sweep(); break;
       case 'billing.renewals': await this.s.billing.runRenewals(); break;
       case 'billing.look': {
@@ -192,7 +202,7 @@ export class Worker {
         await ctx.repo.jobs.update(j.id, { status: 'failed', lastError: msg, lockedUntil: null });
         let told = !!policy.tells;
         await policy.giveUp?.({ ...j, lastError: msg }, this.s, refused).catch((x) => { told = false; ctx.log(`worker: giving up on ${j.kind} failed: ${errMessage(x)}`); });
-        const about = String(j.payload.computerId ?? j.payload.teamId ?? j.payload.accountId ?? j.payload.moveId ?? j.payload.subscriptionId ?? j.payload.orderId ?? j.kind);
+        const about = String(j.payload.computerId ?? j.payload.teamId ?? j.payload.accountId ?? j.payload.moveId ?? j.payload.subscriptionId ?? j.payload.orderId ?? j.payload.recordId ?? j.kind);
         if (!told) void ctx.alerts.event(`job:${j.kind}`, JOB_NAMES[j.kind] ?? `The job ${j.kind} failed`, { key: about, text: `${about}: ${refused ? 'refused for good' : `gave up after ${j.attempts} tries`}: ${msg}` });
       } else {
         await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: ctx.clock() + policy.backoffMs(j.attempts), lastError: msg, lockedUntil: null });
@@ -265,6 +275,7 @@ export class Worker {
     await enqueue(this.s.ctx, 'accounts.deletions', {}, { key: `deletions:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
     await enqueue(this.s.ctx, 'mail.due', {}, { key: `mail.due:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
     if (this.s.offsite.on) await enqueue(this.s.ctx, 'offsite.sweep', {}, { key: `offsite.sweep:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
+    await enqueue(this.s.ctx, 'ops.due', {}, { key: `ops.due:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
     await enqueue(this.s.ctx, 'rows.clean', {}, { key: `clean:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
   }
 

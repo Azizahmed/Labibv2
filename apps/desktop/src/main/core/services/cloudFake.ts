@@ -501,6 +501,7 @@ export class CloudFakeBackend {
     if (path === '/account') return this.json(200, this.account());
     if (path.startsWith('/account/verify-email') && method === 'POST') return this.emailRoute(path, body as { code?: string; password?: string } | undefined); // LABIB
     // LABIB: spoken replies: a quiet tone as long as the words would take, counted as the real server counts
+    if (path === '/support/reports' && method === 'POST') { this.o.log?.(`cloud fake: a report: ${JSON.stringify(body)}`); return this.json(200, { ref: 'S-1001', id: 'ops_fake' }); } // LABIB
     if (path === '/voice/allowance' && method === 'GET') return this.json(200, this.voiceAllowance());
     if (path === '/voice/speak' && method === 'POST') {
       const v = this.voice;

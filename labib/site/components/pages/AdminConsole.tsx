@@ -9,17 +9,23 @@ import { FreeComputer } from '../FreeComputer';
 import { FreeModels } from '../FreeModels';
 import { MoveComputers } from '../MoveComputers';
 import { OtpPasswordReset } from '../OtpPasswordReset';
+import { CustomerDesk, RefundPage, Suspects, TeamAdmin } from '../ops/Acts';
+import { MissingInvoices, Reports, Staff, Today, type OpsSummary } from '../ops/Desk';
+import { RecordsSection, type Desk } from '../ops/Records';
 import { ADMIN, adminErrorText, enrolCommand, fill } from '@/lib/adminWords';
 import {
   apiFetch, ApiClientError, fmtDateTime, fmtSar, loadAdminSession, saveAdminSession, type AdminSession,
 } from '@/lib/api';
+import type { FormState, PanelMe } from '@/lib/ops';
+import { kindTab, OPS } from '@/lib/opsWords';
 import { num, type Lang } from '@/lib/strings';
 
 interface AdminOverview {
   overview: {
     customers: number; newCustomers30: number; suspended: number; payingCustomers: number;
     freePlans?: number; trials: number; pastDue: number; teams: number;
-    monthlyHalalas: number; monthlyNetHalalas: number; received30Halalas: number;
+    /** null: this role doesn't see the money */
+    monthlyHalalas: number | null; monthlyNetHalalas: number | null; received30Halalas: number | null;
     computers: number; computersRunning: number;
   };
   hostsCount: number;
@@ -37,8 +43,20 @@ interface ServerItem {
   createdAt?: number; createdBy?: string;
 }
 
-const TABS = ['servers', 'overview', 'customers', 'teams', 'payments', 'models', 'audit'] as const;
-type Tab = (typeof TABS)[number];
+/** the sections, in the groups they are listed in: a kind of record (lib/opsWords.ts) or a part of its own, and what a role needs to see it */
+const GROUPS = [
+  ['main', ['overview', 'customers', 'teams']],
+  ['support', ['ticket', 'profile', 'reply', 'article']],
+  ['sales', ['lead', 'contract', 'code']],
+  ['finance', ['payments', 'invoice', 'dispute', 'cost', 'reports']],
+  ['tech', ['servers', 'incident', 'models']],
+  ['legal', ['privacy', 'authority', 'breach', 'policy']],
+  ['team', ['notice', 'staff', 'audit']],
+] as const;
+type Tab = (typeof GROUPS)[number][1][number];
+const NEEDS: Partial<Record<Tab, string>> = { overview: 'view', customers: 'view', teams: 'view', servers: 'view', models: 'view', payments: 'money', reports: 'money', staff: 'staff', audit: 'audit' };
+/** what a server from before there were roles let its two do */
+const oldMe = (s: AdminSession): PanelMe => ({ email: s.email, role: s.role, can: ['view', 'money', 'audit', ...(s.role === 'owner' ? ['suspend', 'servers', 'free', 'models', 'delete'] : [])], reads: [], writes: [], kinds: {} });
 const customerPath = (id: string): string => `/v1/admin/customers/${encodeURIComponent(id)}`;
 
 /**
@@ -62,7 +80,13 @@ export function AdminConsole({ lang }: { lang: Lang }) {
   const [enrolFirst, setEnrolFirst] = useState('');
 
   // the sections and what is in them
-  const [tab, setTab] = useState<Tab>('servers');
+  const [tab, setTab] = useState<Tab>('overview');
+  const [me, setMe] = useState<PanelMe | null>(null);
+  const [sum, setSum] = useState<OpsSummary | null>(null);
+  const [staff, setStaff] = useState<string[]>([]);
+  /** what a section opens on: a record, or a new one with something in it already. `n` makes each opening a new one */
+  const [start, setStart] = useState<{ n: number; id?: string; draft?: FormState } | null>(null);
+  const [refunding, setRefunding] = useState<PaymentRow | null>(null);
   const [ov, setOv] = useState<AdminOverview | null>(null);
   const [servers, setServers] = useState<ServerItem[]>([]);
   const [customers, setCustomers] = useState<{ rows: CustomerRow[]; more: boolean }>({ rows: [], more: false });
@@ -113,14 +137,20 @@ export function AdminConsole({ lang }: { lang: Lang }) {
   const loadAll = useCallback(async (s: AdminSession) => {
     setBusy(true);
     try {
-      const [o, srv, cust, tm, pay, aud] = await Promise.all([
+      const m = await callAdmin<PanelMe>(s, '/v1/admin/me').then((x) => (Array.isArray(x.can) ? x : oldMe(s)));
+      setMe(m);
+      const [o, srv, cust, tm, pay, aud, ops, people] = await Promise.all([
         callAdmin<AdminOverview>(s, '/v1/admin/overview'),
         callAdmin<{ items: ServerItem[] }>(s, '/v1/admin/servers'),
         callAdmin<{ rows: CustomerRow[]; more?: boolean }>(s, `/v1/admin/customers${shownQ.current ? `?q=${encodeURIComponent(shownQ.current)}` : ''}`),
         callAdmin<{ items: TeamRow[] }>(s, '/v1/admin/teams'),
-        callAdmin<{ rows: PaymentRow[]; next?: number | null }>(s, '/v1/admin/payments'),
-        callAdmin<{ items: AuditRow[] }>(s, '/v1/admin/audit'),
+        m.can.includes('money') ? callAdmin<{ rows: PaymentRow[]; next?: number | null }>(s, '/v1/admin/payments') : { rows: [], next: null },
+        m.can.includes('audit') ? callAdmin<{ items: AuditRow[] }>(s, '/v1/admin/audit') : { items: [] },
+        m.reads.length ? callAdmin<OpsSummary>(s, '/v1/admin/ops') : null,
+        m.reads.length ? callAdmin<{ items: { email: string }[] }>(s, '/v1/admin/staff') : { items: [] },
       ]);
+      setSum(ops);
+      setStaff(people.items.map((x) => x.email));
       setOv(o);
       setServers(srv.items);
       setCustomers({ rows: cust.rows, more: !!cust.more });
@@ -162,7 +192,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
     try {
       const res = await apiFetch<{
         step?: 'totp'; token?: string; panelToken?: string;
-        operator?: { email: string; role: 'owner' | 'viewer'; totpEnrolled: boolean };
+        operator?: { email: string; role: AdminSession['role']; totpEnrolled: boolean };
       }>('/v1/admin/login', { body: { email: email.trim(), password, ...(totpStep ? { code: totpCode.trim() } : {}) } });
       if (res.step === 'totp') {
         setTotpStep(true);
@@ -190,6 +220,12 @@ export function AdminConsole({ lang }: { lang: Lang }) {
     if (session) await callAdmin(session, '/v1/admin/logout', {}, 'POST').catch(() => undefined);
     saveAdminSession(null);
     setSession(null);
+    setMe(null);
+    setSum(null);
+    setStaff([]);
+    setStart(null);
+    setRefunding(null);
+    setTab('overview');
     setOv(null);
     setServers([]);
     setCustomers({ rows: [], more: false });
@@ -201,7 +237,10 @@ export function AdminConsole({ lang }: { lang: Lang }) {
     setBanner(null);
   };
 
-  const goTo = (to: Tab) => { setTab(to); setCustomer(null); setTeam(null); setBanner(null); };
+  const goTo = (to: Tab, open?: { id?: string; draft?: FormState }) => { setTab(to); setCustomer(null); setTeam(null); setBanner(null); setRefunding(null); setStart(open ? { n: Date.now(), ...open } : null); };
+  const openRecord = (kind: string, id: string) => goTo(kind as Tab, { id });
+  /** the counts beside the sections and the first page, after a record changed */
+  const recount = () => { if (session) void callAdmin<OpsSummary>(session, '/v1/admin/ops').then(setSum, () => undefined); };
   const readCustomer = async (s: AdminSession, id: string) => { setCustomer(await callAdmin<CustomerDetail>(s, customerPath(id))); };
   const openCustomer = (id: string) => void run(async (s) => { await readCustomer(s, id); setResetUrl(null); setTeam(null); setTab('customers'); });
   const openTeam = (id: string) => void run(async (s) => { setTeam(await callAdmin<TeamDetail>(s, `/v1/admin/teams/${encodeURIComponent(id)}`)); setCustomer(null); setTab('teams'); });
@@ -279,9 +318,16 @@ export function AdminConsole({ lang }: { lang: Lang }) {
     </div>
   );
 
-  const isOwner = session?.role === 'owner';
-  const o = ov?.overview;
-  const tabNames: Record<Tab, string> = { models: c.tabModels, servers: `${c.tabServers} (${num(servers.length)})`, overview: c.tabOverview, customers: c.tabCustomers, teams: c.tabTeams, payments: c.tabPayments, audit: c.tabAudit };
+  const may = (what: string): boolean => !!me?.can.includes(what);
+  const o = ov?.overview, w = OPS[lang];
+  const own: Partial<Record<Tab, string>> = { models: c.tabModels, servers: c.tabServers, overview: c.tabOverview, customers: c.tabCustomers, teams: c.tabTeams, payments: c.tabPayments, audit: c.tabAudit, reports: w.reports, staff: w.staff };
+  const tabName = (x: Tab): string => own[x] ?? kindTab(x, lang);
+  const seen = (x: Tab): boolean => (NEEDS[x] ? may(NEEDS[x]) : !!me?.reads.includes(x));
+  // what is open is counted where somebody has to do something about it
+  const count = (x: Tab): number => (['ticket', 'dispute', 'incident', 'privacy', 'authority', 'breach', 'lead'].includes(x) ? sum?.open[x] ?? 0 : 0);
+  const groups = GROUPS.map(([g, tabs]) => [g, tabs.filter(seen)] as const).filter(([, tabs]) => tabs.length > 0);
+  const desk: Desk = { lang, call: callMoves, kinds: me?.kinds ?? {}, writes: me?.writes ?? [], staff, openCustomer };
+  const roleName = session ? w.roles[session.role] ?? session.role : '';
   const field = (id: string, label: string, value: string, set: (v: string) => void, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div className="field"><label htmlFor={id}>{label}</label><input id={id} dir="ltr" value={value} onChange={(e) => set(e.target.value)} {...more} /></div>
   );
@@ -294,7 +340,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
           <div>
             <span className="admin-badge">{c.badge}</span>
             <h1>{c.title}</h1>
-            <p>{session ? <><bdi>{session.email}</bdi> · {isOwner ? c.owner : c.viewer}</> : c.subtitle}</p>
+            <p>{session ? <><bdi>{session.email}</bdi> · {roleName}</> : c.subtitle}</p>
           </div>
           {session ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -334,18 +380,26 @@ export function AdminConsole({ lang }: { lang: Lang }) {
           </div>
         ) : (
           <div className="admin-layout">
-            <div className="admin-side" role="tablist" aria-orientation="vertical" aria-label={c.sections}>
-              {TABS.map((x) => <button key={x} type="button" role="tab" className="tab-btn" aria-selected={tab === x} onClick={() => goTo(x)}>{tabNames[x]}</button>)}
-            </div>
+            <nav className="admin-side" aria-label={c.sections}>
+              {groups.map(([g, tabs]) => (
+                <div key={g}>
+                  <p className="admin-group">{w.groups[g]}</p>
+                  {tabs.map((x) => <button key={x} type="button" className="tab-btn" aria-current={tab === x ? 'page' : undefined} onClick={() => goTo(x)}>{tabName(x)}{count(x) ? <span className="count">{num(count(x))}</span> : null}</button>)}
+                </div>
+              ))}
+            </nav>
+            {/* on a narrow screen the same list is one choice, not a page of buttons */}
+            <div className="field admin-pick"><select aria-label={c.sections} value={tab} onChange={(e) => goTo(e.target.value as Tab)}>{groups.map(([g, tabs]) => <optgroup key={g} label={w.groups[g]}>{tabs.map((x) => <option key={x} value={x}>{tabName(x)}{count(x) ? ` (${num(count(x))})` : ''}</option>)}</optgroup>)}</select></div>
             <div className="admin-main">
-              {ov && o && !customer && !team ? (
+              {ov && o && tab === 'overview' ? (
                 <div className="kpi-grid">
                   <div className="kpi"><span className="kpi-label">{c.kpiServers}</span><div className="kpi-val"><bdi dir="ltr">{num(ov.hostsReachable)} / {num(ov.hostsCount)}</bdi></div></div>
                   <div className="kpi"><span className="kpi-label">{c.kpiComputers}</span><div className="kpi-val">{num(o.computers)}</div><div className="kpi-sub">{fill(c.runningNow, { n: num(o.computersRunning) })}</div></div>
                   <div className="kpi"><span className="kpi-label">{c.kpiCustomers}</span><div className="kpi-val">{num(o.customers)}</div><div className="kpi-sub">{fill(c.payingNew, { paying: num(o.payingCustomers), new: num(o.newCustomers30) })}</div></div>
-                  <div className="kpi"><span className="kpi-label">{c.kpiMonthly}</span><div className="kpi-val">{fmtSar(o.monthlyHalalas, lang)}</div><div className="kpi-sub">{c.vatIn}</div></div>
+                  {o.monthlyHalalas !== null ? <div className="kpi"><span className="kpi-label">{c.kpiMonthly}</span><div className="kpi-val">{fmtSar(o.monthlyHalalas, lang)}</div><div className="kpi-sub">{c.vatIn}</div></div> : null}
                 </div>
               ) : null}
+              {tab === 'overview' && sum ? <Today lang={lang} sum={sum} openRecord={openRecord} /> : null}
 
               {tab === 'servers' ? (
                 <div>
@@ -377,7 +431,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                         </div>
                         <div className="server-actions">
                           <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => handleTestServer(s.name)}>{c.testBtn}</button>
-                          {isOwner ? (
+                          {may('servers') ? (
                             <>
                               <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => handleServerState(s.name, s.state === 'active' ? 'draining' : 'active')}>{s.state === 'active' ? c.drainBtn : c.activateBtn}</button>
                               {s.placed === 0 ? <button type="button" className="button button-danger button-sm" disabled={busy} onClick={() => handleServerState(s.name, 'removed')}>{c.removeBtn}</button> : null}
@@ -388,9 +442,9 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                     ))}
                   </div>
 
-                  <MoveComputers lang={lang} call={callMoves} isOwner={!!isOwner} />
+                  <MoveComputers lang={lang} call={callMoves} isOwner={may('servers')} />
 
-                  {isOwner ? (
+                  {may('servers') ? (
                     <div className="panel-card">
                       <div className="panel-card-head"><div><h2>{c.addServerTitle}</h2><p className="field-hint" style={{ marginTop: 4 }}>{c.addServerSub}</p></div></div>
                       <div className="auth-tabs" role="group" aria-label={c.addServerTitle} style={{ maxWidth: 540 }}>
@@ -430,7 +484,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                   <div className="spec-list">
                     {([
                       [c.kpiCustomers, num(o.customers)], [c.newIn30, num(o.newCustomers30)], [c.kpiPaying, num(o.payingCustomers)], [c.trials, num(o.trials)], [c.pastDue, num(o.pastDue)], [c.freePlans, num(o.freePlans ?? 0)],
-                      [c.suspendedCount, num(o.suspended)], [c.tabTeams, num(o.teams)], [c.netMonthly, fmtSar(o.monthlyNetHalalas, lang)], [c.kpiReceived, fmtSar(o.received30Halalas, lang), c.receivedNote],
+                      [c.suspendedCount, num(o.suspended)], [c.tabTeams, num(o.teams)], ...(o.monthlyNetHalalas !== null && o.received30Halalas !== null ? [[c.netMonthly, fmtSar(o.monthlyNetHalalas, lang)], [c.kpiReceived, fmtSar(o.received30Halalas, lang), c.receivedNote]] : []),
                     ] as [string, string, string?][]).map(([k, v, note]) => <div key={k} className="spec-item"><small>{k}</small><strong>{v}</strong>{note ? <small>{note}</small> : null}</div>)}
                   </div>
                 </div>
@@ -445,12 +499,18 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                     </form>
                     <CustomersTable lang={lang} rows={customers.rows} more={customers.more} searched={!!shownQ.current} open={openCustomer} />
                   </div>
-                  {isOwner ? <div className="panel-card"><FreeComputer lang={lang} servers={servers} call={(path, body) => callAdmin(session, path, body)} onDone={() => loadAll(session)} /></div> : null}
+                  {may('free') ? <div className="panel-card"><FreeComputer lang={lang} servers={servers} call={(path, body) => callAdmin(session, path, body)} onDone={() => loadAll(session)} /></div> : null}
                 </div>
               ) : null}
               {tab === 'customers' && customer ? (
                 <CustomerPage key={`${customer.line.id} ${customer.line.suspended}`} lang={lang} d={customer} busy={busy} onBack={() => goTo('customers')} openTeam={openTeam} onSuspend={(to, why, typed) => handleSuspend(customer.line.id, to, why, typed)}>
-                  {isOwner && !customer.line.deleted ? (
+                  {me?.reads.length && !customer.line.deleted ? (
+                    <CustomerDesk
+                      desk={desk} person={{ id: customer.line.id, email: customer.line.email, pays: !!customer.line.plan && !customer.line.plan.free }} canCompensate={may('compensate')} canEmail={may('email') && !customer.isOperator}
+                      openRecord={openRecord} newRecord={(kind, draft) => goTo(kind as Tab, { draft })} onChanged={() => void readCustomer(session, customer.line.id).catch(() => undefined)}
+                    />
+                  ) : null}
+                  {may('free') && !customer.line.deleted ? (
                     <section className="part-box">
                       <FreeComputer
                         key={customer.line.id} lang={lang} servers={servers}
@@ -468,18 +528,27 @@ export function AdminConsole({ lang }: { lang: Lang }) {
               ) : null}
 
               {tab === 'teams' && !team ? <div className="panel-card"><div className="panel-card-head"><h2>{c.tabTeams}</h2></div><TeamsTable lang={lang} rows={teams} open={openTeam} /></div> : null}
-              {tab === 'teams' && team ? <TeamPage key={team.team.id} lang={lang} d={team} onBack={() => goTo('teams')} openCustomer={openCustomer} /> : null}
+              {tab === 'teams' && team ? <TeamPage key={team.team.id} lang={lang} d={team} onBack={() => goTo('teams')} openCustomer={openCustomer}>{may('teams') ? <TeamAdmin lang={lang} call={callMoves} d={team} onChanged={() => openTeam(team.team.id)} /> : null}</TeamPage> : null}
 
-              {tab === 'payments' ? (
+              {tab === 'payments' && !refunding ? <Suspects lang={lang} call={callMoves} openCustomer={openCustomer} /> : null}
+              {tab === 'payments' && refunding ? <RefundPage key={refunding.id} lang={lang} call={callMoves} p={refunding} onBack={() => setRefunding(null)} onChanged={() => void loadAll(session)} /> : null}
+              {tab === 'payments' && !refunding ? (
                 <div className="panel-card">
                   <div className="panel-card-head"><div><h2>{c.tabPayments}</h2><p className="field-hint" style={{ marginTop: 4 }}>{c.refundNote}</p></div></div>
-                  <PaymentsTable lang={lang} rows={payments.rows} open={openCustomer} />
+                  <PaymentsTable lang={lang} rows={payments.rows} open={openCustomer} refund={may('refund') ? setRefunding : undefined} />
                   {payments.next ? <button type="button" className="button button-outline button-sm" style={{ marginTop: 14 }} disabled={busy} onClick={olderPayments}>{c.older}</button> : null}
                 </div>
               ) : null}
 
-              {tab === 'models' ? <FreeModels lang={lang} call={callMoves} isOwner={!!isOwner} onSaved={() => void loadAll(session)} /> : null}
+              {tab === 'models' ? <FreeModels lang={lang} call={callMoves} isOwner={may('models')} onSaved={() => void loadAll(session)} /> : null}
               {tab === 'audit' ? <div className="panel-card"><div className="panel-card-head"><h2>{c.tabAudit}</h2></div><AuditTable lang={lang} rows={audit} open={openCustomer} /></div> : null}
+              {tab === 'reports' ? <Reports lang={lang} call={callMoves} openCustomer={openCustomer} openTeam={openTeam} /> : null}
+              {tab === 'staff' ? <Staff lang={lang} call={callMoves} /> : null}
+              {me?.reads.includes(tab) ? (
+                <RecordsSection key={`${tab} ${start?.n ?? 0}`} desk={desk} kind={tab} start={start} onChanged={recount}>
+                  {tab === 'invoice' ? <MissingInvoices lang={lang} call={callMoves} canWrite={me.writes.includes('invoice')} write={(draft) => goTo('invoice', { draft })} openCustomer={openCustomer} /> : null}
+                </RecordsSection>
+              ) : null}
               <p className="field-hint">{c.privacy}</p>
             </div>
           </div>

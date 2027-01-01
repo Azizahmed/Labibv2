@@ -39,6 +39,12 @@ describe('the web version and the account’s email', () => {
     expect(((await w.core.call('cloudAccount.status', {})) as CloudAccountView).account?.emailVerified).toBe(true);
   });
 
+  it('sends a report to support as the signed-in account', async () => {
+    const w = await web({ '/support/reports': () => ({ body: { ref: 'S-1001', id: 'ops_1' } }) });
+    expect(await w.core.call('cloudAccount.report', { category: 'problem', text: 'It stopped.' })).toEqual({ ref: 'S-1001' });
+    expect(w.asked).toContain('/support/reports');
+  });
+
   it('opens the account’s pages and the sign-in page in the app’s language', async () => {
     const { core } = await web({});
     const url = async (p: { team?: string; page?: 'delete' }) => ((await core.call('cloudAccount.accountPage', p)) as { url: string }).url;

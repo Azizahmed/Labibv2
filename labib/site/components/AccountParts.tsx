@@ -52,7 +52,7 @@ export interface Overview {
   computer?: Computer;
   teams?: TeamItem[];
 }
-export interface Payment { id: string; at: number; purpose: string; amount: number; status: string; plan: string | null; refundedHalalas: number }
+export interface Payment { id: string; at: number; purpose: string; amount: number; status: string; plan: string | null; refundedHalalas: number; /** its tax invoice, once one was issued */ invoice?: { number: string; url: string | null } | null }
 export interface Backup { id: string; kind: string; createdAt: number; sizeBytes?: number }
 /** what a plan change does, before it is agreed to (`POST /v1/billing/change-plan/preview`) */
 export interface PlanPreview { when: 'immediate' | 'scheduled'; effectiveAt: number; chargeNow?: Price; recurring?: Price }
@@ -65,7 +65,7 @@ const Badge = ({ icon, color, size = 18 }: { icon: IconName; color: string; size
 
 /* ------------------------------------------------------------------------------------------------ the side panel */
 
-const PARTS: [AccountPart, IconName, string][] = [['overview', 'cloud', '#6cb7d8'], ['plan', 'store', '#e2b948'], ['billing', 'note', '#a894e0'], ['profile', 'user', '#ef9a55']];
+const PARTS: [AccountPart, IconName, string][] = [['overview', 'cloud', '#6cb7d8'], ['plan', 'store', '#e2b948'], ['billing', 'note', '#a894e0'], ['support', 'chat', '#7cc08f'], ['profile', 'user', '#ef9a55']];
 
 export function Side({ lang, account, part, onPart, onSignOut }: {
   lang: Lang; account: Overview['account']; part: AccountPart; onPart: (p: AccountPart) => void; onSignOut: () => void;
@@ -279,8 +279,9 @@ function Extras({ lang, voice, photos, busy, onBuy }: { lang: Lang; voice: Voice
   );
 }
 
-export function PlanView({ lang, sub, voice, photos, faces, interval, preview, busy, heading, onInterval, onPick, onConfirm, onBack, onRenewal, onOwed, onBuy }: {
-  lang: Lang; sub?: Subscription | null; voice: VoiceAllowance | null; photos: PhotoAllowance | null; faces: string[]; interval: Interval; preview: { plan: string; data: PlanPreview } | null; busy: boolean; heading: React.Ref<HTMLHeadingElement>;
+/** `code`: where a discount code is typed, above the plans */
+export function PlanView({ code, lang, sub, voice, photos, faces, interval, preview, busy, heading, onInterval, onPick, onConfirm, onBack, onRenewal, onOwed, onBuy }: {
+  code?: React.ReactNode; lang: Lang; sub?: Subscription | null; voice: VoiceAllowance | null; photos: PhotoAllowance | null; faces: string[]; interval: Interval; preview: { plan: string; data: PlanPreview } | null; busy: boolean; heading: React.Ref<HTMLHeadingElement>;
   onInterval: (i: Interval) => void; onPick: (plan: string) => void; onConfirm: () => void; onBack: () => void; onRenewal: (cancel: boolean) => void;
   onOwed: () => void; onBuy: (what: 'photos' | 'voice') => void;
 }) {
@@ -333,6 +334,7 @@ export function PlanView({ lang, sub, voice, photos, faces, interval, preview, b
           <div className="pair"><button type="button" className="btn sm main" disabled={busy} onClick={onConfirm}>{say(lang, 'confirmGo')}</button><button type="button" className="btn sm" onClick={onBack}>{say(lang, 'cancel')}</button></div>
         </section>
       ) : null}
+      {ended ? code : null}
       <section className="lb choose" aria-labelledby="choose-title">
         <div className="top-row">
           <h2 id="choose-title">{say(lang, 'choose')}</h2>
@@ -379,7 +381,7 @@ export function PaymentsView({ lang, payments, heading }: { lang: Lang; payments
             <tbody>
               {payments.map((p) => (
                 <tr key={p.id}>
-                  <td><b>{purposeName(p.purpose, lang)}</b><small>{say(lang, 'order')} <bdi dir="ltr">{p.id}</bdi></small></td>
+                  <td><b>{purposeName(p.purpose, lang)}</b><small>{say(lang, 'order')} <bdi dir="ltr">{p.id}</bdi></small>{p.invoice ? <small>{p.invoice.url ? <a className="link" href={p.invoice.url} target="_blank" rel="noopener noreferrer">{say(lang, 'invoice', { n: p.invoice.number })}</a> : say(lang, 'invoice', { n: p.invoice.number })}</small> : null}</td>
                   <td data-h={say(lang, 'plan')}>{p.plan ? planName(p.plan, lang) : '—'}</td>
                   <td data-h={say(lang, 'date')}>{fmtDate(p.at, lang)}</td>
                   <td data-h={say(lang, 'amount')}><b>{fmtSar(p.amount, lang)}</b>{p.refundedHalalas > 0 ? <small>{say(lang, 'refunded', { price: fmtSar(p.refundedHalalas, lang) })}</small> : null}</td>

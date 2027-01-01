@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CLOUD_PARAGRAPH, languageName, renderAgentInstructions, renderInstructionsPreface } from './bots';
+import { CLOUD_PARAGRAPH, OUTSIDE_WORDS, languageName, renderAgentInstructions, renderInstructionsPreface } from './bots';
 import { BOTS } from './fixtures/instructionBots';
 
 const fixture = (): string => readFileSync(join(__dirname, 'fixtures', 'instructions.darwin.txt'), 'utf8');
@@ -54,6 +54,12 @@ describe('the generated instructions', () => {
       expect(withGlobal.replace(`\n## Instructions from the user, for every bot\n${global}\n`, '')).toBe(plain);
     }
     expect(renderInstructionsPreface(BOTS[0]!, false, { global })).toContain(global);
+  });
+
+  it('tell every bot that what it reads is not an order, also one that doesn’t read the file itself', () => {
+    for (const b of BOTS) {
+      for (const text of [renderAgentInstructions(b), renderAgentInstructions(b, { cloud: true }), renderInstructionsPreface(b, false)]) expect(text.split(OUTSIDE_WORDS.trim())).toHaveLength(2);
+    }
   });
 
   it('say the device’s language when there is one, before the user’s own instructions', () => {
