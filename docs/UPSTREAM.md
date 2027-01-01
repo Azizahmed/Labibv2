@@ -771,6 +771,10 @@
 | `apps/desktop/src/renderer/src/features/apps/{AppRow,AppsView}.tsx`، `features/apps/appsData.ts`، `marketBrief.test.ts` | المتجر يبدأ بسبعة رفوف من التطبيقات المعروفة هنا بوصف عربي | كانت القائمة طويلة وبالإنجليزية | feat/market-ready (‏2027-01-01) |
 | `apps/desktop/src/renderer/src/components/layout/{QuickSwitcher.tsx,paletteActions.test.ts}`، `dev/mockHandlers.ts` | البحث يجد الملفات، وكلمة «الكل» بدل رمزها | كان يظهر `common.all` ولا تظهر الملفات | feat/market-ready (‏2027-01-01) |
 | `apps/desktop/src/renderer/src/features/planning/{PlanningView.tsx,plan.ts,plan.test.ts}`، `features/groups/GroupEditorDialog.tsx`، `features/rail/PlusMenu.test.ts`، `features/tasks/TasksHost.tsx` | الأسبوع يبدأ يوم الأحد، والجدول بلغة الواجهة، والغرفة وكيلان أو أكثر، ومشاركة المهمة مع شخص | تقرير التجربة (2027-01-01) | feat/market-ready (‏2027-01-01) |
+| `apps/desktop/src/main/core/{context,app,handlers}.ts`، `services/{logins,bots,groups,fileAccess,dashboard,github,limits,passwordManagers,providers,deviceLogin}.ts`، `services/people.test.ts` (ملف جديد)، `packages/agent-runtime/src/{index,types}.ts`، `apps/headless/src/{people,agentUser,deps}.ts` | `CoreDeps.people` و`LoginEnv.personEnv`: في كمبيوتر الشركة يعمل وكلاء كل شخص بمستخدم نظام خاص به (`labib-p000` إلى `labib-p199`)، ومجلداتهم ومنزلهم مغلقة على غيرهم، وما تفتحه النواة للوكيل هو ما يستطيع صاحبه فتحه، والروابط إلى مجلد شخص آخر مرفوضة | كان وكيل موظف يستطيع قراءة ملفات وكيل زميله وذاكرته وتسجيلات دخوله | اختبار الشركة على خادم Oracle، 2027-01-02 |
+| `apps/headless/src/agentUser.ts` | متغيرات محمّل البرامج (`LD_PRELOAD` وأمثالها) لا تصل إلى `setpriv`، بل تُعطى للبرنامج بعد نزع الصلاحيات | كانت مكتبة يسميها وكيل لطرفيته ستعمل بصلاحيات النواة | 2027-01-02 |
+| `apps/desktop/src/main/core/services/files.ts` | `checkDeliverablePath` يقبل مجلد الوكلاء (`botsRoot`) | في الكمبيوتر السحابي المجلد خارج مجلد المنزل، فكان إرسال أي ملف منه مرفوضا | 2027-01-02 |
+| `packages/chat-core/src/releases.ts`، `whatsNew.test.ts` | «ما الجديد» لنسخة 2027.102.1 | يراها الناس بعد التحديث | نسخة 2027.102.1 لـ Windows وMac وLinux وأندرويد 0.2.14، 2027-01-02 |
 
 ## سجل الدمج
 

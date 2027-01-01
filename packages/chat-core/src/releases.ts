@@ -10,6 +10,35 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2027.102.1',
+    features: [
+      {
+        id: 'answers-as-written',
+        title: 'Watch the answer as it is written',
+        description: 'The reply appears word by word, with one plain line that says what the agent is doing now. A clear request starts straight away, and the agent marks anything it guessed.',
+        ar: { title: 'تابع الرد وهو يكتب', description: 'يظهر الرد كلمة بكلمة، ومعه سطر واحد يوضح ما يعمل عليه الوكيل الآن. والطلب الواضح يبدأ فورا، ويبين لك الوكيل ما خمنه.' },
+      },
+      {
+        id: 'agents-know-tasks',
+        title: 'Ask any agent what you have today',
+        description: 'Your agents read My tasks, so they can tell you what is due, what is late and what to start with.',
+        ar: { title: 'اسأل أي وكيل عما لديك اليوم', description: 'صار وكلاؤك يقرؤون «مهامي»، فيخبرونك بما حان موعده وما تأخر وما تبدأ به.' },
+      },
+      {
+        id: 'business-documents',
+        title: 'Word files ready to send',
+        description: 'Quotations, letters and reports come with a clean business layout, in Arabic or English. Pages your agents make now open in the browser version too.',
+        ar: { title: 'ملفات Word جاهزة للإرسال', description: 'عروض الأسعار والخطابات والتقارير تأتيك بتنسيق مرتب يناسب الأعمال، بالعربية أو الإنجليزية. والصفحات التي يصنعها وكلاؤك تفتح في نسخة المتصفح أيضا.' },
+      },
+      {
+        id: 'simpler-settings',
+        title: 'Shorter settings, and a search that finds files',
+        description: 'Settings are in four short groups, with the rest under Advanced. Search also finds your files by name.',
+        ar: { title: 'إعدادات أقصر وبحث يجد ملفاتك', description: 'الإعدادات في أربع مجموعات قصيرة، والباقي تحت «متقدم». والبحث يجد ملفاتك بأسمائها أيضا.' },
+      },
+    ],
+  },
+  {
     version: '2027.101.1',
     features: [
       {
