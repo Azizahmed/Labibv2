@@ -1078,7 +1078,7 @@ What the code says today:
 
 ## 2027-01-02 · after owner tests 54 to 59, version 2027.102.1
 
-Logged first; not built.
+Built on 2027-01-02 (branch `fix/panel-and-live-faces`), not released. A finished reply lost its "Worked for" too, and a screen reader hears each state in words. A leader’s gold star steps to the other corner while its face shows what it does.
 
 ### 1. No seconds in the chat; the agent's face shows what it is doing
 
@@ -1097,7 +1097,7 @@ Where the time shows today:
 
 ## 2027-01-02 · the admin panel tried by hand, as the owner and as each employee
 
-Asked by the owner. Logged first; not built. The live panel was only read (25 sections, all open). Everything that changes something was done on a private copy on this PC with invented people: owner, support, finance, technical, view only.
+Asked by the owner. All 18 built on 2027-01-02 (branch `fix/panel-and-live-faces`), not released; 9: customers’ payments and prices are for the owner, finance and view only. 5: the payment service allows one refund for each payment, so the rest can’t follow: the page says so first and asks for a tick. The live panel was only read (25 sections, all open). Everything that changes something was done on a private copy on this PC with invented people: owner, support, finance, technical, view only.
 
 **Serious**
 
