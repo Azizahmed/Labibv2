@@ -2,20 +2,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Footer, Header } from '../Chrome';
 import {
-  AuditTable, CustomerPage, CustomersTable, PaymentsTable, TeamPage, TeamsTable,
-  type AuditRow, type CustomerDetail, type CustomerRow, type PaymentRow, type TeamDetail, type TeamRow,
+  AuditTable, CustomerPage, Customers, PaymentsTable, TeamPage, TeamsTable,
+  type AuditRow, type CustomerDetail, type PaymentRow, type TeamDetail, type TeamRow,
 } from '../AdminRecords';
 import { FreeComputer } from '../FreeComputer';
 import { FreeModels } from '../FreeModels';
 import { MoveComputers } from '../MoveComputers';
 import { OtpPasswordReset } from '../OtpPasswordReset';
-import { CustomerDesk, RefundPage, Suspects, TeamAdmin } from '../ops/Acts';
+import { Servers, type ServerItem } from '../Servers';
+import { CustomerDesk, RefundPage, SettlePayment, Suspects, TeamAdmin } from '../ops/Acts';
 import { MissingInvoices, Reports, Staff, Today, type OpsSummary } from '../ops/Desk';
-import { RecordsSection, type Desk } from '../ops/Records';
+import { CopyButton, RecordsSection, type Desk } from '../ops/Records';
 import { ADMIN, adminErrorText, enrolCommand, fill } from '@/lib/adminWords';
+import { GROUPS, readPlace, writePlace, type Place, type Tab } from '@/lib/adminPlace';
 import {
-  apiFetch, ApiClientError, fmtDateTime, fmtSar, loadAdminSession, saveAdminSession, type AdminSession,
+  apiFetch, ApiClientError, fmtSar, loadAdminSession, saveAdminSession, sessionEnded, type AdminSession,
 } from '@/lib/api';
+import { clearDrafts } from '@/lib/drafts';
 import type { FormState, PanelMe } from '@/lib/ops';
 import { kindTab, OPS } from '@/lib/opsWords';
 import { num, type Lang } from '@/lib/strings';
@@ -24,6 +27,8 @@ interface AdminOverview {
   overview: {
     customers: number; newCustomers30: number; suspended: number; payingCustomers: number;
     freePlans?: number; trials: number; pastDue: number; teams: number;
+    /** Labib's own people: in none of the customer figures */
+    staffAccounts?: number;
     /** null: this role doesn't see the money */
     monthlyHalalas: number | null; monthlyNetHalalas: number | null; received30Halalas: number | null;
     computers: number; computersRunning: number;
@@ -32,32 +37,14 @@ interface AdminOverview {
   hostsReachable: number;
 }
 
-interface ServerItem {
-  name: string; url: string; state: 'active' | 'draining' | 'removed';
-  region: string; provider: string; computerDomain: string;
-  reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null;
-  memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number;
-  maxCpus?: number | null; maxMemoryMb?: number | null; maxDiskGb?: number | null; diskFreeMb?: number | null;
-  /** its computers' copies off the server, where a store for them is set up */
-  offsite?: { of: number; good: number; oldest: number | null };
-  createdAt?: number; createdBy?: string;
-}
-
-/** the sections, in the groups they are listed in: a kind of record (lib/opsWords.ts) or a part of its own, and what a role needs to see it */
-const GROUPS = [
-  ['main', ['overview', 'customers', 'teams']],
-  ['support', ['ticket', 'profile', 'reply', 'article']],
-  ['sales', ['lead', 'contract', 'code']],
-  ['finance', ['payments', 'invoice', 'dispute', 'cost', 'reports']],
-  ['tech', ['servers', 'incident', 'models']],
-  ['legal', ['privacy', 'authority', 'breach', 'policy']],
-  ['team', ['notice', 'staff', 'audit']],
-] as const;
-type Tab = (typeof GROUPS)[number][1][number];
+/** what a role needs to see a section that isn't a kind of record */
 const NEEDS: Partial<Record<Tab, string>> = { overview: 'view', customers: 'view', teams: 'view', servers: 'view', models: 'view', payments: 'money', reports: 'money', staff: 'staff', audit: 'audit' };
 /** what a server from before there were roles let its two do */
-const oldMe = (s: AdminSession): PanelMe => ({ email: s.email, role: s.role, can: ['view', 'money', 'audit', ...(s.role === 'owner' ? ['suspend', 'servers', 'free', 'models', 'delete'] : [])], reads: [], writes: [], kinds: {} });
+const oldMe = (s: AdminSession): PanelMe => ({ email: s.email, role: s.role, can: ['view', 'money', 'audit', ...(s.role === 'owner' ? ['suspend', 'servers', 'hosts', 'free', 'models', 'delete'] : [])], reads: [], writes: [], kinds: {} });
 const customerPath = (id: string): string => `/v1/admin/customers/${encodeURIComponent(id)}`;
+const teamPath = (id: string): string => `/v1/admin/teams/${encodeURIComponent(id)}`;
+/** this page's address at a place */
+const addressOf = (p: Place): string => `${window.location.pathname}${window.location.search}${writePlace(p)}`;
 
 /**
  * The operators' panel (`/admin/`, `/en/admin/`): Labib's only one. The server decides everything
@@ -78,56 +65,113 @@ export function AdminConsole({ lang }: { lang: Lang }) {
   const [loginErr, setLoginErr] = useState('');
   /** the operator has no authenticator yet: the command that makes one */
   const [enrolFirst, setEnrolFirst] = useState('');
+  /** they were signed in and the session is over: the form says why */
+  const [ended, setEnded] = useState(false);
+  /** who was signed in here last: the same person carries on where they were */
+  const who = useRef('');
+
+  // where the page is (lib/adminPlace.ts); the ref is the same, for what runs outside a render
+  const [place, setPlace] = useState<Place>({ tab: 'overview' });
+  const at = useRef(place);
+  /** a new record with something in it already, for the section it was started from. `n` makes each one a new one */
+  const [start, setStart] = useState<{ n: number; tab: Tab; draft: FormState } | null>(null);
 
   // the sections and what is in them
-  const [tab, setTab] = useState<Tab>('overview');
   const [me, setMe] = useState<PanelMe | null>(null);
   const [sum, setSum] = useState<OpsSummary | null>(null);
-  const [staff, setStaff] = useState<string[]>([]);
-  /** what a section opens on: a record, or a new one with something in it already. `n` makes each opening a new one */
-  const [start, setStart] = useState<{ n: number; id?: string; draft?: FormState } | null>(null);
-  const [refunding, setRefunding] = useState<PaymentRow | null>(null);
+  const [staff, setStaff] = useState<Desk['staff']>([]);
   const [ov, setOv] = useState<AdminOverview | null>(null);
   const [servers, setServers] = useState<ServerItem[]>([]);
-  const [customers, setCustomers] = useState<{ rows: CustomerRow[]; more: boolean }>({ rows: [], more: false });
-  const [searchQ, setSearchQ] = useState('');
-  /** what the list shown was searched for: read again with it */
-  const shownQ = useRef('');
+  /** what is in the customers' search box, and what was searched for */
+  const [typed, setTyped] = useState('');
+  const [q, setQ] = useState('');
+  /** goes up with every reading: what reads for itself reads again */
+  const [version, setVersion] = useState(0);
   const [customer, setCustomer] = useState<CustomerDetail | null>(null);
-  const [resetUrl, setResetUrl] = useState<string | null>(null);
+  const [resetUrl, setResetUrl] = useState<{ id: string; url: string } | null>(null);
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [team, setTeam] = useState<TeamDetail | null>(null);
   const [payments, setPayments] = useState<{ rows: PaymentRow[]; next: number | null }>({ rows: [], next: null });
+  /** the payment last opened, so it stays open when the list is read again without it */
+  const [acting, setActing] = useState<PaymentRow | null>(null);
   const [audit, setAudit] = useState<AuditRow[]>([]);
-
-  // adding a server
-  const [addMode, setAddMode] = useState<'direct' | 'enrol'>('direct');
-  const [srvName, setSrvName] = useState('host2');
-  const [srvUrl, setSrvUrl] = useState('https://host2.labib.bot');
-  const [srvToken, setSrvToken] = useState('');
-  const [srvDomain, setSrvDomain] = useState('host2.c.labib.bot');
-  const [srvRegion, setSrvRegion] = useState('riyadh-1');
-  const [srvProvider, setSrvProvider] = useState('hostinger');
-  const [skipProbe, setSkipProbe] = useState(false);
-  const [enrolCmd, setEnrolCmd] = useState<{ command: string; expiresAt: number; hostName: string } | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
+
+  /** go to a place: the address follows, so a refresh and the back button come here again */
+  const goTo = useCallback((to: Place, how: 'push' | 'replace' = 'push') => {
+    const moved = writePlace(to) !== writePlace(at.current);
+    window.history[how === 'push' && moved ? 'pushState' : 'replaceState'](null, '', addressOf(to));
+    at.current = to;
+    setPlace(to);
+    setBanner(null);
+  }, []);
+  /** the same, by a press: `draft` starts a new record there */
+  const show = (to: Place, draft?: FormState) => { setStart(draft ? { n: Date.now(), tab: to.tab, draft } : null); goTo(to); };
+
+  // what the address says: when the page opens, and when the back or forward button is pressed
+  useEffect(() => {
+    const read = () => {
+      // the skip link's `#main` isn't a place: the address goes back to where the page is
+      if (window.location.hash === '#main') { window.history.replaceState(null, '', addressOf(at.current)); return; }
+      const to = readPlace(window.location.hash);
+      if (writePlace(to) === writePlace(at.current)) return;
+      at.current = to;
+      setPlace(to);
+      setStart(null);
+      setBanner(null);
+    };
+    read();
+    window.addEventListener('popstate', read);
+    window.addEventListener('hashchange', read);
+    return () => { window.removeEventListener('popstate', read); window.removeEventListener('hashchange', read); };
+  }, []);
+
+  /** what was read is gone with the session; the place and what was typed stay */
+  const clearData = useCallback(() => {
+    setMe(null);
+    setSum(null);
+    setStaff([]);
+    setOv(null);
+    setServers([]);
+    setCustomer(null);
+    setResetUrl(null);
+    setTeams([]);
+    setTeam(null);
+    setPayments({ rows: [], next: null });
+    setActing(null);
+    setAudit([]);
+  }, []);
+  /** another person at this computer, or nobody: nothing the last one typed or opened stays */
+  const forgetWork = () => {
+    clearDrafts();
+    setStart(null);
+    setTyped('');
+    setQ('');
+    goTo({ tab: 'overview' }, 'replace');
+  };
+
+  const fail = useCallback((e: unknown) => {
+    // an ended session is said by the sign-in form
+    if (!sessionEnded(e)) setBanner({ ok: false, text: adminErrorText(e, lang) });
+  }, [lang]);
 
   const callAdmin = useCallback(async <T,>(s: AdminSession, path: string, body?: unknown, method?: string): Promise<T> => {
     try {
       return await apiFetch<T>(path, { token: s.token, panelToken: s.panelToken, body, method });
     } catch (e) {
-      if (e instanceof ApiClientError && e.status === 401) {
+      if (sessionEnded(e)) {
         saveAdminSession(null);
         setSession(null);
-        setCustomer(null);
-        setTeam(null);
+        clearData();
+        setEmail(s.email);
+        setEnded(true);
+        setBanner(null);
       }
       throw e;
     }
-  }, []);
+  }, [clearData]);
 
   const callMoves = useCallback(async <T,>(path: string, body?: unknown, method?: string): Promise<T> => {
     if (!session) throw new Error('signed out');
@@ -136,38 +180,38 @@ export function AdminConsole({ lang }: { lang: Lang }) {
 
   const loadAll = useCallback(async (s: AdminSession) => {
     setBusy(true);
+    setVersion((v) => v + 1);
     try {
       const m = await callAdmin<PanelMe>(s, '/v1/admin/me').then((x) => (Array.isArray(x.can) ? x : oldMe(s)));
       setMe(m);
-      const [o, srv, cust, tm, pay, aud, ops, people] = await Promise.all([
+      const [o, srv, tm, pay, aud, ops, people] = await Promise.all([
         callAdmin<AdminOverview>(s, '/v1/admin/overview'),
         callAdmin<{ items: ServerItem[] }>(s, '/v1/admin/servers'),
-        callAdmin<{ rows: CustomerRow[]; more?: boolean }>(s, `/v1/admin/customers${shownQ.current ? `?q=${encodeURIComponent(shownQ.current)}` : ''}`),
         callAdmin<{ items: TeamRow[] }>(s, '/v1/admin/teams'),
         m.can.includes('money') ? callAdmin<{ rows: PaymentRow[]; next?: number | null }>(s, '/v1/admin/payments') : { rows: [], next: null },
         m.can.includes('audit') ? callAdmin<{ items: AuditRow[] }>(s, '/v1/admin/audit') : { items: [] },
         m.reads.length ? callAdmin<OpsSummary>(s, '/v1/admin/ops') : null,
-        m.reads.length ? callAdmin<{ items: { email: string }[] }>(s, '/v1/admin/staff') : { items: [] },
+        m.reads.length ? callAdmin<{ items: Desk['staff'] }>(s, '/v1/admin/staff') : { items: [] },
       ]);
       setSum(ops);
-      setStaff(people.items.map((x) => x.email));
+      setStaff(people.items.map((x) => ({ email: x.email, writes: x.writes ?? [] })));
       setOv(o);
       setServers(srv.items);
-      setCustomers({ rows: cust.rows, more: !!cust.more });
       setTeams(tm.items);
       setPayments({ rows: pay.rows, next: pay.next ?? null });
       setAudit(aud.items);
     } catch (e) {
-      setBanner({ ok: false, text: adminErrorText(e, lang) });
+      fail(e);
     } finally {
       setBusy(false);
       setBooting(false);
     }
-  }, [callAdmin, lang]);
+  }, [callAdmin, fail]);
 
   useEffect(() => {
     const saved = loadAdminSession();
     if (saved) {
+      who.current = saved.email;
       setSession(saved);
       void loadAll(saved);
     } else {
@@ -175,12 +219,35 @@ export function AdminConsole({ lang }: { lang: Lang }) {
     }
   }, [loadAll]);
 
+  const may = (what: string): boolean => !!me?.can.includes(what);
+  const seen = (x: Tab): boolean => (NEEDS[x] ? may(NEEDS[x]) : !!me?.reads.includes(x));
+  // an address to a section this role doesn't have opens the first page
+  const tab: Tab = me && !seen(place.tab) ? 'overview' : place.tab;
+  useEffect(() => { if (tab !== place.tab) goTo({ tab }, 'replace'); }, [tab, place.tab, goTo]);
+
+  // the customer or team the address names
+  const id = place.id;
+  useEffect(() => {
+    if (!session || !id || (tab !== 'customers' && tab !== 'teams')) return;
+    let left = false;
+    const read = tab === 'customers'
+      ? callAdmin<CustomerDetail>(session, customerPath(id)).then((d) => { if (!left) setCustomer(d); })
+      : callAdmin<TeamDetail>(session, teamPath(id)).then((d) => { if (!left) setTeam(d); });
+    read.catch((e: unknown) => {
+      if (left) return;
+      // nothing under that number: the list, and why
+      if (e instanceof ApiClientError && e.status === 404) goTo({ tab }, 'replace');
+      fail(e);
+    });
+    return () => { left = true; };
+  }, [session, tab, id, version, callAdmin, goTo, fail]);
+
   /** one thing asked of the server: while it runs the buttons wait, and what goes wrong is said at the top */
-  const run = async (fn: (s: AdminSession) => Promise<void>): Promise<void> => {
-    if (!session) return;
+  const run = async (fn: (s: AdminSession) => Promise<void>): Promise<boolean> => {
+    if (!session) return false;
     setBusy(true);
     setBanner(null);
-    try { await fn(session); } catch (e) { setBanner({ ok: false, text: adminErrorText(e, lang) }); } finally { setBusy(false); }
+    try { await fn(session); return true; } catch (e) { fail(e); return false; } finally { setBusy(false); }
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -200,8 +267,12 @@ export function AdminConsole({ lang }: { lang: Lang }) {
       }
       if (res.token && res.panelToken && res.operator) {
         const s: AdminSession = { token: res.token, panelToken: res.panelToken, email: res.operator.email, role: res.operator.role, totpEnrolled: res.operator.totpEnrolled };
+        if (who.current && who.current !== s.email) forgetWork();
+        who.current = s.email;
         saveAdminSession(s);
+        setBooting(true);
         setSession(s);
+        setEnded(false);
         setPassword('');
         setTotpCode('');
         setTotpStep(false);
@@ -220,122 +291,59 @@ export function AdminConsole({ lang }: { lang: Lang }) {
     if (session) await callAdmin(session, '/v1/admin/logout', {}, 'POST').catch(() => undefined);
     saveAdminSession(null);
     setSession(null);
-    setMe(null);
-    setSum(null);
-    setStaff([]);
-    setStart(null);
-    setRefunding(null);
-    setTab('overview');
-    setOv(null);
-    setServers([]);
-    setCustomers({ rows: [], more: false });
-    setCustomer(null);
-    setTeams([]);
-    setTeam(null);
-    setPayments({ rows: [], next: null });
-    setAudit([]);
-    setBanner(null);
+    clearData();
+    forgetWork();
+    who.current = '';
+    setEmail('');
+    setEnded(false);
   };
 
-  const goTo = (to: Tab, open?: { id?: string; draft?: FormState }) => { setTab(to); setCustomer(null); setTeam(null); setBanner(null); setRefunding(null); setStart(open ? { n: Date.now(), ...open } : null); };
-  const openRecord = (kind: string, id: string) => goTo(kind as Tab, { id });
+  const openCustomer = (customerId: string) => show({ tab: 'customers', id: customerId, show: at.current.show });
+  const openTeam = (teamId: string) => show({ tab: 'teams', id: teamId });
+  const openRecord = (kind: string, recordId: string) => show({ tab: kind as Tab, id: recordId });
+  /** from the first page's list of what waits: the one customer or record it is about, or its section */
+  const openPlace = (to: string, one?: string) => (one?.startsWith('acc_') ? openCustomer(one) : show(readPlace(`#${to}${one ? `/${one}` : ''}`)));
+  const openPayment = (p: PaymentRow, settle: boolean) => { setActing(p); show({ tab: 'payments', id: p.id, settle }); };
   /** the counts beside the sections and the first page, after a record changed */
   const recount = () => { if (session) void callAdmin<OpsSummary>(session, '/v1/admin/ops').then(setSum, () => undefined); };
-  const readCustomer = async (s: AdminSession, id: string) => { setCustomer(await callAdmin<CustomerDetail>(s, customerPath(id))); };
-  const openCustomer = (id: string) => void run(async (s) => { await readCustomer(s, id); setResetUrl(null); setTeam(null); setTab('customers'); });
-  const openTeam = (id: string) => void run(async (s) => { setTeam(await callAdmin<TeamDetail>(s, `/v1/admin/teams/${encodeURIComponent(id)}`)); setCustomer(null); setTab('teams'); });
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    void run(async (s) => {
-      const q = searchQ.trim();
-      const r = await callAdmin<{ rows: CustomerRow[]; more?: boolean }>(s, `/v1/admin/customers?q=${encodeURIComponent(q)}`);
-      shownQ.current = q;
-      setCustomers({ rows: r.rows, more: !!r.more });
-    });
-  };
   const olderPayments = () => void run(async (s) => {
     const r = await callAdmin<{ rows: PaymentRow[]; next?: number | null }>(s, `/v1/admin/payments?before=${payments.next}`);
     setPayments((p) => ({ rows: [...p.rows, ...r.rows], next: r.next ?? null }));
   });
-  const handleSignInLink = (id: string) => void run(async (s) => { setResetUrl((await callAdmin<{ url: string }>(s, `${customerPath(id)}/reset-link`, {})).url); });
-  const handleSuspend = (id: string, suspended: boolean, reason: string, confirm: string) => void run(async (s) => {
-    await callAdmin(s, `${customerPath(id)}/${suspended ? 'suspend' : 'unsuspend'}`, { reason, confirm });
-    await readCustomer(s, id);
+  const handleSignInLink = (customerId: string) => void run(async (s) => { setResetUrl({ id: customerId, url: (await callAdmin<{ url: string }>(s, `${customerPath(customerId)}/reset-link`, {})).url }); });
+  const handleSuspend = (customerId: string, suspended: boolean, reason: string, confirm: string) => run(async (s) => {
+    await callAdmin(s, `${customerPath(customerId)}/${suspended ? 'suspend' : 'unsuspend'}`, { reason, confirm });
     await loadAll(s);
     setBanner({ ok: true, text: c.saved });
   });
 
-  const handleHostNameChange = (val: string) => {
-    const clean = val.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
-    setSrvName(clean);
-    if (clean) {
-      setSrvUrl(`https://${clean}.labib.bot`);
-      setSrvDomain(`${clean}.c.labib.bot`);
-    }
-  };
-  const handleAddServer = (e: React.FormEvent) => {
-    e.preventDefault();
-    void run(async (s) => {
-      if (addMode === 'direct') {
-        const r = await callAdmin<{ host: ServerItem; probeError?: string }>(s, '/v1/admin/servers', {
-          name: srvName, url: srvUrl, token: srvToken, region: srvRegion, provider: srvProvider, computerDomain: srvDomain, skipProbe,
-        });
-        setSrvToken('');
-        await loadAll(s);
-        setBanner({ ok: true, text: `${fill(c.added, { name: r.host.name })}${r.probeError ? ` ${fill(c.addedNote, { why: r.probeError })}` : ''}` });
-      } else {
-        const r = await callAdmin<{ command: string; expiresAt: number; hostName: string }>(s, '/v1/admin/servers/enrol-token', {
-          name: srvName, region: srvRegion, provider: srvProvider, computerDomain: srvDomain,
-        });
-        setEnrolCmd(r);
-        setBanner({ ok: true, text: fill(c.enrolReady, { name: r.hostName }) });
-      }
-    });
-  };
-  const handleServerState = (name: string, state: 'active' | 'draining' | 'removed') => void run(async (s) => {
-    await callAdmin(s, `/v1/admin/servers/${encodeURIComponent(name)}/state`, { state });
-    await loadAll(s);
-    setBanner({ ok: true, text: fill(c.serverIs[state], { name }) });
-  });
-  const handleTestServer = (name: string) => void run(async (s) => {
-    const updated = await callAdmin<ServerItem>(s, `/v1/admin/servers/${encodeURIComponent(name)}/test`, {});
-    setServers((prev) => prev.map((x) => (x.name === name ? updated : x)));
-    setBanner({ ok: updated.reachable, text: fill(updated.reachable ? c.testOk : c.testBad, { name }) });
-  });
-
-  const copyText = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
-    } catch { /* it is on the page to copy by hand */ }
-  };
-  const copyBox = (key: string, text: string) => (
+  const copyBox = (text: string) => (
     <div style={{ marginTop: 10 }}>
-      <pre className="code-box">{text}</pre>
-      <button type="button" className="button button-outline button-sm" style={{ marginTop: 8 }} onClick={() => void copyText(key, text)}>{copiedKey === key ? c.copied : c.copy}</button>
+      <pre className="code-box" style={{ marginBlockEnd: 8 }}>{text}</pre>
+      <CopyButton lang={lang} text={text} />
     </div>
   );
 
-  const may = (what: string): boolean => !!me?.can.includes(what);
   const o = ov?.overview, w = OPS[lang];
   const own: Partial<Record<Tab, string>> = { models: c.tabModels, servers: c.tabServers, overview: c.tabOverview, customers: c.tabCustomers, teams: c.tabTeams, payments: c.tabPayments, audit: c.tabAudit, reports: w.reports, staff: w.staff };
   const tabName = (x: Tab): string => own[x] ?? kindTab(x, lang);
-  const seen = (x: Tab): boolean => (NEEDS[x] ? may(NEEDS[x]) : !!me?.reads.includes(x));
   // what is open is counted where somebody has to do something about it
   const count = (x: Tab): number => (['ticket', 'dispute', 'incident', 'privacy', 'authority', 'breach', 'lead'].includes(x) ? sum?.open[x] ?? 0 : 0);
   const groups = GROUPS.map(([g, tabs]) => [g, tabs.filter(seen)] as const).filter(([, tabs]) => tabs.length > 0);
   const desk: Desk = { lang, call: callMoves, kinds: me?.kinds ?? {}, writes: me?.writes ?? [], staff, openCustomer };
   const roleName = session ? w.roles[session.role] ?? session.role : '';
-  const field = (id: string, label: string, value: string, set: (v: string) => void, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <div className="field"><label htmlFor={id}>{label}</label><input id={id} dir="ltr" value={value} onChange={(e) => set(e.target.value)} {...more} /></div>
+  const paying = tab === 'payments' && id ? payments.rows.find((p) => p.id === id) ?? (acting?.id === id ? acting : undefined) : undefined;
+  const opening = start && start.tab === tab ? start : null;
+  const waiting = <div className="panel-card center"><p className="field-hint" role="status">{c.loading}</p></div>;
+  const field = (fieldId: string, label: string, value: string, set: (v: string) => void, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div className="field"><label htmlFor={fieldId}>{label}</label><input id={fieldId} dir="ltr" value={value} onChange={(e) => set(e.target.value)} {...more} /></div>
   );
 
   return (
     <>
-      <Header lang={lang} path="/admin/" />
-      <main id="main" className="portal-shell" data-look="auto">
+      <Header lang={lang} path="/admin/" keepPlace />
+      <main id="main" className="portal-shell admin-shell" data-look="auto">
         <div className="admin-banner">
           <div>
             <span className="admin-badge">{c.badge}</span>
@@ -362,8 +370,9 @@ export function AdminConsole({ lang }: { lang: Lang }) {
               <>
                 <h2 style={{ fontSize: 24, marginBottom: 6 }}>{c.loginTitle}</h2>
                 <p className="field-hint" style={{ marginBottom: 20 }}>{c.loginSub}</p>
+                {ended ? <div className="alert alert-warn" role="status">{c.endedSignIn}</div> : null}
                 {loginErr ? <div className="alert alert-err" role="alert">{loginErr}</div> : null}
-                {enrolFirst ? <div style={{ marginBottom: 20 }}><p style={{ fontSize: 14.5 }}>{c.enrolLead}</p>{copyBox('first', enrolFirst)}</div> : null}
+                {enrolFirst ? <div style={{ marginBottom: 20 }}><p style={{ fontSize: 14.5 }}>{c.enrolLead}</p>{copyBox(enrolFirst)}</div> : null}
                 <form onSubmit={(e) => void handleLogin(e)}>
                   {field('adm-email', c.email, email, setEmail, { type: 'email', required: true, autoComplete: 'username', maxLength: 254, disabled: totpStep })}
                   {field('adm-pw', c.password, password, setPassword, { type: 'password', required: true, autoComplete: 'current-password', disabled: totpStep })}
@@ -384,98 +393,30 @@ export function AdminConsole({ lang }: { lang: Lang }) {
               {groups.map(([g, tabs]) => (
                 <div key={g}>
                   <p className="admin-group">{w.groups[g]}</p>
-                  {tabs.map((x) => <button key={x} type="button" className="tab-btn" aria-current={tab === x ? 'page' : undefined} onClick={() => goTo(x)}>{tabName(x)}{count(x) ? <span className="count">{num(count(x))}</span> : null}</button>)}
+                  {tabs.map((x) => <button key={x} type="button" className="tab-btn" aria-current={tab === x ? 'page' : undefined} onClick={() => show({ tab: x })}>{tabName(x)}{count(x) ? <span className="count">{num(count(x))}</span> : null}</button>)}
                 </div>
               ))}
             </nav>
             {/* on a narrow screen the same list is one choice, not a page of buttons */}
-            <div className="field admin-pick"><select aria-label={c.sections} value={tab} onChange={(e) => goTo(e.target.value as Tab)}>{groups.map(([g, tabs]) => <optgroup key={g} label={w.groups[g]}>{tabs.map((x) => <option key={x} value={x}>{tabName(x)}{count(x) ? ` (${num(count(x))})` : ''}</option>)}</optgroup>)}</select></div>
+            <div className="field admin-pick"><select aria-label={c.sections} value={tab} onChange={(e) => show({ tab: e.target.value as Tab })}>{groups.map(([g, tabs]) => <optgroup key={g} label={w.groups[g]}>{tabs.map((x) => <option key={x} value={x}>{tabName(x)}{count(x) ? ` (${num(count(x))})` : ''}</option>)}</optgroup>)}</select></div>
             <div className="admin-main">
               {ov && o && tab === 'overview' ? (
                 <div className="kpi-grid">
                   <div className="kpi"><span className="kpi-label">{c.kpiServers}</span><div className="kpi-val"><bdi dir="ltr">{num(ov.hostsReachable)} / {num(ov.hostsCount)}</bdi></div></div>
                   <div className="kpi"><span className="kpi-label">{c.kpiComputers}</span><div className="kpi-val">{num(o.computers)}</div><div className="kpi-sub">{fill(c.runningNow, { n: num(o.computersRunning) })}</div></div>
-                  <div className="kpi"><span className="kpi-label">{c.kpiCustomers}</span><div className="kpi-val">{num(o.customers)}</div><div className="kpi-sub">{fill(c.payingNew, { paying: num(o.payingCustomers), new: num(o.newCustomers30) })}</div></div>
+                  <div className="kpi"><span className="kpi-label">{c.kpiCustomers}</span><div className="kpi-val">{num(o.customers)}</div><div className="kpi-sub">{fill(c.payingNew, { paying: num(o.payingCustomers), new: num(o.newCustomers30) })}</div>{o.staffAccounts ? <div className="kpi-sub">{fill(c.staffNotCounted, { n: num(o.staffAccounts) })}</div> : null}</div>
                   {o.monthlyHalalas !== null ? <div className="kpi"><span className="kpi-label">{c.kpiMonthly}</span><div className="kpi-val">{fmtSar(o.monthlyHalalas, lang)}</div><div className="kpi-sub">{c.vatIn}</div></div> : null}
                 </div>
               ) : null}
-              {tab === 'overview' && sum ? <Today lang={lang} sum={sum} openRecord={openRecord} /> : null}
+              {tab === 'overview' && sum ? <Today lang={lang} sum={sum} openRecord={openRecord} openPlace={openPlace} /> : null}
 
               {tab === 'servers' ? (
-                <div>
-                  {servers.length === 0 ? <p className="panel-card field-hint">{c.noServers}</p> : null}
-                  <div className="server-grid" style={{ marginBottom: 20 }}>
-                    {servers.map((s) => (
-                      <div key={s.name} className="server-card">
-                        <div className="server-card-top">
-                          <div style={{ minWidth: 0 }}>
-                            <h3 className="mono" style={{ fontSize: 19 }}>{s.name}</h3>
-                            <div className="field-hint mono" style={{ overflowWrap: 'anywhere' }}>{s.url}</div>
-                          </div>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                            <span className={s.reachable ? 'pill pill-ok' : 'pill pill-danger'}>{s.reachable ? c.reachable : c.unreachable}</span>
-                            <span className={s.state === 'active' ? 'pill pill-ok' : 'pill pill-warn'}>{s.state === 'active' ? c.active : c.draining}</span>
-                          </div>
-                        </div>
-                        <div className="spec-list" style={{ marginBlock: 4 }}>
-                          <div className="spec-item"><small>{c.capacity}</small><strong><bdi dir="ltr">{s.computers ?? '?'} / {s.maxComputers ?? '?'}</bdi></strong></div>
-                          <div className="spec-item"><small>{c.freeMemory}</small><strong dir="ltr">{s.memAvailableMb !== null ? `${(s.memAvailableMb / 1024).toFixed(1)} GB` : '—'}</strong></div>
-                          <div className="spec-item"><small>{c.freeDisk}</small><strong dir="ltr">{s.diskFreeMb != null ? `${Math.floor(s.diskFreeMb / 1024)} GB` : '—'}</strong></div>
-                          <div className="spec-item"><small>{c.placed}</small><strong>{num(s.placed)}</strong>{s.running !== null ? <small>{fill(c.running, { n: num(s.running) })}</small> : null}</div>
-                          {s.offsite ? <div className="spec-item"><small>{c.offsite}</small><strong><bdi dir="ltr">{s.offsite.good} / {s.offsite.of}</bdi></strong>{s.offsite.oldest !== null ? <small>{fill(c.offsiteOldest, { date: fmtDateTime(s.offsite.oldest, lang) })}</small> : null}</div> : null}
-                          <div className="spec-item"><small>{c.region}</small><strong><bdi>{s.region} · {s.provider}</bdi></strong></div>
-                        </div>
-                        <div className="field-hint">
-                          {c.domain}: <bdi className="mono">*.{s.computerDomain}</bdi> · {c.image}: <bdi className="mono">{s.image ?? '—'}</bdi>
-                          {s.imagePresent === false ? <> <span className="pill pill-danger">{c.imageMissing}</span></> : null}
-                        </div>
-                        <div className="server-actions">
-                          <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => handleTestServer(s.name)}>{c.testBtn}</button>
-                          {may('servers') ? (
-                            <>
-                              <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => handleServerState(s.name, s.state === 'active' ? 'draining' : 'active')}>{s.state === 'active' ? c.drainBtn : c.activateBtn}</button>
-                              {s.placed === 0 ? <button type="button" className="button button-danger button-sm" disabled={busy} onClick={() => handleServerState(s.name, 'removed')}>{c.removeBtn}</button> : null}
-                            </>
-                          ) : null}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
+                <Servers
+                  lang={lang} servers={servers} call={callMoves} canRun={may('servers')} canHost={may('hosts')}
+                  onChanged={() => loadAll(session)} onRead={(x) => setServers((all) => all.map((y) => (y.name === x.name ? x : y)))}
+                >
                   <MoveComputers lang={lang} call={callMoves} isOwner={may('servers')} />
-
-                  {may('servers') ? (
-                    <div className="panel-card">
-                      <div className="panel-card-head"><div><h2>{c.addServerTitle}</h2><p className="field-hint" style={{ marginTop: 4 }}>{c.addServerSub}</p></div></div>
-                      <div className="auth-tabs" role="group" aria-label={c.addServerTitle} style={{ maxWidth: 540 }}>
-                        {(['direct', 'enrol'] as const).map((k) => <button key={k} type="button" className="auth-tab" aria-selected={addMode === k} aria-pressed={addMode === k} onClick={() => setAddMode(k)}>{k === 'direct' ? c.modeDirect : c.modeEnrol}</button>)}
-                      </div>
-                      <form onSubmit={handleAddServer}>
-                        <div className="panel-grid-2">
-                          {field('srv-name', c.hostName, srvName, handleHostNameChange, { required: true, placeholder: 'host2' })}
-                          {field('srv-dom', c.computerDomain, srvDomain, setSrvDomain, { required: true, placeholder: 'host2.c.labib.bot' })}
-                          {field('srv-region', c.region, srvRegion, setSrvRegion, { placeholder: 'riyadh-1' })}
-                          {field('srv-prov', c.provider, srvProvider, setSrvProvider, { placeholder: 'hostinger' })}
-                          {addMode === 'direct' ? field('srv-url', c.hostUrl, srvUrl, setSrvUrl, { type: 'url', required: true, placeholder: 'https://host2.labib.bot' }) : null}
-                          {addMode === 'direct' ? field('srv-tok', c.hostToken, srvToken, setSrvToken, { type: 'password', autoComplete: 'off', required: true, minLength: 32 }) : null}
-                        </div>
-                        {addMode === 'direct' ? <label className="check"><input type="checkbox" checked={skipProbe} onChange={(e) => setSkipProbe(e.target.checked)} />{c.skipProbe}</label> : null}
-                        <div className="alert alert-warn" style={{ marginBottom: 16 }}>
-                          <strong>{c.dnsTitle}</strong>
-                          <div className="mono" dir="ltr" style={{ marginTop: 6, overflowWrap: 'anywhere' }}>A &nbsp;{srvName || 'host2'}.labib.bot &nbsp;→ &lt;VPS_IP&gt;<br />A &nbsp;*.{srvDomain || 'host2.c.labib.bot'} &nbsp;→ &lt;VPS_IP&gt;</div>
-                        </div>
-                        <button type="submit" className="button" style={{ whiteSpace: 'normal' }} disabled={busy}>{addMode === 'direct' ? c.addBtn : c.enrolBtn}</button>
-                      </form>
-                      {enrolCmd ? (
-                        <div style={{ marginTop: 20 }}>
-                          <strong>{fill(c.enrolFor, { name: enrolCmd.hostName })}</strong>
-                          {copyBox('enrol', enrolCmd.command)}
-                          <p className="field-hint" style={{ marginTop: 6 }}>{fill(c.enrolUntil, { date: fmtDateTime(enrolCmd.expiresAt, lang) })}</p>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
+                </Servers>
               ) : null}
 
               {tab === 'overview' && o ? (
@@ -490,54 +431,60 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                 </div>
               ) : null}
 
-              {tab === 'customers' && !customer ? (
-                <div>
-                  <div className="panel-card">
-                    <form onSubmit={handleSearch} role="search" className="search">
-                      <div className="field"><input aria-label={c.search} dir="auto" placeholder={c.search} value={searchQ} onChange={(e) => setSearchQ(e.target.value)} /></div>
-                      <button type="submit" className="button" disabled={busy}>{c.searchBtn}</button>
-                    </form>
-                    <CustomersTable lang={lang} rows={customers.rows} more={customers.more} searched={!!shownQ.current} open={openCustomer} />
-                  </div>
-                  {may('free') ? <div className="panel-card"><FreeComputer lang={lang} servers={servers} call={(path, body) => callAdmin(session, path, body)} onDone={() => loadAll(session)} /></div> : null}
-                </div>
-              ) : null}
-              {tab === 'customers' && customer ? (
-                <CustomerPage key={`${customer.line.id} ${customer.line.suspended}`} lang={lang} d={customer} busy={busy} onBack={() => goTo('customers')} openTeam={openTeam} onSuspend={(to, why, typed) => handleSuspend(customer.line.id, to, why, typed)}>
-                  {me?.reads.length && !customer.line.deleted ? (
-                    <CustomerDesk
-                      desk={desk} person={{ id: customer.line.id, email: customer.line.email, pays: !!customer.line.plan && !customer.line.plan.free }} canCompensate={may('compensate')} canEmail={may('email') && !customer.isOperator}
-                      openRecord={openRecord} newRecord={(kind, draft) => goTo(kind as Tab, { draft })} onChanged={() => void readCustomer(session, customer.line.id).catch(() => undefined)}
+              {tab === 'customers' ? (
+                <>
+                  {/* kept while one customer is read, so coming back finds the list as it was */}
+                  <div hidden={!!id}>
+                    <Customers
+                      lang={lang} call={callMoves} q={q} typed={typed} show={place.show ?? 'all'} version={version}
+                      onTyped={setTyped} onSearch={setQ} onShow={(s) => show({ tab: 'customers', show: s })} open={openCustomer}
                     />
-                  ) : null}
-                  {may('free') && !customer.line.deleted ? (
-                    <section className="part-box">
-                      <FreeComputer
-                        key={customer.line.id} lang={lang} servers={servers}
-                        person={{ id: customer.line.id, email: customer.line.email, plan: customer.line.plan, computer: customer.computer }}
-                        call={(path, body) => callAdmin(session, path, body)}
-                        onDone={async (id) => { await readCustomer(session, id); await loadAll(session); }}
-                      />
-                      <div style={{ marginTop: 18 }}>
-                        <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => handleSignInLink(customer.line.id)}>{c.signInLink}</button>
-                        {resetUrl ? copyBox('link', resetUrl) : null}
-                      </div>
-                    </section>
-                  ) : null}
-                </CustomerPage>
+                    {may('free') ? <div className="panel-card"><FreeComputer lang={lang} servers={servers} call={(path, body) => callAdmin(session, path, body)} onDone={() => loadAll(session)} /></div> : null}
+                  </div>
+                  {!id ? null : customer?.line.id !== id ? waiting : (
+                    <CustomerPage key={`${id} ${customer.line.suspended}`} lang={lang} d={customer} busy={busy} onBack={() => show({ tab: 'customers', show: place.show })} openTeam={openTeam} onSuspend={(to, why, confirm) => handleSuspend(id, to, why, confirm)}>
+                      {me?.reads.length && !customer.line.deleted ? (
+                        <CustomerDesk
+                          desk={desk} person={customer} canCompensate={may('compensate')} canEmail={may('email') && !customer.isOperator} canDelete={!!customer.canDelete}
+                          openRecord={openRecord} newRecord={(kind, draft) => show({ tab: kind as Tab }, draft)} onChanged={() => setVersion((v) => v + 1)}
+                        />
+                      ) : null}
+                      {may('free') && !customer.line.deleted ? (
+                        <section className="part-box">
+                          <FreeComputer
+                            key={id} lang={lang} servers={servers}
+                            person={{ id, email: customer.line.email, plan: customer.line.plan, computer: customer.computer }}
+                            call={(path, body) => callAdmin(session, path, body)}
+                            onDone={() => loadAll(session)}
+                          />
+                          <div style={{ marginTop: 18 }}>
+                            <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => handleSignInLink(id)}>{c.signInLink}</button>
+                            {resetUrl?.id === id ? copyBox(resetUrl.url) : null}
+                          </div>
+                        </section>
+                      ) : null}
+                    </CustomerPage>
+                  )}
+                </>
               ) : null}
 
-              {tab === 'teams' && !team ? <div className="panel-card"><div className="panel-card-head"><h2>{c.tabTeams}</h2></div><TeamsTable lang={lang} rows={teams} open={openTeam} /></div> : null}
-              {tab === 'teams' && team ? <TeamPage key={team.team.id} lang={lang} d={team} onBack={() => goTo('teams')} openCustomer={openCustomer}>{may('teams') ? <TeamAdmin lang={lang} call={callMoves} d={team} onChanged={() => openTeam(team.team.id)} /> : null}</TeamPage> : null}
+              {tab === 'teams' && !id ? <div className="panel-card"><div className="panel-card-head"><h2>{c.tabTeams}</h2></div><TeamsTable lang={lang} rows={teams} open={openTeam} /></div> : null}
+              {tab === 'teams' && id ? (team?.team.id !== id ? waiting : <TeamPage key={id} lang={lang} d={team} onBack={() => show({ tab: 'teams' })} openCustomer={openCustomer}>{may('teams') ? <TeamAdmin lang={lang} call={callMoves} d={team} onChanged={() => setVersion((v) => v + 1)} /> : null}</TeamPage>) : null}
 
-              {tab === 'payments' && !refunding ? <Suspects lang={lang} call={callMoves} openCustomer={openCustomer} /> : null}
-              {tab === 'payments' && refunding ? <RefundPage key={refunding.id} lang={lang} call={callMoves} p={refunding} onBack={() => setRefunding(null)} onChanged={() => void loadAll(session)} /> : null}
-              {tab === 'payments' && !refunding ? (
-                <div className="panel-card">
-                  <div className="panel-card-head"><div><h2>{c.tabPayments}</h2><p className="field-hint" style={{ marginTop: 4 }}>{c.refundNote}</p></div></div>
-                  <PaymentsTable lang={lang} rows={payments.rows} open={openCustomer} refund={may('refund') ? setRefunding : undefined} />
-                  {payments.next ? <button type="button" className="button button-outline button-sm" style={{ marginTop: 14 }} disabled={busy} onClick={olderPayments}>{c.older}</button> : null}
-                </div>
+              {tab === 'payments' && paying ? (
+                place.settle
+                  ? <SettlePayment key={paying.id} lang={lang} call={callMoves} p={paying} onBack={() => show({ tab: 'payments' })} onChanged={() => void loadAll(session)} />
+                  : <RefundPage key={paying.id} lang={lang} call={callMoves} p={paying} onBack={() => show({ tab: 'payments' })} onChanged={() => void loadAll(session)} />
+              ) : null}
+              {tab === 'payments' && !paying ? (
+                <>
+                  <Suspects lang={lang} call={callMoves} openCustomer={openCustomer} />
+                  <div className="panel-card">
+                    <div className="panel-card-head"><div><h2>{c.tabPayments}</h2><p className="field-hint" style={{ marginTop: 4 }}>{c.refundNote}</p></div></div>
+                    <PaymentsTable lang={lang} rows={payments.rows} open={openCustomer} refund={may('refund') ? (p) => openPayment(p, false) : undefined} settle={may('refund') ? (p) => openPayment(p, true) : undefined} />
+                    {payments.next ? <button type="button" className="button button-outline button-sm" style={{ marginTop: 14 }} disabled={busy} onClick={olderPayments}>{c.older}</button> : null}
+                  </div>
+                </>
               ) : null}
 
               {tab === 'models' ? <FreeModels lang={lang} call={callMoves} isOwner={may('models')} onSaved={() => void loadAll(session)} /> : null}
@@ -545,8 +492,11 @@ export function AdminConsole({ lang }: { lang: Lang }) {
               {tab === 'reports' ? <Reports lang={lang} call={callMoves} openCustomer={openCustomer} openTeam={openTeam} /> : null}
               {tab === 'staff' ? <Staff lang={lang} call={callMoves} /> : null}
               {me?.reads.includes(tab) ? (
-                <RecordsSection key={`${tab} ${start?.n ?? 0}`} desk={desk} kind={tab} start={start} onChanged={recount}>
-                  {tab === 'invoice' ? <MissingInvoices lang={lang} call={callMoves} canWrite={me.writes.includes('invoice')} write={(draft) => goTo('invoice', { draft })} openCustomer={openCustomer} /> : null}
+                <RecordsSection
+                  key={`${tab} ${opening?.n ?? 0}`} desk={desk} kind={tab} start={opening} at={id ?? null}
+                  onAt={(recordId) => goTo({ tab, ...(recordId ? { id: recordId } : {}) })} onChanged={recount}
+                >
+                  {tab === 'invoice' ? <MissingInvoices lang={lang} call={callMoves} canWrite={me.writes.includes('invoice')} write={(draft) => show({ tab: 'invoice' }, draft)} openCustomer={openCustomer} /> : null}
                 </RecordsSection>
               ) : null}
               <p className="field-hint">{c.privacy}</p>

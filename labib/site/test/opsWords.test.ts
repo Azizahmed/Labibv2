@@ -3,8 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { bodyOf, dayInput, dayMs, formOf, type KindDef, type RecordLine } from '../lib/ops';
-import { AMOUNT_WORDS, DUE_WORDS, FIELD_WORDS, KIND_WORDS, OPS, OPTION_WORDS, READY_WORDS, STATUS_WORDS, TITLE_WORDS } from '../lib/opsWords';
+import { bodyOf, dayInput, dayMs, DELETE_WAIT_DAYS, formOf, neededNow, type KindDef, type RecordLine } from '../lib/ops';
+import { AMOUNT_WORDS, DUE_WORDS, FIELD_WORDS, KIND_WORDS, NOW_WORDS, nowText, OPS, OPTION_WORDS, READY_WORDS, STATUS_WORDS, TITLE_WORDS } from '../lib/opsWords';
 
 // (by its address, so this site's own typecheck doesn't read the server's packages)
 const { KINDS } = (await import(/* @vite-ignore */ new URL('../../server/src/ops/kinds.ts', import.meta.url).href)) as { KINDS: Record<string, KindDef> };
@@ -25,10 +25,35 @@ test('both languages say the same things, with no tanween marks, dashes or excla
   assert.deepEqual(all(OPS.ar).map(([k]) => k).sort(), all(OPS.en).map(([k]) => k).sort());
   const params = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(), en = new Map(all(OPS.en));
   for (const [k, s] of all(OPS.ar)) assert.deepEqual(params(s), params(en.get(k)!), k);
-  for (const [k, s] of all([OPS, KIND_WORDS, STATUS_WORDS, FIELD_WORDS, OPTION_WORDS, READY_WORDS, TITLE_WORDS, AMOUNT_WORDS, DUE_WORDS])) {
+  for (const [k, s] of all([OPS, KIND_WORDS, STATUS_WORDS, FIELD_WORDS, OPTION_WORDS, READY_WORDS, TITLE_WORDS, AMOUNT_WORDS, DUE_WORDS, NOW_WORDS])) {
     assert.doesNotMatch(s, /[\u064B-\u064D\u0660-\u0669—–!]|خطة|موبايل|حاسوب/, `${k}: ${s}`);
     if (/\.ar(\.|$)/.test(k)) assert.match(s, /[\u0600-\u06FF]|^\{from\}/, k);
   }
+});
+test('every line of the first page has words, counted as each language counts', () => {
+  const keys = /export type NowKey = ([^;]+);/.exec(readFileSync(new URL('../../server/src/ops/now.ts', import.meta.url), 'utf8'))![1]!;
+  assert.deepEqual(Object.keys(NOW_WORDS).sort(), [...keys.matchAll(/'(\w+)'/g)].map((m) => m[1]!).sort());
+  // 1, 2, 3 to 10, 11 to 99 and the hundreds each have their own form in Arabic: none falls back to another's
+  for (const [k, words] of Object.entries(NOW_WORDS)) {
+    if (k !== 'noServer') assert.deepEqual(Object.keys(words.ar).sort(), ['few', 'many', 'one', 'other', 'two'], k);
+    for (const n of [1, 2, 3, 11, 100]) for (const l of ['ar', 'en'] as const) assert.doesNotMatch(nowText(k, n, l), /\{|undefined/, `${k} ${n} ${l}`);
+  }
+  assert.deepEqual([1, 2, 3, 10, 11, 100].map((n) => nowText('ticket', n, 'ar')), ['شكوى واحدة تنتظر ردنا', 'شكويان تنتظران ردنا', '3 شكاوى تنتظر ردنا', '10 شكاوى تنتظر ردنا', '11 شكوى تنتظر ردنا', '100 شكوى تنتظر ردنا']);
+  assert.equal(nowText('incident', 12, 'ar'), '12 عطلا مفتوحا');
+  assert.equal(nowText('incident', 1, 'en'), '1 incident is open');
+  assert.equal(nowText('declines', 1700, 'en'), '1,700 customers’ cards keep being refused');
+});
+test('a form asks for what the server won’t take empty, and the deletion’s days are the server’s', () => {
+  assert.deepEqual(neededNow('invoice', 'issued'), ['amount', 'f.number']);
+  assert.deepEqual(neededNow('cost', 'active'), ['amount']);
+  for (const [kind, status] of [['invoice', 'needed'], ['invoice', 'cancelled'], ['cost', 'ended'], ['dispute', 'open']]) assert.deepEqual(neededNow(kind!, status!), []);
+  // each is a box the kind has, under the form's own name
+  for (const [kind, status] of [['invoice', 'issued'], ['cost', 'active']]) {
+    const s = formOf(KINDS[kind!]!);
+    for (const k of neededNow(kind!, status!)) assert.ok(k in s, `${kind} has no ${k}`);
+  }
+  const days = /DELETE_WAIT_DAYS = (\d+);/.exec(readFileSync(new URL('../../server/src/services/deletion.ts', import.meta.url), 'utf8'))![1];
+  assert.equal(DELETE_WAIT_DAYS, Number(days));
 });
 test('a form sends back what it was given, and only the day that was changed', () => {
   const def = KINDS.breach!, due = Date.parse('2027-01-03T09:30:00Z');
