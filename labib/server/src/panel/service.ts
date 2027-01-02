@@ -26,7 +26,7 @@ import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpStep } from './t
  * `compensate` (days given for nothing) and `teams` (who runs a team) are the owner's. The records the panel keeps have
  * their own rules (src/ops/kinds.ts).
  */
-export type PanelAction = 'view' | 'money' | 'audit' | 'suspend' | 'servers' | 'free' | 'models' | 'delete' | 'refund' | 'email' | 'staff' | 'compensate' | 'teams';
+export type PanelAction = 'view' | 'money' | 'audit' | 'suspend' | 'servers' | /** add a server, or take one away for good */ 'hosts' | 'free' | 'models' | 'delete' | 'refund' | 'email' | 'staff' | 'compensate' | 'teams';
 
 /** why a free plan can't be given as asked: the website says each in the operator's language by `code`, `message` is the plain English */
 export type FreeRefusalCode = 'readOnly' | 'noCustomer' | 'closed' | 'unverified' | 'suspended' | 'badPlan' | 'badDate' | 'paysAlready' | 'settingUp' | 'setupFailed' | 'elsewhere' | 'pickServer' | 'noServer' | 'serverDraining' | 'serverDown' | 'serverNoImage' | 'serverFull' | 'tooBig' | 'notFree';
@@ -79,6 +79,23 @@ const REFUSALS = {
   noticeEarly: 'A price change needs a start date at least 30 days from today.',
   noticeNobody: 'Nobody matches who this notice is for.',
   codeTaken: 'Another code has that name.',
+  hostOwner: 'Only an owner adds or removes a server.',
+  hostName: 'A server’s name is 1 to 30 small letters, digits or hyphens, like host2.',
+  hostHttps: 'The server’s address must start with https://',
+  hostToken: 'The server’s token is 32 characters or more.',
+  hostTwice: 'A server has that name already.',
+  hostNone: 'There is no such server.',
+  hostSilent: 'The server doesn’t answer, so it can’t take new computers. Check its address, token and HTTPS certificate.',
+  hostBusy: 'There are computers on this server. Move them to another one first.',
+  hostMoving: 'Computers are being moved from or to this server. Wait until that ends.',
+  hostCopies: 'This server still keeps old copies of moved computers. Delete them under Moves, or wait until their day.',
+  hostLast: 'This is the last server that takes new computers. Add another before you remove it.',
+  refundOnce: 'The payment service allows one refund per payment. Confirm that you know the rest can’t go back after it.',
+  nothingToSettle: 'Nothing about this payment is waiting to be done.',
+  invoiceNumber: 'An issued invoice needs its number and its amount.',
+  invoiceTwice: 'Another record has that invoice number.',
+  costAmount: 'Write what it costs.',
+  assigneeCannot: 'That person’s role can’t work on this section. Pick someone else.',
 } as const;
 export type RefusalKey = keyof typeof REFUSALS;
 export class PanelRefusal extends Error {
@@ -87,7 +104,7 @@ export class PanelRefusal extends Error {
 /** the panel's page on the website (WEB_URL), in one language */
 export const adminPage = (webUrl: string, lang: 'ar' | 'en'): string => `${webUrl}${lang === 'ar' ? '' : '/en'}/admin/`;
 const CAN: Record<PanelRole, readonly PanelAction[]> = {
-  owner: ['view', 'money', 'audit', 'suspend', 'servers', 'free', 'models', 'delete', 'refund', 'email', 'staff', 'compensate', 'teams'],
+  owner: ['view', 'money', 'audit', 'suspend', 'servers', 'hosts', 'free', 'models', 'delete', 'refund', 'email', 'staff', 'compensate', 'teams'],
   viewer: ['view', 'money', 'audit'], support: ['view'], finance: ['view', 'money'], tech: ['view', 'servers'],
 };
 export const allowed = (role: PanelRole): readonly PanelAction[] => CAN[role];
