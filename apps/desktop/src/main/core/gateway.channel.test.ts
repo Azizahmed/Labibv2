@@ -232,7 +232,10 @@ class FakeChannelSocket extends EventEmitter {
   readyState: number = WebSocket.OPEN;
   bufferedAmount = 0;
   readonly sent: Uint8Array[] = [];
+  /** LABIB: how many messages had gone out at each ping */
+  readonly pings: number[] = [];
   send(msg: Uint8Array): void { this.sent.push(new Uint8Array(msg)); }
+  ping(): void { this.pings.push(this.sent.length); }
   close(): void { if (this.readyState === WebSocket.CLOSED) return; this.readyState = WebSocket.CLOSED; this.emit('close'); }
 }
 
@@ -293,6 +296,62 @@ const heardOnline = (phone: LinkPhone, id: number) => phone.next((m) => {
   if (m.kind !== Msg.WS_TEXT || m.id !== id) return false;
   const text = bytesText(m.payload);
   return text.includes('"event":"device.updated"') && text.includes('"online":true');
+});
+
+/** LABIB: a big account's first message takes minutes on a slow link: neither side may take the other for dead meanwhile */
+describe('a big account on a slow link', () => {
+  it('its first message goes in small pieces with pings between them, so each side sees the other is there', async () => {
+    const core = makeCore();
+    await core.start();
+    const { token, deviceId } = await deviceToken(core);
+    for (let i = 0; i < 10; i++) core.services.bots.create({ name: `Agent ${i}`, providerId: 'claude-code', role: 'x'.repeat(40), instructions: 'word '.repeat(20_000) });
+    const sock = new FakeChannelSocket();
+    const phone = await channelPhone(core, sock);
+    const hello = await phone.signIn(1, token, deviceId);
+    expect(hello.includes('"ok":true')).toBe(true);
+    const bytes = sock.sent.reduce((n, m) => n + m.length, 0);
+    expect(bytes).toBeGreaterThan(900_000);
+    // a phone told of 32 KB at a time hears something every few seconds even at 100 kbit/s
+    expect(Math.max(...sock.sent.map((m) => m.length))).toBeLessThanOrEqual(32 * 1024 + 64);
+    // and is asked at least every 96 KB (64, and the piece that passes it)
+    expect(sock.pings.length).toBeGreaterThanOrEqual(Math.floor(bytes / (96 * 1024)));
+    let asked = 0;
+    for (const at of [...sock.pings, sock.sent.length]) {
+      expect(sock.sent.slice(asked, at).reduce((n, m) => n + m.length, 0)).toBeLessThanOrEqual(97 * 1024);
+      asked = at;
+    }
+  });
+
+  it('small talk is not pinged after every message', async () => {
+    const core = makeCore();
+    await core.start();
+    const { token, deviceId } = await deviceToken(core);
+    const sock = new FakeChannelSocket();
+    const phone = await channelPhone(core, sock);
+    await phone.signIn(1, token, deviceId);
+    await heardOnline(phone, 1);
+    const before = sock.pings.length;
+    for (let i = 0; i < 20; i++) { ping(phone, 1, `p${i}`); await phone.nextRes(1, `p${i}`); }
+    expect(sock.pings.length - before).toBeLessThanOrEqual(1);
+  });
+
+  it('a phone whose bytes still come is kept though its pong is late; one that says nothing goes at the second beat, as before', async () => {
+    const core = makeCore();
+    await core.start();
+    const beat = async () => { (core.gateway as unknown as { ping(): void }).ping(); await sleep(50); };
+    // it answers no ping at all
+    const ws = new WebSocket(`ws://127.0.0.1:${core.gateway.port}/secure`, { autoPong: false });
+    ws.on('error', () => undefined);
+    await new Promise((r) => ws.once('open', r));
+    const raw = (ws as unknown as { _socket: { write(b: Uint8Array): void } })._socket;
+    await beat();
+    raw.write(Uint8Array.of(0x82)); // the first byte of a message whose rest is still on its way
+    await sleep(50);
+    await beat();
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+    await beat();
+    await until(() => ws.readyState === WebSocket.CLOSED);
+  });
 });
 
 describe('a phone that falls behind', () => {

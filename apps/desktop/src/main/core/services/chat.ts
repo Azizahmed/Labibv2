@@ -2423,7 +2423,8 @@ export class ChatService {
       let part = this.mergeTerminalOutput(msg.parts[idx], structuredClone(op.part));
       if (part.type === 'image' && part.data) part = this.externalizeImage({ mimeType: part.mimeType, data: part.data }, threadId, true).part; // LABIB: a photo it made, as it made it
       setPart(msg, idx, part);
-      this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part });
+      // LABIB: a copy, as everywhere else: text that goes on in this part would be in the event kept for a replay, and come twice
+      this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part: structuredClone(part) });
       // LABIB: a photo in the reply goes to the messenger the turn came from too, as a file it sends does
       const photo = part.type === 'image' && part.fileId ? this.ctx.s.files.getRecord(part.fileId) : undefined;
       if (photo) this.ctx.s.channels.fileSent(msg.id, this.ctx.s.files.toAttachment(photo));

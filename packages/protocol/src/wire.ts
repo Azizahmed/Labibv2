@@ -30,6 +30,7 @@ import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema, PcUseCheckSchema, PcUseStatusSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
 } from './carry';
+import { SnapshotPatchSchema } from './snapshotPatch'; // LABIB
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
 import { CloudVoiceFailure, CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
@@ -77,7 +78,18 @@ export const IMESSAGE_FEATURE = 'imessage';
  * `messageId`); an app offers Edit and Unsend on such a message only there (one from before would stop everything).
  */
 export const UNSEND_FEATURE = 'unsend';
-export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, UNSEND_FEATURE];
+/**
+ * LABIB: `computer-frames`: a device that names it gets a picture of the screen after each step of computer use
+ * (`computer.frame`), while `settings.computer.liveView` is on. No screen of ours draws them today, and each is a whole
+ * screenshot, so it isn't among `GATEWAY_FEATURES` (every client names all of those): one that draws them asks itself.
+ */
+export const COMPUTER_FRAMES_FEATURE = 'computer-frames';
+/**
+ * LABIB: `snapshot-patch`: a client that names it keeps the last snapshot and says which (`snapshotId`); one that comes
+ * back without a gap is sent what changed in it since (`snapshotPatch`) instead of all of it (snapshotPatch.ts).
+ */
+export const SNAPSHOT_PATCH_FEATURE = 'snapshot-patch';
+export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, UNSEND_FEATURE, SNAPSHOT_PATCH_FEATURE];
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -93,6 +105,8 @@ export const ConnectFrameSchema = z.object({
   lastSeq: z.number().optional(),
   /** resume: the `bootId` of the hello `lastSeq` counts from (a restarted server numbers its events from 0 again) */
   bootId: z.string().max(100).optional(),
+  /** LABIB: resume: the hello's `snapshotId` the client still has the snapshot of (`SNAPSHOT_PATCH_FEATURE`) */
+  snapshotId: z.string().max(100).optional(),
   /** what the client reads beyond its protocol (`GATEWAY_FEATURES`; absent from clients that predate it: none) */
   features: Features.optional(),
 });
@@ -145,7 +159,17 @@ export const HelloFrameSchema = z.object({
   gap: z.boolean().optional(),
   /** what the server reads beyond its protocol (`GATEWAY_FEATURES`; absent from servers that predate it: none) */
   features: Features.optional(),
-  snapshot: SnapshotSchema,
+  /** everything there is to show; absent only when `snapshotPatch` is there */
+  snapshot: SnapshotSchema.optional(),
+  /** LABIB: instead of `snapshot`, to a client that has the one it names: what is different in it now */
+  snapshotPatch: SnapshotPatchSchema.optional(),
+  /**
+   * LABIB: with `snapshotPatch`: the seq of the last missed event that follows (absent: none does). The snapshot is how
+   * things are after them, so the client takes them first, then it.
+   */
+  replayTo: z.number().optional(),
+  /** LABIB: what to call the snapshot this hello leaves the client with, when it comes back */
+  snapshotId: z.string().optional(),
 });
 export const HelloErrorFrameSchema = z.object({
   type: z.literal('hello'), ok: z.literal(false), error: z.string(), code: z.enum(['unauthorized', 'protocol_mismatch', 'revoked', 'bad_connect']),

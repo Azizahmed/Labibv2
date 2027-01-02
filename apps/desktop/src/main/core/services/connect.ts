@@ -86,6 +86,13 @@ const PING_TIMEOUT_MS = 45_000;
  * computer's socket still for a phone that is slow to take its data (its `stallMs`)
  */
 const PROBE_MS = 12_000;
+/**
+ * LABIB: a ping goes out after every this much sent, between the pieces of a long message. A ping waits behind all that
+ * was sent before it, so on a slow link one sent after a big account's hello is answered minutes later, and the other
+ * side was taken for dead while it was still downloading. Counting what was sent can't tell instead: the system takes
+ * megabytes at once. Small enough for a beat (30 s) to see an answer on any link that still works.
+ */
+const PING_EVERY_BYTES = 64 * 1024;
 /** how often the heartbeat looks; a look this much later than due means timers stood still (the computer slept) */
 const TICK_MS = 5_000;
 const SLEPT_MS = 30_000;
@@ -183,6 +190,8 @@ export class ConnectService {
   private lastRxAt = 0;
   /** the time in the last ping sent: each one's is later than the one before, so an echo says which ping it answers */
   private pingStamp = 0;
+  /** LABIB: bytes sent to the relay since the last ping */
+  private unpinged = 0;
   /** the ping whose echo a probe (`check`) waits for (0: none) */
   private probing = 0;
   /** this socket's relay echoes pings (one that never has isn't held to it) */
@@ -630,6 +639,7 @@ export class ConnectService {
     const now = Date.now();
     if (!this.awaiting) this.awaiting = now;
     this.pingStamp = Math.max(now, this.pingStamp + 1);
+    this.unpinged = 0; // LABIB
     this.sendFrame(encodeRelayFrame(RelayFrame.PING, 0, ackPayload(this.pingStamp)));
     return this.pingStamp;
   }
@@ -688,9 +698,16 @@ export class ConnectService {
       try { ws.close(1013, 'busy'); } catch { /* ignore */ }
       return;
     }
+    let unpinged = 0; // LABIB
     const stream: PhoneStream = new PhoneStream(this, this.ctx, {
       headroom: 0,
-      send: (msg) => { if (ws.readyState === WebSocket.OPEN) ws.send(msg); },
+      send: (msg) => {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        ws.send(msg);
+        // LABIB: the gateway hears the answers (`onSecureUpgrade`)
+        unpinged += msg.length;
+        if (unpinged >= PING_EVERY_BYTES) { unpinged = 0; ws.ping(); }
+      },
       bulk: new BulkLane(() => ws.bufferedAmount),
       backlog: () => ws.bufferedAmount,
       end: (tell) => {
@@ -711,7 +728,11 @@ export class ConnectService {
   /** Send one frame to the relay (dropped when the relay isn't there: the phones are closed then anyway). */
   sendFrame(frame: Uint8Array): void {
     const ws = this.sock;
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(frame);
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(frame);
+    // LABIB: the relay's echo says this computer's own slow uplink still moves (`startHeartbeat`)
+    this.unpinged += frame.length;
+    if (this.unpinged >= PING_EVERY_BYTES) this.ping();
   }
 
   /** A full pool: the stream `evictee` picks (one not signed in yet) goes, so a new one can come in. False when none may. */

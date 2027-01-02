@@ -18,6 +18,11 @@ export interface WebSocketLike {
   onclose: Handler;
   send(data: string): void;
   close(code?: number, reason?: string): void;
+  /**
+   * LABIB: when the computer was last heard from (0: not yet), where that can be known: a `RelaySocket` gets a long
+   * message in pieces. A platform's own WebSocket tells nothing of a message until it is whole, so it has none.
+   */
+  readonly heardAt?: number;
 }
 
 /** The socket to the relay itself (a WebSocket that carries binary). */
@@ -250,6 +255,8 @@ export class RelaySession {
   private readonly outbox = new InOrder(() => this.fail(new GatewayError('closed', `The connection ${this.words.via} broke`)));
   /** messages from the Mac so far (a request that times out with none since it went means the session is dead) */
   private seen = 0;
+  /** @internal LABIB: when the last of them came (0: none yet) */
+  _heardAt = 0;
   private nextId = 1;
   private requests = new Map<number, PendingRequest>();
   private sockets = new Map<number, RelaySocket>();
@@ -506,6 +513,7 @@ export class RelaySession {
         this.fail(new GatewayError('closed', `The connection ${this.words.via} broke`));
         return;
       }
+      this._heardAt = Date.now();
       this.dispatch(msg);
     });
   }
@@ -548,9 +556,17 @@ export class RelaySession {
     }
     const ms = this.opts.openTimeoutMs ?? OPEN_TIMEOUT_MS;
     // the Mac opens its gateway socket at once: no answer means this session is dead (a half-open relay socket)
-    if (ms > 0) sock._openTimer = setTimeout(() => {
-      if (sock.readyState === RelaySocket.CONNECTING && this.sockets.get(id) === sock) this.fail(new GatewayError('connect_failed', `Your computer didn’t answer ${this.words.via}`));
-    }, ms);
+    if (ms > 0) this.watchOpen(sock, id, ms, ms);
+  }
+
+  private watchOpen(sock: RelaySocket, id: number, ms: number, wait: number) {
+    sock._openTimer = setTimeout(() => {
+      if (sock.readyState !== RelaySocket.CONNECTING || this.sockets.get(id) !== sock) return;
+      // LABIB: on a slow link its answer waits behind what the Mac sent before it: while that still comes, the session lives
+      const quiet = Date.now() - this._heardAt;
+      if (quiet < ms) { this.watchOpen(sock, id, ms, ms - quiet); return; }
+      this.fail(new GatewayError('connect_failed', `Your computer didn’t answer ${this.words.via}`));
+    }, wait);
   }
 
   private dispatch(msg: ChannelMessage) {
@@ -813,6 +829,8 @@ export class RelaySocket implements WebSocketLike {
   constructor(private session: RelaySession, readonly path: string) {}
 
   get url(): string { return `${this.session.label}${this.path}`; }
+  /** LABIB: any message of the session counts: this socket's may be waiting behind another's on the same link */
+  get heardAt(): number { return this.session._heardAt; }
 
   send(data: string): void {
     if (this.readyState !== RelaySocket.OPEN) throw new Error('WebSocket is not open');

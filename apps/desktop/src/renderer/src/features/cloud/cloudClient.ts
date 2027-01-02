@@ -23,6 +23,7 @@ import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, p
 import { PRESENCE_EVERY_MS, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
 import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
+import { helloChats, storeSwapped } from '../../lib/keptChats'; // LABIB
 import { native } from '../../lib/native';
 import { IS_WEB, MACHINE } from '../../lib/platform'; // LABIB: IS_WEB
 import { machinePhrase } from '@labib/ui/onboarding'; // LABIB
@@ -262,8 +263,8 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
       const hello = (event as string) === 'hello';
       if (hello) {
         useCloudLink.setState({ ready: true, error: undefined });
-        // what was loaded from the copy (or before a drop) asks for its newest page again
-        setState((st) => ({ convo: Object.fromEntries(Object.entries(st.convo).map(([k, v]) => [k, v.loaded ? { ...v, loaded: false, loading: false } : v])) }));
+        // what was loaded from the copy (or before a drop) asks for its newest page again (LABIB: unless nothing was missed)
+        helloChats(client, payload as Snapshot);
       }
       applyEvent(event, payload);
       // messages waiting for the computer go now
@@ -378,6 +379,7 @@ type Keep = boolean | 'place';
  * only the open chat stays, over the other computer's own saved data.
  */
 function swapPlace(from: string, to: string, copy?: RestoredComputer | null, keep: Keep = false): void {
+  storeSwapped(); // LABIB: what is in the store now is another computer's, or a copy
   const s = getState();
   places[from] = { selectedBotId: s.selectedBotId, threadPick: s.threadPick };
   if (from === 'local') localCopy = keepInMemory(s);

@@ -59,6 +59,8 @@ class FakeRelay {
   private muted = new Set<WebSocket>();
   /** echo the host's pings (an older relay didn't) */
   echo = true;
+  /** LABIB: pings the computer sent */
+  pings = 0;
   /** host sockets that claimed a room, ever */
   claims = 0;
   /** the biggest DATA payload either way */
@@ -118,7 +120,7 @@ class FakeRelay {
       const bytes = toU8(data);
       const f = decodeRelayFrame(bytes);
       if (!f) return;
-      if (f.type === RelayFrame.PING) { if (this.echo) ws.send(bytes); return; }
+      if (f.type === RelayFrame.PING) { this.pings += 1; if (this.echo) ws.send(bytes); return; }
       const phone = this.phones.get(f.streamId);
       if (!phone) return;
       if (f.type === RelayFrame.DATA) { this.maxData = Math.max(this.maxData, f.payload.length); phone.ws.send(f.payload); }
@@ -422,6 +424,20 @@ describe('Labib Connect', () => {
     await new Promise((r) => setTimeout(r, 500));
     expect(old.claims).toBe(1);
     expect(core2.services.connect.info().state).toBe('up');
+  });
+
+  // LABIB: a big account's hello on a slow uplink: the relay's answers keep coming while it goes out
+  it('a long message to the relay has pings between its pieces', async () => {
+    const relay = await newRelay();
+    const core = makeCore(newRoot(), relay);
+    await core.start();
+    await core.services.devices.startPairing(120);
+    await until(() => core.services.connect.info().state === 'up');
+    await until(() => relay.pings >= 1);
+    const before = relay.pings;
+    for (let i = 0; i < 32; i++) core.services.connect.sendFrame(encodeRelayFrame(RelayFrame.DATA, 999, new Uint8Array(32 * 1024)));
+    await until(() => relay.pings >= before + 16);
+    expect(relay.pings).toBeLessThanOrEqual(before + 17);
   });
 
   // LABIB: #15 (Jadawel 1171): the relay connection no longer drops every 30 to 60 seconds

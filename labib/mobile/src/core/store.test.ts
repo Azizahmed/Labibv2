@@ -37,6 +37,26 @@ describe('hello', () => {
   });
 });
 
+describe('the snapshot itself', () => {
+  // after a dropped line the computer sends only what changed in it (protocol snapshotPatch.ts): it must be as it came
+  test('is never written into, whatever happens after', () => {
+    const freeze = <T,>(v: T): T => { if (v && typeof v === 'object' && !Object.isFrozen(v)) { Object.freeze(v); Object.values(v).forEach(freeze); } return v; };
+    const snap = freeze(snapshot());
+    let d = hello(emptyData(), snap);
+    const events: [Parameters<typeof applyEvent>[1], unknown][] = [
+      ['message.created', msg('m1', 't1', 'user', 'hi', 10)],
+      ['message.delta', { threadId: 't1', messageId: 'm2', partIndex: 0, partType: 'text', delta: 'Hello' }],
+      ['message.completed', { threadId: 't1', messageId: 'm2', status: 'complete' }],
+      ['thread.updated', { ...thread('t1', 'b1'), title: 'new' }], ['bot.updated', { ...bot('b1'), name: 'new' }], ['group.updated', { ...group('g1'), name: 'new' }],
+      ['group.message', gmsg('x', 'g1', 5)], ['permission.resolved', { id: 'r1', optionId: 'o1' }],
+      ['group.removed', { id: 'g1' }], ['thread.deleted', { id: 't1' }], ['bot.deleted', { id: 'b1' }],
+    ];
+    for (const [event, payload] of events) d = applyEvent(d, event, payload);
+    expect(d.bots).toEqual([]);
+    expect(snap).toEqual(snapshot());
+  });
+});
+
 describe('a reply streaming in', () => {
   test('deltas build the text; the first needs no message.created before it', () => {
     let d = hello();

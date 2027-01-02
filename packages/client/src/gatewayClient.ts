@@ -9,6 +9,7 @@
  *   server that reads them (one frame through AppuBot Connect's relay instead of several).
  */
 import type { MethodName, MethodParams, MethodResult, EventName, EventPayload, Snapshot, DeviceIdentity, FileAttachment, UpdateSide } from '@appubot/protocol';
+import { applySnapshotPatch, type SnapshotPatch } from '@appubot/protocol'; // LABIB
 import { BATCH_FEATURE, BATCH_ITEMS_MAX, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, protocolMatch, connectIdOfUrl, connectUrl, isConnectUrl, safeGatewayPath } from '@appubot/protocol';
 import { GatewayError } from './errors';
 import { isCloudUrl, type WebSocketLike } from './connect';
@@ -58,6 +59,13 @@ type Handler<E extends EventName> = (payload: EventPayload<E>, seq: number) => v
 type Frame = { type: string; [k: string]: unknown };
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> | undefined; background?: boolean };
 
+/**
+ * LABIB: a connection whose hello isn't in when `connectTimeoutMs` runs out is kept while the computer was heard from
+ * this recently, but never longer than HELLO_MAX_MS in all
+ */
+const HELLO_QUIET_MS = 10_000;
+const HELLO_MAX_MS = 10 * 60_000;
+
 export class GatewayClient {
   state: ConnectionState = 'idle';
   snapshot: Snapshot | null = null;
@@ -86,6 +94,19 @@ export class GatewayClient {
    * missed events: anything kept from before (a reply streamed live) may be stale, so it should be fetched again.
    */
   resumed = false;
+  /**
+   * LABIB: the last hello resumed and sent only what changed: nothing was lost and this device is who it was, so what
+   * was kept beside the snapshot (the chats read so far) still holds: `hello` is told after the events missed. Never from a
+   * computer that predates it, nor after a gap, a restart or a change of role or member: those send everything.
+   */
+  caughtUp = false;
+  /** LABIB: what the computer calls `snapshot` (its hello's `snapshotId`); it is kept as it came, never changed in place */
+  private snapshotId: string | null = null;
+  /**
+   * LABIB: a resumed hello whose missed events are still arriving: the seq it spoke of, and, after one that sent only what
+   * changed, the last event to take before its snapshot goes to the handlers (`hello`). See `replayed`.
+   */
+  private replay: { seq: number; helloAfter?: number } | null = null;
   /** what the server reads beyond its protocol (hello's `features`; none from one that predates them) */
   serverFeatures: readonly string[] = [];
   private ws: WebSocketLike | null = null;
@@ -109,6 +130,11 @@ export class GatewayClient {
   /** no socket right now: waiting out the backoff before the next attempt */
   get waitingToRetry(): boolean { return !this.ws && this.reconnectTimer !== null; }
   get token(): string { return this.opts.token; }
+  /**
+   * LABIB: connecting, and the computer's answer is on its way right now: trying again would only start it from zero
+   * (the phone looks for a route again while it isn't connected).
+   */
+  get arriving(): boolean { return !!this.ws && this.helloTimer !== null && this.quietLeft(this.ws) > 0; }
 
   wsUrl(): string {
     const room = connectIdOfUrl(this.baseUrl);
@@ -268,18 +294,25 @@ export class GatewayClient {
     this.ws = ws;
     this.clearHelloTimer();
     if (this.opts.connectTimeoutMs > 0) {
-      this.helloTimer = setTimeout(() => {
+      const startedAt = Date.now();
+      const giveUp = () => {
         this.helloTimer = null;
         if (this.ws !== ws || this.state === 'connected') return;
+        // LABIB: a big account's hello on a slow link takes longer than the limit: not given up on while it still comes
+        const more = Math.min(this.quietLeft(ws), startedAt + HELLO_MAX_MS - Date.now());
+        if (more > 0) { this.helloTimer = setTimeout(giveUp, more); return; }
         this.ws = null;
         try { ws.close(); } catch { /* ignore */ }
         this.scheduleReconnect('connect timeout');
-      }, this.opts.connectTimeoutMs);
+      };
+      this.helloTimer = setTimeout(giveUp, this.opts.connectTimeoutMs);
     }
     ws.onopen = () => {
       ws.send(JSON.stringify({
         type: 'connect', protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, token: this.opts.token, device: this.opts.device,
-        lastSeq: this.lastSeq || undefined, bootId: this.lastSeq && this.bootId ? this.bootId : undefined, features: GATEWAY_FEATURES,
+        lastSeq: this.lastSeq || undefined, bootId: this.lastSeq && this.bootId ? this.bootId : undefined,
+        snapshotId: this.lastSeq && this.bootId && this.snapshot && this.snapshotId ? this.snapshotId : undefined, // LABIB
+        features: GATEWAY_FEATURES,
       }));
     };
     // a socket replaced by a new one may still deliver while it closes: its late events would be applied twice
@@ -301,6 +334,11 @@ export class GatewayClient {
       }
       this.scheduleReconnect(ev.reason || `closed (${ev.code})`);
     };
+  }
+
+  /** LABIB: how much longer `ws` may say nothing before it counts as quiet (0 or less: it is, as always where nothing can be seen) */
+  private quietLeft(ws: WebSocketLike): number {
+    return (ws.heardAt ?? 0) + Math.min(HELLO_QUIET_MS, this.opts.connectTimeoutMs) - Date.now();
   }
 
   private clearHelloTimer() {
@@ -342,6 +380,15 @@ export class GatewayClient {
     }
   }
 
+  /** LABIB: everything missed is in: the count goes on from the hello's, and a hello that waited for it is told now. */
+  private replayed(): void {
+    const r = this.replay;
+    if (!r) return;
+    this.replay = null;
+    this.lastSeq = Math.max(this.lastSeq, r.seq);
+    if (r.helloAfter) this.emit('hello', this.snapshot, r.seq);
+  }
+
   private handleOne(f: Frame) {
     switch (f?.type) {
       case 'hello': {
@@ -361,10 +408,19 @@ export class GatewayClient {
             this.ws?.close();
             break;
           }
+          // LABIB: only what changed in the snapshot kept here; one that doesn't fit it is refused, and a whole one asked for
+          const patch = f.snapshotPatch as SnapshotPatch | undefined;
+          const snapshot = patch ? (this.snapshot && patch.from === this.snapshotId ? applySnapshotPatch(this.snapshot, patch) : null) : (f.snapshot as Snapshot);
+          if (patch && !snapshot) {
+            this.snapshotId = null;
+            this.ws?.close();
+            break;
+          }
           this.protocolVersion = typeof f.agreedProtocolVersion === 'number' ? f.agreedProtocolVersion : match.version;
           this.updateNeeded = null;
           this.attempt = 0;
-          this.snapshot = f.snapshot as Snapshot;
+          this.snapshot = snapshot;
+          this.snapshotId = typeof f.snapshotId === 'string' ? f.snapshotId : null; // LABIB
           // LABIB: #20 (Jadawel 1171): a revoked device is told apart from a network failure
           this.refusal = null;
           this.deviceId = f.deviceId as string;
@@ -375,9 +431,16 @@ export class GatewayClient {
           this.resumed = this.lastSeq > 0 && !f.gap && (!bootId || !this.bootId || bootId === this.bootId);
           this.bootId = bootId;
           this.serverFeatures = Array.isArray(f.features) ? f.features.filter((x): x is string => typeof x === 'string') : [];
-          this.lastSeq = (f.seq as number) ?? 0;
+          this.caughtUp = this.resumed && !!patch; // LABIB
+          // LABIB: what was missed comes after this hello. Until it has, `lastSeq` stays where it was: a line that drops
+          // in between must ask for it again, or the chats kept would lack it for good
+          const seq = (f.seq as number) ?? 0;
+          const helloAfter = this.caughtUp && typeof f.replayTo === 'number' ? f.replayTo : undefined;
+          this.replay = this.resumed && seq > this.lastSeq && (!this.caughtUp || helloAfter) ? { seq, helloAfter } : null;
+          if (!this.replay) this.lastSeq = seq;
           this.setState('connected');
-          this.emit('hello', this.snapshot, this.lastSeq);
+          // the snapshot is newer than the events on their way: laid under them, an old one would undo a part of it
+          if (!this.replay?.helloAfter) this.emit('hello', this.snapshot, seq);
         } else {
           const code = f.code as string;
           // another protocol: retrying can't help until one side is updated (`reconnectNow` tries again)
@@ -393,6 +456,8 @@ export class GatewayClient {
         break;
       }
       case 'res': {
+        // LABIB: an answer comes after everything that was replayed
+        this.replayed();
         const p = this.pending.get(f.id as string);
         if (!p) return;
         this.pending.delete(f.id as string);
@@ -403,8 +468,11 @@ export class GatewayClient {
       }
       case 'event': {
         const seq = f.seq as number;
-        if (seq) this.lastSeq = seq;
+        // LABIB: never back: a screenshot is sent a moment after its turn, and asking from it would replay what came since twice
+        if (seq && this.replay && seq > this.replay.seq) this.replayed();
+        if (seq) this.lastSeq = Math.max(this.lastSeq, seq);
         this.emit(f.event as string, f.payload, seq);
+        if (seq && this.replay?.helloAfter && seq >= this.replay.helloAfter) this.replayed();
         break;
       }
       default:
