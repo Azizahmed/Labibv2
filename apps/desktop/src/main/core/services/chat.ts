@@ -2423,7 +2423,8 @@ export class ChatService {
       let part = this.mergeTerminalOutput(msg.parts[idx], structuredClone(op.part));
       if (part.type === 'image' && part.data) part = this.externalizeImage({ mimeType: part.mimeType, data: part.data }, threadId, true).part; // LABIB: a photo it made, as it made it
       setPart(msg, idx, part);
-      this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part });
+      // LABIB: a copy, as everywhere else: text that goes on in this part would be in the event kept for a replay, and come twice
+      this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part: structuredClone(part) });
       // LABIB: a photo in the reply goes to the messenger the turn came from too, as a file it sends does
       const photo = part.type === 'image' && part.fileId ? this.ctx.s.files.getRecord(part.fileId) : undefined;
       if (photo) this.ctx.s.channels.fileSent(msg.id, this.ctx.s.files.toAttachment(photo));
@@ -3083,6 +3084,23 @@ export class ChatService {
       } catch (e) { return this.keepForRestart(threadId, 'effort', e, { effortId }); }
     }
     return this.ctx.s.threads.update(threadId, { effortId });
+  }
+
+  /**
+   * LABIB: the effort a team room or a workflow's chat asks for, before each of its messages. A running agent is asked
+   * only for a level its model offers: it reports its whole list, so an empty one means the model has no levels. Asking
+   * all the same was refused, and a refused pick starts the agent again: on every message. With no agent running, an
+   * empty list may only be one nobody reported yet, so the thread keeps the effort for the next start.
+   */
+  fitEffort(threadId: string, effortId: string): Promise<Thread> {
+    return this.inOrder(threadId, async () => {
+      const thread = this.ctx.s.threads.require(threadId);
+      if (!effortId || thread.effortId === effortId) return thread;
+      const sid = this.liveSession(threadId);
+      const info = sid ? this.ctx.runtime.getSession(sid) : undefined;
+      if (info?.providerId === thread.providerId && !info.efforts.some((e) => e.id === effortId)) return thread;
+      return this.setEffort(threadId, effortId);
+    });
   }
 
   /**

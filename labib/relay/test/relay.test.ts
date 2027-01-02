@@ -442,6 +442,27 @@ describe('heartbeats on a link that is slow but alive', () => {
   });
 });
 
+describe('a long message to a phone on a slow link', () => {
+  it('is followed by pings as it goes, so the phone is heard from before the whole of it has arrived', async () => {
+    const { url } = await startRelay({ timers: { heartbeatMs: 60_000 } });
+    const host = await RawHost.ready(url);
+    const phone = await RawPhone.join(url, host.room);
+    const open = await host.nextFrame();
+    let pings = 0;
+    phone.ws.on('ping', () => { pings += 1; });
+    for (let i = 0; i < 32; i++) host.sendFrame(RelayFrame.DATA, open.streamId, new Uint8Array(32 * 1024));
+    for (let i = 0; i < 32; i++) await phone.nextBinary();
+    await until(() => pings === 16, 2000, 'a ping for every 64 KB');
+    // a few small messages ask nothing
+    for (let i = 0; i < 20; i++) host.sendFrame(RelayFrame.DATA, open.streamId, new Uint8Array(100));
+    for (let i = 0; i < 20; i++) await phone.nextBinary();
+    await sleep(50);
+    expect(pings).toBe(16);
+    host.close();
+    phone.close();
+  });
+});
+
 describe('what the relay doesn’t do', () => {
   it('never opens a message: nothing in its source touches the channel’s keys or ciphers', () => {
     const src = join(__dirname, '..', 'src');
