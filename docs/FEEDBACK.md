@@ -1075,3 +1075,22 @@ What the code says today:
 
 - "One home" is built, and an account that has it never sees this choice. It begins only for accounts named in the backend's `SYNC_ACCOUNTS`, which is the owner's account only. Every other subscriber still gets the old way: this screen (`Start` in `features/cloud/CloudWelcome.tsx`), the same choice in Settings › Account (`sections/Account.tsx`), and this computer in the list of computers (`ComputerMenu.tsx`).
 - To finish it: do the "One home" trial (step 10 in `docs/LAUNCH-LIST.md`), turn `SYNC_ACCOUNTS` on for everyone, then delete the choice from both screens. Deleting the choice alone would only hide it: without "One home" those accounts' computers would not follow the cloud.
+
+## 2027-01-02 · after owner tests 54 to 59, version 2027.102.1
+
+Logged first; not built.
+
+### 1. No seconds in the chat; the agent's face shows what it is doing
+
+**Area:** the chat and rooms, on the computer, the web and the phone
+
+> I don't want, showing the user, the time spent, since it's been, sent the message. So I don't want to see the seconds in the chat. Instead of that, you could just change it to, thinking, working, writing, and all this thing. You could just put them inside the avatar itself as animation.
+
+Meaning: no clock and no count of seconds anywhere in a chat. While an agent answers, its own face moves to show the state: thinking, working, writing, waiting for the person.
+
+To settle when it is built: whether a finished reply also loses "Worked for 12 sec" (read as yes: no seconds in the chat), and whether a screen reader still hears the state in words (it should).
+
+Where the time shows today:
+
+- Computer and web: `LiveElapsed` (`features/chat/LiveTimer.tsx`), used in `AgentTurn.tsx` (the working row), `WorkTrail.tsx`, `ToolRow.tsx` and `features/groups/GroupView.tsx`. After the reply: `labib.app.work.workedFor` and `replyMetaWords` in `ReplyHead.tsx`.
+- Phone: `workedFor` in `labib/mobile/src/core/chatView.ts`, and the words `chat.worked`.
