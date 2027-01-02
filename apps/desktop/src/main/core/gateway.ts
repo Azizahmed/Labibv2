@@ -34,6 +34,8 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
+import { SNAPSHOT_PATCH_FEATURE } from '@appubot/protocol'; // LABIB
+import { SentSnapshots } from './snapshotMarks'; // LABIB: a reconnect sends only what changed
 import { BATCH_FEATURE, BATCH_ITEMS_MAX, COMPUTER_FRAMES_FEATURE, ConnectFrameSchema, GATEWAY_FEATURES, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import type { AgentContext, Role } from './auth';
@@ -289,6 +291,8 @@ export class Gateway {
   /** numbers each connection (live view knows its watchers by it) */
   private connSeq = 0;
   private handlers: Handlers;
+  /** LABIB: the snapshots devices were sent, for the difference when they come back */
+  private sentSnapshots = new SentSnapshots();
   /** the channel's own sockets (SECURE_PATH): one phone stream each, run by ConnectService; their peer and liveness */
   private secureWss: WebSocketServer;
   private secure = new Map<WebSocket, { ip: string; alive: boolean; read: number /* LABIB */ }>();
@@ -908,14 +912,22 @@ export class Gateway {
     // client takes what it kept from before as possibly stale
     const resuming = f.lastSeq !== undefined && conn.role !== 'agent';
     const missed = resuming && (!f.bootId || f.bootId === bus.bootId) ? bus.since(f.lastSeq!) : null;
+    // LABIB: a device that missed nothing it isn't about to be told, and still has the snapshot it was sent as who it is
+    // now, gets what changed in it; everyone else (a gap, an older app, another role or member) the whole of it
+    const patches = conn.role !== 'agent' && !!f.features?.includes(SNAPSHOT_PATCH_FEATURE);
+    const caller = this.callerOfConn(conn);
+    const who = JSON.stringify([a.kind, conn.deviceId, caller.role, caller.member ?? null, !!caller.account]);
+    const since = patches && missed ? this.sentSnapshots.since(f.snapshotId, who, snapshot) : null;
+    // the last of what it will be told (a screenshot may be left out on a slow line, so never one)
+    const last = since && missed!.filter((e) => e.event !== 'computer.frame' && (e.event === 'bot.updated' && !seesEvent(this.ctx, e.event, e.payload, caller) || seesEvent(this.ctx, e.event, e.payload, caller) && this.mayHear(conn, e.event, e.payload))).at(-1);
+    const body = since ? { snapshotPatch: since.patch, snapshotId: since.id, ...(last ? { replayTo: last.seq } : {}) } : { snapshot, ...(patches ? { snapshotId: this.sentSnapshots.sent(who, snapshot) } : {}) };
     this.send(conn, {
       type: 'hello', ok: true, serverVersion: this.ctx.deps.version, protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, agreedProtocolVersion: agreed,
-      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: GATEWAY_FEATURES, snapshot,
+      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: GATEWAY_FEATURES, ...body,
     });
     if (missed) {
       // missed screenshots are stale: only the newest goes out, at this link's tier
       const lastFrame = missed.filter((e) => e.event === 'computer.frame').at(-1);
-      const caller = this.callerOfConn(conn);
       for (const e of missed) {
         if (this.hiddenBot(conn, e, caller)) continue; // LABIB
         if (!seesEvent(this.ctx, e.event, e.payload, caller) || !this.mayHear(conn, e.event, e.payload) /* LABIB: not every device hears every event */) continue;
