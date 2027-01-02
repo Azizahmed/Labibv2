@@ -56,8 +56,20 @@ export function buildRoster<B extends Bot, T extends Thread>(
  * LABIB: whether one of a bot's own chats waits for a free place on the cloud computer (`Thread.place`); a room's threads
  * are the room's.
  */
-export const botWaits = (threads: readonly Pick<Thread, 'botId' | 'source' | 'place'>[], botId: string | undefined): boolean =>
-  !!botId && threads.some((t) => t.botId === botId && t.source !== 'group' && !!t.place);
+export function botWaits(threads: readonly Pick<Thread, 'botId' | 'source' | 'place'>[], botId: string | undefined): boolean {
+  if (!botId) return false;
+  let bots = waitingBots.get(threads);
+  if (!bots) {
+    bots = new Set(threads.filter((t) => t.source !== 'group' && !!t.place).map((t) => t.botId));
+    waitingBots.set(threads, bots);
+  }
+  return bots.has(botId);
+}
+/**
+ * The bots that wait, worked out once per list: every row asks on every change of the store, a streamed piece too. Right
+ * only while a list is never changed in place: the stores put a new list in for every change of a thread.
+ */
+const waitingBots = new WeakMap<object, ReadonlySet<string>>();
 
 /** The row's second line: "Needs you…", "Working…", the last message (markdown stripped), the bot's job, or "Say hi". */
 export function rosterPreview(bot: Pick<Bot, 'job'>, chat: Pick<Thread, 'lastMessagePreview'> | undefined, presence: BotPresence): string {
