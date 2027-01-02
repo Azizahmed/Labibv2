@@ -37,6 +37,11 @@ export class FakeRuntime implements AgentRuntime {
   replayModel: string | null = null;
   /** setModel fails (an agent that exited, or refuses the switch) */
   failSet = false;
+  /** LABIB: the effort levels of these models (none: `[]`); one a model lacks is refused, as real agents do. Any other model has three and takes all */
+  levels = new Map<string, string[]>();
+  private effortsOf(modelId: string): SessionInfo['efforts'] {
+    return (this.levels.get(modelId) ?? ['low', 'medium', 'high']).map((id) => ({ id, name: id[0]!.toUpperCase() + id.slice(1) }));
+  }
   /** the model offers fast mode (Claude Code's `fast` option) */
   fastOffered = true;
   /** the kind of tool the scripted turn asks permission for */
@@ -114,6 +119,7 @@ export class FakeRuntime implements AgentRuntime {
     this.hooks.onTurnOp(id, { op: 'commands', commands: [{ name: 'compact', description: 'Compact the conversation' }] });
     if (this.replayModel) this.hooks.onTurnOp(id, { op: 'models', models: [{ id: 'm1', name: 'Model 1' }], currentModelId: this.replayModel });
     if (this.gate) await this.gate;
+    const own = this.levels.get(opts.modelId ?? 'm1'); // LABIB
     const info: SessionInfo = {
       id, providerId: opts.providerId, cwd: opts.cwd, state: 'ready',
       // like the real runtime: an agent without permission levels of its own is on Labib's four choices
@@ -122,8 +128,8 @@ export class FakeRuntime implements AgentRuntime {
         ? { modes: providerModes(opts.providerId, OWN_MODES), currentModeId: 'default' }
         : { modes: APPROVAL_MODES.map((m) => ({ ...m })), currentModeId: toOfferedMode(opts.providerId, opts.modeId) }),
       models: [{ id: 'm1', name: 'Model 1' }], currentModelId: opts.modelId ?? 'm1', commands: [],
-      efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }],
-      currentEffortId: opts.effortId ?? 'high',
+      efforts: this.effortsOf(opts.modelId ?? 'm1'),
+      currentEffortId: own && !own.includes(opts.effortId ?? '') ? own[0] : opts.effortId ?? 'high', // LABIB
       fastAvailable: this.fastOffered, fastEnabled: this.fastOffered && !!opts.fast,
     };
     this.sessions.set(id, info);
@@ -238,10 +244,14 @@ export class FakeRuntime implements AgentRuntime {
     if (this.failSet) throw new Error('session closed (fake)');
     const s = this.sessions.get(sessionId)!;
     s.currentModelId = modelId;
+    // LABIB: the new model's own levels
+    s.efforts = this.effortsOf(modelId);
+    if (!s.efforts.some((e) => e.id === s.currentEffortId)) s.currentEffortId = s.efforts[0]?.id;
     return s;
   }
   async setEffort(sessionId: string, effortId: string): Promise<SessionInfo> {
     const s = this.sessions.get(sessionId)!;
+    if (this.levels.get(s.currentModelId ?? '')?.includes(effortId) === false) throw new Error('no such reasoning effort for this model (fake)'); // LABIB
     s.currentEffortId = effortId;
     return s;
   }
