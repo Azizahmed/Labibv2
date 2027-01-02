@@ -416,6 +416,8 @@ export interface ThreadObserver {
 export class ThreadStore {
   /** LABIB: sync's observer (sync/syncOps.ts), none while sync is off */
   observer: ThreadObserver | null = null;
+  /** LABIB: told each time a thread's file was written or removed (services/runReplies.ts) */
+  onFile: ((threadId: string) => void) | null = null;
   private index: JsonFile<Thread[]>;
   private byId = new Map<string, Thread>();
   /** each thread's recent messages (the rest are archived) */
@@ -489,6 +491,11 @@ export class ThreadStore {
     if (!m) { m = this.loadMessages(id); this.messages.set(id, m); }
     return m;
   }
+
+  /** LABIB: a thread's messages when they are in memory already: never reads the disk */
+  loaded(id: string): readonly Message[] | undefined { return this.messages.get(id); }
+  /** LABIB: where a thread's own file is */
+  fileOf(id: string): string { return join(this.dir, `${id}.json`); }
 
   private loadMessages(id: string): Message[] {
     try {
@@ -595,6 +602,7 @@ export class ThreadStore {
         json = JSON.stringify({ thread, messages, archive: this.refs.get(id) ?? [] });
       }
       writeFileAtomic(join(this.dir, `${id}.json`), json, undefined, true);
+      this.onFile?.(id);
       if (this.failing.delete(id)) this.log.info(`store: thread ${id} written again`);
     } catch (e) {
       // LABIB: as `JsonFile` does: said once, kept in memory, and written once it can be
@@ -644,6 +652,7 @@ export class ThreadStore {
     rmSync(join(this.dir, `${id}.json`), { force: true });
     rmSync(join(this.dir, `${id}.json.bak`), { force: true });
     rmSync(this.archiveDir(id), { recursive: true, force: true });
+    this.onFile?.(id);
   }
 
   /** How much room a thread's messages take on disk (its file and archive), for Settings › Transfer's sizes. */
@@ -765,6 +774,11 @@ function parseMessages(raw: unknown): Message[] {
 /** A routine's run as kept: its reply's id tells how it went; `skipped` while the computer was paused. */
 export interface StoredRoutineRun { routineId: string; botId: string; at: number; threadId?: string; messageId?: string; skipped?: boolean; manual?: boolean }
 
+/** LABIB: how a routine run's reply ended (services/runReplies.ts) */
+export interface RunReply { status: Message['status']; error?: true }
+/** LABIB: by chat: its runs' replies (null: not in it) as its file had them when it was this old and this big */
+export type RunRepliesFile = Record<string, { mtime: number; size: number; replies: Record<string, RunReply | null> }>;
+
 /** The Library's folders in order, which folder each file is in (by its item's key), and how many changes there were. */
 export interface LibraryFoldersFile { rev: number; folders: LibraryFolder[]; placed: Record<string, string> }
 
@@ -774,6 +788,8 @@ export class Store {
   devices: JsonFile<DevicesFile>;
   routines: JsonFile<Routine[]>;
   routineRuns: JsonFile<StoredRoutineRun[]>;
+  /** LABIB: a memo of the chats (this disk's own, never synced): see services/runReplies.ts */
+  runReplies: JsonFile<RunRepliesFile>;
   groups: JsonFile<Group[]>;
   providers: JsonFile<ProviderSpec[]>;
   channels: JsonFile<StoredChannel[]>;
@@ -816,6 +832,8 @@ export class Store {
     this.devices = new JsonFile<DevicesFile>(join(systemDir, 'devices.json'), () => ({ devices: [], revoked: [] }), 150, log, undefined, 0o600);
     this.routines = new JsonFile<Routine[]>(f('routines.json'), () => [], 150, log);
     this.routineRuns = new JsonFile<StoredRoutineRun[]>(f('routine-runs.json'), () => [], 500, log, (raw) => (Array.isArray(raw) ? raw : []));
+    // written at leisure: lost in a crash, it is only made again
+    this.runReplies = new JsonFile<RunRepliesFile>(f('routine-replies.json'), () => ({}), 5_000, log, (raw) => (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as RunRepliesFile : {}));
     // groups of bots; nobody is working on a room when the app starts
     this.groups = new JsonFile<Group[]>(f('groups.json'), () => [], 150, log, (raw) => (Array.isArray(raw) ? raw : []).flatMap((g: unknown) => {
       const p = GroupSchema.safeParse(g);
@@ -839,7 +857,7 @@ export class Store {
   }
 
   flush(): void {
-    for (const j of [this.settings, this.bots, this.devices, this.routines, this.routineRuns, this.groups, this.providers, this.channels, this.messengers, this.apps, this.files, this.libraryFolders]) (j as JsonFile<unknown>).flush();
+    for (const j of [this.settings, this.bots, this.devices, this.routines, this.routineRuns, this.runReplies, this.groups, this.providers, this.channels, this.messengers, this.apps, this.files, this.libraryFolders]) (j as JsonFile<unknown>).flush();
     this.threads.flush();
   }
 }
