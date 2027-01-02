@@ -5,7 +5,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { inviteErrorKey, inviteProblem, seatsOf } from '../src/core/cloudStart';
+import { inviteErrorKey, inviteProblem, seatsOf, teamsToInvite } from '../src/core/cloudStart';
 import type { MessageKey } from '../src/core/i18n';
 import { cloud, useCloud } from '../src/platform/cloud';
 import { haptics } from '../src/platform/haptics';
@@ -21,14 +21,19 @@ export default function TeamInvite() {
   const { t } = useWords();
   const s = useStyles();
   const view = useCloud((x) => x.view);
-  const team = view?.teams?.find((x) => x.team.id === id)?.team;
+  const mine = teamsToInvite(view);
+  const team = id ? mine.find((x) => x.id === id) : mine[0];
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  useEffect(() => { void cloud.refresh(); }, []);
-
   const leave = () => { if (router.canGoBack()) router.back(); else router.replace('/'); };
+  const [read, setRead] = useState(false);
+  useEffect(() => { void cloud.refresh().finally(() => setRead(true)); }, []);
+  // the account was read and this team isn't one to invite people to: nothing to do here
+  const nothing = read && !team && !view?.error;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (nothing) leave(); }, [nothing]);
   if (!team) return (
     <Front onBack={leave}>
       <FrontHead title={t('invite.title')} line={t(view?.error ? 'start.err.network' : 'start.reading')} />

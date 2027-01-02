@@ -5,8 +5,8 @@
  */
 import type { CloudAccountView, CloudInterval } from '@appubot/protocol';
 import { labibPaywallView, paywallKindLine, paywallKindWords, paywallPeopleWords, teamStartSteps, type LabibPaywallCell } from '@labib/ui/planPages';
-import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Linking, Pressable, View, type TextInputInstance } from 'react-native';
 import { downloadPage } from '../../core/about';
 import { cloudErrorKey, type PlanPick } from '../../core/cloudStart';
 import type { MessageKey } from '../../core/i18n';
@@ -78,6 +78,7 @@ export function Plans({ view, pick, title, line, note, soldOut, offerFree, top, 
   const [chosen, setChosen] = useState<string | undefined>(pick?.plan);
   const [people, setPeople] = useState(pick?.members ?? view.catalog?.work?.members.default ?? 5);
   const [company, setCompany] = useState(pick?.company ?? '');
+  const nameField = useRef<TextInputInstance>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<MessageKey | null>(null);
 
@@ -100,7 +101,7 @@ export function Plans({ view, pick, title, line, note, soldOut, offerFree, top, 
 
   const buy = async () => {
     if (!cell) return;
-    if (work && !company.trim()) { setProblem('start.company.missing'); haptics.error(); return; }
+    if (work && !company.trim()) { setProblem('start.company.missing'); haptics.error(); nameField.current?.focus(); return; }
     setBusy(true); setProblem(null);
     try {
       await pay({ kind: v.kind, plan: cell.id, interval: v.interval, ...(work ? { members: v.members, company: company.trim() } : {}) });
@@ -113,7 +114,7 @@ export function Plans({ view, pick, title, line, note, soldOut, offerFree, top, 
       footer={soon || soldOut || !cell ? undefined : (
         <View style={{ gap: space.sm }}>
           <Problem k={problem} />
-          <FrontButton label={work ? `${cell.button.label} · ${cell.price} ${cell.per}` : cell.button.aria} accessibilityLabel={cell.button.aria} busy={busy} onPress={() => void buy()} />
+          <FrontButton fit label={work ? `${cell.button.label} · ${cell.price} ${cell.per}` : cell.button.aria} accessibilityLabel={cell.button.aria} busy={busy} onPress={() => void buy()} />
           <AppText size="note" tone="muted" style={{ textAlign: 'center' }}>{t('start.plans.secure')}</AppText>
         </View>
       )}
@@ -134,7 +135,12 @@ export function Plans({ view, pick, title, line, note, soldOut, offerFree, top, 
             <View style={s.team}>
               <View style={{ gap: space.sm }}>
                 <AppText weight="semibold" size="small">{t('start.company')}</AppText>
-                <Field value={company} onChangeText={(x) => { setCompany(x); setProblem(null); }} maxLength={60} autoComplete="organization" invalid={problem === 'start.company.missing'} accessibilityLabel={t('start.company')} style={{ backgroundColor: c.raised }} />
+                {/* several lines in name only: on Android a one-line field whose words start on the right keeps the finger, and the page can't be scrolled from it */}
+                <Field
+                  ref={nameField} multiline submitBehavior="blurAndSubmit" returnKeyType="done"
+                  value={company} onChangeText={(x) => { setCompany(x.replace(/\s*\n\s*/g, ' ')); setProblem(null); }} maxLength={60} autoComplete="organization"
+                  invalid={problem === 'start.company.missing'} accessibilityLabel={t('start.company')} style={{ backgroundColor: c.raised, minHeight: tap, textAlignVertical: 'center' }}
+                />
               </View>
               <View style={{ gap: space.sm }}>
                 <AppText weight="semibold" size="small">{t('start.people')}</AppText>

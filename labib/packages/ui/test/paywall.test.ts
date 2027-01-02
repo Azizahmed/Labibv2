@@ -276,6 +276,10 @@ describe('a team about to start', () => {
     expect(marked(6)).toEqual([['business', 'تناسب فريقك']]);
     expect(marked(30)).toEqual([['scale', 'تناسب فريقك']]);
   });
+  it('in English its price is written as every other price', async () => {
+    setLocale('en'); await new Promise((r) => setTimeout(r, 50));
+    try { expect(at(5)[0]).toMatchObject({ price: 'SAR 395', button: { label: 'Start the team' } }); } finally { setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); }
+  });
   it('a plan too small keeps saying how many it takes', () => {
     expect(at(6)[0]).toMatchObject({ id: 'team', off: true, button: { label: 'حتى 5 أعضاء', disabled: true } });
   });

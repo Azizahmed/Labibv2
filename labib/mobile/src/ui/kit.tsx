@@ -5,10 +5,10 @@
  * layout root, so Arabic's right to left has to be said on each (and it takes effect at once when the language changes).
  */
 import { useRouter } from 'expo-router';
-import { Children, isValidElement, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
-  type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+  type StyleProp, type TextInputInstance, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { textSide } from '../core/sides';
@@ -105,12 +105,14 @@ export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, 
 
 export type ButtonVariant = 'primary' | 'strong' | 'secondary' | 'ghost' | 'danger' | 'soft';
 
-export function Button({ label, onPress, variant = 'primary', size = 'md', icon, busy, disabled, style, haptic = true, accessibilityLabel, own }: {
+export function Button({ label, onPress, variant = 'primary', size = 'md', icon, busy, disabled, style, haptic = true, accessibilityLabel, own, fit }: {
   label: string; onPress: () => void; variant?: ButtonVariant; size?: 'md' | 'sm'; icon?: IconName; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
   /** a light tap under the finger (on by default) */
   haptic?: boolean; accessibilityLabel?: string;
   /** the label is someone's words (a bot's option): its font by its letters, and it starts at its own side */
   own?: boolean;
+  /** a long label gets a little smaller on a narrow phone, so its end (a price) is never cut */
+  fit?: boolean;
 }) {
   const { c } = useTheme();
   const { rtl } = useWords();
@@ -128,7 +130,7 @@ export function Button({ label, onPress, variant = 'primary', size = 'md', icon,
       style={({ pressed }) => [size === 'sm' ? s.buttonSm : s.button, { backgroundColor: bg, opacity: off ? 0.45 : pressed ? 0.75 : 1 }, style, own ? { flexDirection: ownRow(label, rtl) } : null]}
     >
       {busy ? <ActivityIndicator color={ink} size="small" /> : icon ? <Icon name={icon} size={size === 'sm' ? 15 : 18} color={ink} /> : null}
-      <AppText weight="semibold" size={size === 'sm' ? 'small' : 'body'} auto={own} own={own} style={{ color: ink, flexShrink: 1 }} numberOfLines={1}>{label}</AppText>
+      <AppText weight="semibold" size={size === 'sm' ? 'small' : 'body'} auto={own} own={own} style={{ color: ink, flexShrink: 1 }} numberOfLines={1} {...(fit ? { adjustsFontSizeToFit: true, minimumFontScale: 0.75 } : {})}>{label}</AppText>
     </Pressable>
   );
 }
@@ -329,6 +331,7 @@ export function Dot({ tone, size = 9 }: { tone: DotTone; size?: number }) {
  * TextInput's `textAlign` is not swapped for right to left, so the side is said as it is.
  */
 export function Field({ style, multiline, invalid, near, ...rest }: TextInputProps & {
+  ref?: Ref<TextInputInstance>;
   invalid?: boolean;
   /** the words the field belongs to (its label): their side when neither what is typed nor the placeholder has letters (a number) */
   near?: string;
