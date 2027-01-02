@@ -442,7 +442,7 @@ export class MessageSearchService {
       for (const id of held.keys()) if (!searchable(threads.get(id))) this.forget(id);
       const all = threads.list().filter(searchable).sort((a, b) => b.updatedAt - a.updatedAt);
       for (const [i, t] of all.entries()) {
-        if (i % 100 === 99) await breathe();
+        if (i % 25 === 24) await breathe(); // a look at each chat's file, which a slow disk takes its time over
         if (this.closed) return;
         const h = held.get(t.id);
         if (h?.file && h.bot === t.botId && h.file === threads.fileMark(t.id)) continue;
