@@ -7,7 +7,7 @@ import { ConnLine } from './Computers';
 import { Composer } from './Composer';
 import { MessageView, Pending, Words } from './Message';
 import { ShareSheet } from './Share';
-import { Button, Face, GroupFace, IconButton, Sheet, Spinner } from './ui';
+import { Button, Face, GroupFace, IconButton, Sheet, Spinner, doingOf } from './ui';
 
 const titleOf = (th: Thread, t: T): string => (isDefaultThreadTitle(th.title) ? t('chat.new') : th.title.trim());
 
@@ -52,7 +52,7 @@ export function Chat({ botId, threadId }: { botId: string; threadId?: string }) 
   return (
     <main className="page">
       <header className="bar"><IconButton name="back" flip label={t('back')} onClick={() => client.go({ at: 'home' })} />
-        <button type="button" className="who" title={t('chat.settings')} onClick={() => client.go({ at: 'bot', botId })}><Face bot={bot} size={30} working={running} waiting={data.pending.some((p) => p.botId === botId)} /><span className="grow"><b dir="auto">{bot.name}</b><small dir="auto">{thread && chats.length > 1 ? titleOf(thread, t) : bot.job}</small></span></button>
+        <button type="button" className="who" title={t('chat.settings')} onClick={() => client.go({ at: 'bot', botId })}><Face bot={bot} size={30} working={running && doingOf(list.findLast((m) => m.role === 'agent' && m.status === 'streaming')?.parts)} waiting={data.pending.some((p) => p.botId === botId)} /><span className="grow"><b dir="auto">{bot.name}</b><small dir="auto">{thread && chats.length > 1 ? titleOf(thread, t) : bot.job}</small></span></button>
         <IconButton name="chats" label={t('chat.chats')} onClick={() => setSheet('chats')} /><IconButton name="plus" label={t('chat.new')} onClick={() => void fresh()} /></header>
       <ConnLine />
       {/* its own key: with the message box's, React would leave the last chat's messages on the page */}

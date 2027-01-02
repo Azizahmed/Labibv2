@@ -110,17 +110,27 @@ img { max-width: 100%; }
 .foot-site a:not(.brand) { display: inline-block; padding: 5px 0; color: var(--ink-2); }
 .foot-site a:not(.brand):hover { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 .foot-site .rights { margin-inline-start: auto; color: var(--muted); font-size: 14.5px; }
-/* everything on one line, in both languages, from the width where the longer of the two fits */
-@media (min-width: 1130px) {
-  .foot-site .wrap { flex-wrap: nowrap; gap: 16px; }
+/* One line from 1024px up, in both languages (the owner, 2026-12-29). The widths were added up from the font's own
+   advances: each step takes the letters and spaces the longer line has room for there. Narrower, and it wraps */
+@media (min-width: 1024px) {
+  .foot-site .wrap { flex-wrap: nowrap; gap: 12px; padding-inline: 24px; }
   .foot-site nav { flex: 1; min-width: 0; }
-  .foot-site ul { gap: 2px 18px; }
-  .foot-site :is(li, .rights, .email) { font-size: 14px; white-space: nowrap; }
+  .foot-site ul { gap: 2px 9px; }
+  .foot-site :is(li, .rights, .email) { font-size: 12px; white-space: nowrap; }
+  .foot-site .brand { gap: 8px; font-size: 19px; }
+  .foot-site .brand .mark { width: 28px; }
 }
-@media (min-width: 1250px) {
-  .foot-site .wrap { gap: 28px; }
-  .foot-site ul { gap: 2px 22px; }
-  .foot-site :is(li, .rights, .email) { font-size: 14.5px; }
+@media (min-width: 1180px) {
+  .foot-site .wrap { gap: 20px; }
+  .foot-site ul { gap: 2px 14px; }
+  .foot-site :is(li, .rights, .email) { font-size: 13px; }
+}
+@media (min-width: 1320px) {
+  .foot-site .wrap { max-width: 1288px; gap: 24px; padding-inline: var(--gut); }
+  .foot-site ul { gap: 2px 16px; }
+  .foot-site :is(li, .rights, .email) { font-size: 13.5px; }
+  .foot-site .brand { gap: 10px; font-size: 23px; }
+  .foot-site .brand .mark { width: 36px; }
 }
 
 /* ---- legal pages ---- */
@@ -212,6 +222,13 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 
 /* ---- the panel for operators (/admin/) ---- */
 .portal-shell { max-width: var(--col); margin: 0 auto; padding: 44px 24px 72px; }
+/* the operators' panel takes the room a large screen has, and its header and footer line up with it; other pages keep theirs */
+.portal-shell.admin-shell { max-width: 1680px; }
+@media (min-width: 1200px) {
+  body:has(.admin-shell) :is(.top, .foot-site) > .wrap { max-width: 1680px; padding-inline: 24px; }
+}
+/* a box to type in isn't stretched across all of it */
+.admin-shell :is(.panel-grid-2, .search) { max-width: 1040px; }
 .portal-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-block-end: 28px; padding-block-end: 20px; border-block-end: 1px solid var(--line); }
 .portal-hero h1 { font-size: clamp(26px, 3.6vw, 38px); line-height: 1.2; }
 .portal-hero p { color: var(--muted); margin-top: 6px; }
@@ -270,21 +287,37 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 .pill-danger { background: var(--danger-soft); color: var(--danger); }
 .pill-neutral { background: var(--sunken); color: var(--muted); }
 
-.data-table-wrap { overflow-x: auto; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+/* a long table scrolls inside its own box, whose edge shows where it is cut */
+.data-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14.5px; }
 .data-table th { text-align: start; font-weight: 600; color: var(--muted); padding: 10px 12px; border-block-end: 1px solid var(--line); white-space: nowrap; }
 .data-table td { padding: 12px; border-block-end: 1px solid var(--line); vertical-align: middle; }
 .data-table tr:hover td { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.data-table tbody tr:last-child td { border-block-end: 0; }
+/* the first column, which says whose line it is, stays while the rest slides under it (a phone has no room for that) */
+@media (min-width: 761px) {
+  .data-table :is(th, td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--surface); }
+  .data-table tr:hover td:first-child { background: color-mix(in srgb, var(--ink) 3%, var(--surface)); }
+}
 /* one that opens a customer or a team, in a table */
 .link-btn { padding: 0; border: 0; background: none; color: var(--deep); font: inherit; font-weight: 700; text-align: start; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25em; }
 .data-table .sub, .spec-item .sub { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
 .data-table.lines td { white-space: nowrap; }
 .data-table .sub.long { min-width: 220px; max-width: 420px; white-space: normal; overflow-wrap: anywhere; }
 .data-table .button { white-space: normal; text-align: start; }
+.row-acts { display: flex; gap: 6px; }
+.row-acts .button { white-space: nowrap; }
 .portal-shell .part { margin-block: 26px 10px; font-size: 17px; }
 .part-box { margin-top: 26px; padding-top: 22px; border-block-start: 1px solid var(--line); }
 .search { display: flex; gap: 10px; margin-block-end: 16px; }
 .search .field { flex: 1; margin: 0; }
+.search-hint { margin-block: -10px 14px; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 14px; }
+.filter-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 4px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
+.filter-chip:hover { background: var(--sunken); }
+.filter-chip span { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.filter-chip[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--page); }
+.filter-chip[aria-pressed='true'] span { color: inherit; }
 .check { display: flex; align-items: flex-start; gap: 8px; margin-block-end: 14px; color: var(--muted); font-size: 14px; cursor: pointer; }
 .check input { margin-top: 5px; }
 /* the panel's records (components/ops) */
@@ -306,6 +339,10 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 .ops-act > .field-hint { margin-block: 8px 14px; }
 .ops-ready { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ops-ready li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.ops-now { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ops-now button { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 14.5px; text-align: start; }
+.ops-now button:hover { background: var(--sunken); }
+.ops-effects { margin-block-end: 14px; padding-inline-start: 18px; list-style: disc; }
 .ops-bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; margin-block-end: 8px; border-block-end: 1px solid var(--line); }
 .ops-bars > div { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 100%; }
 .ops-bars span { width: min(16px, 45%); border-radius: 4px 4px 0 0; }
@@ -326,16 +363,24 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 .admin-banner h1 { font-size: clamp(24px, 3vw, 32px); margin: 0; }
 .admin-banner p { color: #c8cbd0; margin-top: 4px; font-size: 14.5px; }
 .admin-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: #ffffff1f; color: #fff; font-size: 12.5px; font-weight: 700; margin-block-end: 6px; }
-.server-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.server-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); align-items: start; gap: 16px; margin-block-end: 20px; }
 .server-card { padding: 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 12px; }
 .server-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.server-state { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.server-room { font-size: 17px; font-weight: 700; }
+.server-card > [aria-live]:empty { margin-block-start: -12px; }
+/* what Stop and Remove are about to do, said where they were pressed */
+.confirm-box { display: grid; justify-items: start; gap: 10px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--sunken); font-size: 14px; }
+.confirm-box form { width: 100%; }
+.confirm-box .panel-grid-2 { grid-template-columns: minmax(0, 1fr); }
+.confirm-box .alert { margin: 0; }
 .server-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-block-start: 1px solid var(--sunken); }
 
 @media (max-width: 1100px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 960px) {
-  .panel-grid-2, .server-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* no room for a column beside the content on a phone: the sections sit above it, two to a row */
 @media (max-width: 760px) {
@@ -344,7 +389,7 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
   .admin-pick { display: flex; margin: 0; }
 }
 @media (max-width: 640px) {
-  .kpi-grid, .panel-grid-2, .server-grid { grid-template-columns: 1fr; }
+  .kpi-grid, .panel-grid-2 { grid-template-columns: 1fr; }
   .admin-main .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .admin-main .kpi { padding: 14px; }
   .admin-main .kpi-val { font-size: 21px; }

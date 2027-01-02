@@ -150,7 +150,7 @@ export function MoveComputers({ lang, call, isOwner }: { lang: Lang; call: Call;
 
       <h3 style={{ marginBlock: '22px 8px' }}>{c.list}</h3>
       {page.moves.length === 0 ? <p className="field-hint">{c.none}</p> : (
-        <div className="data-table-wrap">
+        <div className="data-table-wrap" tabIndex={0} role="group" aria-label={c.list}>
           <table className="data-table">
             <thead><tr><th>{c.whose}</th><th>{c.route}</th><th>{c.step}</th><th>{c.away}</th><th>{c.when}</th><th>{c.oldCopy}</th>{isOwner ? <th /> : null}</tr></thead>
             <tbody>

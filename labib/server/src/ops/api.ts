@@ -6,6 +6,7 @@ import { can, type Operator } from '../panel/service';
 import type { Services } from '../services';
 import type { AccountRow } from '../db/tables';
 import { claimCode } from './codes';
+import { nowList } from './now';
 
 /**
  * The routes of the panel's records and of what an owner does with them (`/v1/admin/ops…`), and the few that belong to
@@ -29,7 +30,10 @@ export function mountOpsApi(app: Hono<any>, s: Services, { wrapRefusal, parseJso
   const id = (c: Context, name = 'id'): string => c.req.param(name) ?? '';
 
   /* the records */
-  app.get('/v1/admin/ops', wrapRefusal(async (_c, { op }) => ({ ...(await ops.summary(op)), ready: await reports.readiness(op) })));
+  app.get('/v1/admin/ops', wrapRefusal(async (_c, { op }) => {
+    const [summary, now, ready] = await Promise.all([ops.summary(op), nowList(s, op), reports.readiness(op)]);
+    return { ...summary, now, ready };
+  }));
   app.get('/v1/admin/ops/kind/:kind', wrapRefusal(async (c, { op }) => {
     const show = z.enum(['open', 'over', 'all']).catch('open').parse(c.req.query('show'));
     return ops.list(op, id(c, 'kind'), { show, q: c.req.query('q') ?? '', ...(c.req.query('account') ? { accountId: c.req.query('account')! } : {}) });
@@ -55,7 +59,11 @@ export function mountOpsApi(app: Hono<any>, s: Services, { wrapRefusal, parseJso
     const n = Number(c.req.query('amount'));
     return { ...(await acts.refundMeans(op, id(c), c.req.query('amount') ? n : undefined)), mayRefund: can(op.role, 'refund') };
   }));
-  app.post('/v1/admin/payments/:id/refund', wrapRefusal(async (c, { op }) => acts.refund(op, id(c), { ...(await parseJson(c, Sure.extend({ halalas: z.number().optional() }))), ip: clientIp(c) })));
+  app.post('/v1/admin/payments/:id/refund', wrapRefusal(async (c, { op }) => acts.refund(op, id(c), { ...(await parseJson(c, Sure.extend({ halalas: z.number().optional(), once: z.boolean().optional() }))), ip: clientIp(c) })));
+  app.post('/v1/admin/payments/:id/settled', wrapRefusal(async (c, { op }) => {
+    await acts.settle(op, id(c), { ...(await parseJson(c, z.object({ reason: z.string().max(500) }))), ip: clientIp(c) });
+    return { ok: true };
+  }));
   app.post('/v1/admin/customers/:id/days', wrapRefusal(async (c, { op }) => acts.compensate(op, id(c), { ...(await parseJson(c, Sure.extend({ days: z.number() }))), ip: clientIp(c) })));
   app.post('/v1/admin/customers/:id/email', wrapRefusal(async (c, { op }) => acts.changeEmail(op, id(c), { ...(await parseJson(c, Sure.extend({ email: z.string().max(254) }))), ip: clientIp(c) })));
   app.post('/v1/admin/teams/:id/admin', wrapRefusal(async (c, { op }) => {
@@ -66,7 +74,7 @@ export function mountOpsApi(app: Hono<any>, s: Services, { wrapRefusal, parseJso
   /* who is on the panel: names for whom a record is given to, and for an owner the whole list */
   app.get('/v1/admin/staff', wrapRefusal(async (_c, { op }) => {
     const all = await panel.staff();
-    return can(op.role, 'staff') ? { items: all } : { items: all.map(({ email, role }) => ({ email, role })) };
+    return can(op.role, 'staff') ? { items: all } : { items: all.map(({ email, role, writes }) => ({ email, role, writes })) };
   }));
   app.post('/v1/admin/staff', wrapRefusal(async (c, { op }) => panel.addStaff(op, { ...(await parseJson(c, z.object({ email: z.string().max(254), role: Staff, code: Code }))), ip: clientIp(c) })));
   app.post('/v1/admin/staff/:email/remove', wrapRefusal(async (c, { op }) => { await panel.removeStaff(op, id(c, 'email'), { ...(await parseJson(c, z.object({ code: Code }))), ip: clientIp(c) }); return { ok: true }; }));

@@ -1,11 +1,13 @@
 // Groups of bots (protocol groups.ts): reading a room, posting to it (shown at once as a copy until the computer's
 // message arrives: lib/events.ts swaps it by clientId), making and changing groups. The computer tells who is working
 // (`Group.working`) and what the bots say (`group.message`).
-import { currentGroupChat, groupChats, type Group, type GroupMessage, type MethodParams } from '@appubot/protocol';
+import { currentGroupChat, groupChats, type Group, type GroupMessage, type MethodParams, type Thread } from '@appubot/protocol';
+import type { BotMood } from '@appubot/chat-core'; // LABIB
 import { rpc, upload } from '../../lib/gateway'; // LABIB: `upload`, a room's attached files
 import { toastCallError } from '../../lib/actions';
 import { t as tr } from '../../lib/i18n'; // LABIB: the failures and the delete confirmation in the interface's language (labib.ft.gr.*)
 import { byId, getState, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { useWorkMood } from '../../lib/workMood'; // LABIB
 
 let seq = 0;
 
@@ -82,26 +84,17 @@ export async function sendGroupMessage(groupId: string, chatId: string, text: st
   }
 }
 
-/** When each member started on its current work (`groupId:botId`), from when this window first heard of it. */
-const workingSince = new Map<string, number>();
-
-/** Since when a member has been working: kept across the room's re-renders and visits, so its timer doesn't restart. */
-export function memberWorkingSince(groupId: string, botId: string): number {
-  const key = `${groupId}:${botId}`;
-  const at = workingSince.get(key);
-  if (at !== undefined) return at;
-  const now = Date.now();
-  workingSince.set(key, now);
-  return now;
+/**
+ * LABIB: what a member is doing in this room, for its face: read from the hidden thread it answers in (chat-core
+ * `botWorkMood`), or that it needs you. Undefined while that thread is neither running nor waiting.
+ */
+export function useMemberMood(groupId: string, botId: string): BotMood | undefined {
+  const mine = (t: Thread): boolean => t.source === 'group' && t.groupId === groupId && t.botId === botId;
+  const waiting = useStore((s) => s.threads.some((t) => mine(t) && t.status === 'waiting'));
+  const running = useStore((s) => s.threads.find((t) => mine(t) && t.status === 'running')?.id);
+  const work = useWorkMood(undefined, running);
+  return waiting ? 'needs-you' : work;
 }
-
-/** Note who started and stopped working (each change of the groups): a member that stopped starts afresh next time. */
-export function trackGroupWork(groups: readonly Group[], now = Date.now()): void {
-  const on = new Set(groups.flatMap((g) => g.working.map((b) => `${g.id}:${b}`)));
-  for (const key of workingSince.keys()) if (!on.has(key)) workingSince.delete(key);
-  for (const key of on) if (!workingSince.has(key)) workingSince.set(key, now);
-}
-useStore.subscribe((s, prev) => { if (s.groups !== prev.groups) trackGroupWork(s.groups); });
 
 /** A new thread in the group (the computer reuses an empty current one); every member starts it afresh. */
 export async function newGroupChat(groupId: string): Promise<void> {

@@ -48,12 +48,15 @@ describe('a goal, the agent update and the search titles in Arabic', () => {
   const goal = { id: 'g', objective: 'x', status: 'active', startedAt: 0, updatedAt: 0, turns: 2, maxTurns: 20 } as unknown as Goal;
 
   it('a goal’s line', () => {
-    const line = goalStatusWords(goal, 240_000, 'turns', 'ar');
-    expect(line).toMatch(ARABIC);
-    expect(line).toBe(`الدورة 3 من 20 · ${ISO('4 د')}`);
-    expect(goalStatusWords({ ...goal, status: 'paused' } as Goal, 0, 'turns', 'ar')).not.toMatch(/Paused|turns/);
-    expect(goalStatusWords({ ...goal, status: 'done', updatedAt: 60_000 } as Goal, 0, 'turns', 'ar')).not.toMatch(/Done|turns/);
-    expect(goalStatusWords(goal, 240_000, 'turns', 'en')).toMatch(/^Turn/);
+    setLocale('ar');
+    // which turn it is on, and no time at work
+    expect(goalStatusWords(goal)).toBe('الدورة 3 من 20');
+    expect(goalStatusWords({ ...goal, status: 'paused' } as Goal)).not.toMatch(/Paused|turns/);
+    expect(goalStatusWords({ ...goal, status: 'done', updatedAt: 60_000 } as Goal)).not.toMatch(/Done|turns|·/);
+    setLocale('en');
+    expect(goalStatusWords(goal)).toBe('Turn 3 of 20');
+    expect(goalStatusWords({ ...goal, status: 'done', updatedAt: 60_000 } as Goal)).toBe('Done in 2 turns');
+    setLocale('ar');
   });
 
   it('the agent update notice', () => {

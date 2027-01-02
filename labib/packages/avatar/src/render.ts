@@ -16,7 +16,7 @@ import {
 } from './catalog';
 import { desaturate, hex, parseHex, shade } from './colour';
 import { clamp, plain as js } from './num';
-import { portraitSvg } from './portrait';
+import { COG, portraitSvg } from './portrait';
 import type { AvatarStyle } from './style';
 
 export { hex, parseHex, shade, desaturate } from './colour';
@@ -275,6 +275,8 @@ export function overlay(state: AvatarState, colour: number): string {
     case 'writing': return ink(colour) + PENCIL;
     case 'notification': return PING;
     case 'asleep': return zzz(colour);
+    // Labib's own state: the Rust has no such markup to match
+    case 'working': return `<g class="ff-badge">${COG}</g>`;
     default: return '';
   }
 }

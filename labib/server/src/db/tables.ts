@@ -210,8 +210,9 @@ export interface PaymentMeta {
   /**
    * What this payment paid for and didn't get: the computer it set up, or the resize a plan change or renewal asked for,
    * which the host refused or which never worked. Kept so it is refunded or done by hand (`refund`); nothing is undone by itself.
+   * `handled`: an operator did it by hand, so it waits for nobody; what failed stays written.
    */
-  notApplied?: { what: 'create' | 'resize'; computerId: string; at: number; why: 'refused' | 'failed'; shape?: CloudShape };
+  notApplied?: { what: 'create' | 'resize'; computerId: string; at: number; why: 'refused' | 'failed'; shape?: CloudShape; handled?: { at: number; by: string } };
 }
 export interface PaymentRow {
   /** the order id we gave the provider (`ord_…`) */

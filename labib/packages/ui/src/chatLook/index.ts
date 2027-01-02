@@ -1,35 +1,22 @@
 /**
  * The chat's look of wave 3 (owner's reference wave3-01/02): an agent's reply reads as plain text under a line with its
- * picture, its name and what the turn took ("worked 3.2 sec · 1 tool action ›"), and each chat's header carries the
+ * picture, its name and what the turn ran ("1 tool action ›"), and each chat's header carries the
  * agent's (or team's) picture, name and role line with a row of icon buttons. What's here has no React: the words, and
  * which replies start a group (a new line over them).
  */
-import { formatDuration, t, tn, type TurnHeader } from '@appubot/chat-core';
+import { tn, type TurnOutcome } from '@appubot/chat-core';
 import { turnHeaderWords } from '../appWords';
 
 export { CHAT_LOOK_AR, CHAT_LOOK_EN } from './strings';
 export * from './room';
 
-const UNIT: Record<string, string> = { d: 'labib.chatLook.day', h: 'labib.chatLook.hr', m: 'labib.chatLook.min', s: 'labib.chatLook.sec' };
-
 /**
- * A settled span as the reply's line says it: chat-core's `formatDuration` ("4.2s", "1m 3s") with its units as words,
- * "3.2 sec", "1 min 3 sec", «3.2 ث»; under a second, "under a second".
+ * The muted line over a settled reply: how many tool actions the turn ran, when it ran any ("1 tool action"); a turn
+ * stopped or cut off says so first, without why (the failure card under the reply says that). Never how long it took
+ * (the owner, 2027-01-02: no seconds in the chat).
  */
-export function spanWords(ms: number): string {
-  const text = formatDuration(ms);
-  if (/^\d+ms$/.test(text)) return t('labib.chatLook.underSecond');
-  return text.replace(/(\d+(?:\.\d+)?)([dhms])\b/g, (_, n: string, u: string) => `${n} ${t(UNIT[u]!)}`);
-}
-
-/**
- * The muted line over a settled reply: how long the turn took ("worked 3.2 sec"; a turn stopped or cut off says so,
- * `turnHeaderWords`, without its reason: the failure card under the reply says it), then how many tool actions it ran when it ran any ("· 1 tool action").
- */
-export function replyMetaWords(h: TurnHeader, ms: number | null, tools: number): string {
-  const head = h.outcome === 'completed'
-    ? (ms !== null && Number.isFinite(ms) && ms >= 0 ? t('labib.chatLook.worked', { time: spanWords(ms) }) : '')
-    : turnHeaderWords({ ...h, reason: null }); // why it stopped is the failure card's to say, under the reply
+export function replyMetaWords(outcome: TurnOutcome, tools: number): string {
+  const head = outcome === 'completed' ? '' : turnHeaderWords({ outcome, elapsed: null, reason: null });
   const count = tools > 0 ? tn('labib.chatLook.tools', tools) : '';
   return [head, count].filter(Boolean).join(' · ');
 }

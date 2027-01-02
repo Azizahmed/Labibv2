@@ -1,11 +1,12 @@
 // One agent reply, laid out like Synara's MessagesTimeline turn (MIT): flat (no bubble, no avatar); while it runs,
-// a live "Working for 12s" header over live rows and a shimmering "Thinking" line; once settled, the work folds
-// behind "Worked for 20s ˅" and the final answer reads below it, followed by the edited-files card and a footer
+// live rows and a shimmering "Thinking" line; once settled, the work folds
+// behind "Details ˅" and the final answer reads below it, followed by the edited-files card and a footer
 // (copy, time). A turn you watched holds its live layout for a beat, then folds its work away with the disclosure
-// motion. In the answers-only chat view (settings.chatView, the default) none of the work shows: "Working for 12s"
-// and what the bot asks or sends while it runs, then just its reply, set in a text-message bubble (`ReplyBubble`).
+// motion. In the answers-only chat view (settings.chatView, the default) none of the work shows: what the bot is doing
+// (its face, and one word) and what the bot asks or sends while it runs, then just its reply, set in a text-message bubble (`ReplyBubble`).
 // The desktop always shows the answers view now; with Settings › Appearance › Chat shows: Everything, the bot's work
 // reads as a trail above it (WorkTrail.tsx, after MonoCode's), and the reply under the trail stays exactly the same.
+// LABIB: no clock and no time at work anywhere here (the owner, 2027-01-02): the bot's face shows what it is doing.
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { unreadMark, type Bot, type Message, type Part } from '@appubot/protocol';
 import { BotAvatar, cn } from '../../components/ui';
@@ -17,8 +18,8 @@ import { CardPart } from './CardPart'; // LABIB: a bot's cards (show_component)
 import { McpAppCard } from '@labib/ui/McpAppCard'; // LABIB: MCP Apps (a connector's own interface)
 import { mcpAppsBridge } from './mcpAppsBridge'; // LABIB: MCP Apps
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
-import { LiveElapsed } from './LiveTimer';
-import { iso, stepWords } from '@labib/ui/appWords'; // LABIB: the working row in the interface's language (release check 6cb8435, Found B)
+import { stepWords, turnHeaderWords, workWords } from '@labib/ui/appWords'; // LABIB: the working row in the interface's language (release check 6cb8435, Found B)
+import { activityOf, useSteady } from '@labib/ui/BotAvatar'; // LABIB: the face's state, and the word beside it
 import { useT, t as say, tn as sayN, useLocale } from '../../lib/i18n'; // LABIB: in the interface's language (`say`: labib.app.c.*)
 import { ChatMarkdown } from './Markdown';
 import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
@@ -29,11 +30,11 @@ import { FormCard } from './FormCard';
 import { ReactionChip } from './Reactions';
 import { MessageActions } from './MessageActions';
 import { usePlaceWords } from './PlaceBar'; // LABIB
-import { botWaits, waitedMs } from '@appubot/chat-core'; // LABIB
+import { botWaits } from '@appubot/chat-core'; // LABIB
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
-  capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
-  botWorkMood, intlLocale, linkMentions, liveStepLabel, reactionBy, type BotMood,
+  capOpenTools, chunkWork, answerOnly, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
+  botWorkMood, linkMentions, liveStepLabel, reactionBy, type BotMood,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
 import { call } from '../../lib/actions';
@@ -42,7 +43,7 @@ import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
 import { WorkTrail } from './WorkTrail';
 import { Bubble, type BubbleSpot } from './Bubble';
 import { ReplyHead } from './ReplyHead'; // LABIB: the line over a reply, its picture, name and what it took (wave 3 #1)
-import { replyMetaWords } from '@labib/ui/chatLook'; // LABIB: "worked 3.2 sec · 1 tool action" in the interface's language
+import { replyMetaWords } from '@labib/ui/chatLook'; // LABIB: "Stopped · 1 tool action" in the interface's language
 
 /** How long a turn that just ended keeps its live layout before folding (Synara's ACTIVE_TURN_LAYOUT_SETTLE_DELAY_MS). */
 export const SETTLE_HOLD_MS = 180;
@@ -52,8 +53,6 @@ interface Ctx {
   interrupted: boolean;
   /** LABIB: Labib's restart cut the turn off (`stopReason` `restarted`): its question card says so */
   restarted?: boolean;
-  /** when the turn stopped streaming; a call still running then shows how long it ran */
-  endedAt?: number;
   /** the live layout (streaming, or holding it for a beat after): open tool rows keep the newest */
   live: boolean;
   lastIndex: number;
@@ -61,7 +60,7 @@ interface Ctx {
   /** the turn's bot (a form card switching its apps) */
   botId?: string;
   /** its colour (a voice note lights up in it while it plays) */
-  /** rows inside the folded "Worked for" region: spaced further apart, never capped */
+  /** rows inside the folded steps region: spaced further apart, never capped */
   folded?: boolean;
   /** the answers-only chat view: reply text sits in a bubble */
   bubble?: boolean;
@@ -139,7 +138,7 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
         : <ChatMarkdown text={text} streaming={isLast} className={ctx.flat ? 'chat-reply-flat' : undefined /* LABIB: a text message's type, no bubble (wave 3 #1) */} />;
     }
     case 'thought': return <ThoughtRow text={part.text} />;
-    case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
+    case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} />;
     case 'file': return ctx.bubble ? <div className="flex"><FileTile file={part.file} /></div> : <FileTile file={part.file} />;
     case 'page': return <PageLink part={part} threadId={ctx.threadId} />; // LABIB: the page lives in Pages (feedback 2026-12-20 #5)
     // LABIB: a bot's card (show_component), the reply's width
@@ -207,7 +206,6 @@ function chunkRow(c: Chunk, ctx: Ctx, liveTail: boolean): ReactNode {
       settled={ctx.settled}
       liveTail={liveTail}
       interrupted={ctx.interrupted}
-      endedAt={ctx.endedAt}
       folded={ctx.folded}
     />
   );
@@ -259,67 +257,71 @@ function Flow({ list, ctx }: { list: Chunk[]; ctx: Ctx }) {
   );
 }
 
-/** "Working for 12s" over a hairline: the counting-up twin of a settled turn's header. */
-function WorkingHeader({ since }: { since: number }) {
-  const t = useT(); // LABIB: in the interface's language
-  return (
-    <div className="mb-2">
-      <div className="-ms-0.5 pb-2 text-copy leading-normal text-muted">
-        {t('labib.app.work.for')} <span className="tabular-nums"><LiveElapsed since={since} /></span>
-      </div>
-      <div aria-hidden className="h-px w-full bg-border" />
-    </div>
-  );
+/** What a live reply's bot is doing. A task handed to another agent holds nothing until it answers: working. */
+const liveMood = (msg: Message): BotMood => (msg.from ? 'working' : botWorkMood(msg.parts));
+
+/**
+ * What a live reply's face shows: the work, unless the bot waits for you, or for a free place to work (it rests). The
+ * face over the reply and the row under it read the same, so they never say two things.
+ */
+function useLiveFace(threadId: string, botId: string | undefined, mood: BotMood) {
+  const thread = useStore((s) => s.threads.find((t) => t.id === threadId));
+  const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && t.source !== 'group' && t.status === 'waiting') : thread?.status === 'waiting'));
+  // LABIB: the agent it was handed to waits for a free place on the cloud computer
+  const waits = useStore((s) => !!botId && !needsYou && botWaits(s.threads, botId));
+  const doing: BotMood = needsYou ? 'needs-you' : waits ? 'rest' : mood;
+  return { thread, needsYou, waits, doing };
 }
 
 /**
- * The answers-only view's live turn: the bot itself at work (its avatar's working motion, or hopping when it needs
- * you) and how long it has been at it, like a messaging app's typing indicator. A memo: the reply streaming in above
- * it doesn't draw it again.
+ * The answers-only view's live turn: the bot itself at work (its face shows thinking, working, writing, or that it needs
+ * you) and one word for it, like a messaging app's typing indicator. A memo: the reply streaming in above it doesn't
+ * draw it again.
  */
 const WORKING_STATES = {
-  working: { label: 'Working', active: true },
-  'needs-you': { label: 'Waiting for you', active: false },
+  working: { active: true },
+  'needs-you': { active: false },
 } as const;
 
 /**
- * The working row of the answers view, on Rare UI's status line: the bot's avatar, what it is doing in plain words,
- * shimmering ("Reading report.md", "Using Gmail", "Typing…" once the reply comes in; chat-core's `liveStepLabel`), and
- * how long. It says "Working" from the moment you send, before the bot's first step (the owner, 2026-11-27: an avatar
- * alone with a bare clock read as nothing happening). It names no tool and shows no command (the owner's call, 2026-11-15, on
- * seeing "Running nohup google-chrome --no-…" beside it): a step with no plain words for it says "Working".
+ * The working row of the answers view, on Rare UI's status line: the bot's avatar and what it is doing in plain words,
+ * shimmering ("Thinking", "Reading report.md", "Using Gmail", "Writing" once the reply comes in; chat-core's
+ * `liveStepLabel`). It says something from the moment you send, before the bot's first step (the owner, 2026-11-27: an
+ * avatar alone read as nothing happening), and no time at all (the owner, 2027-01-02). It names no tool and shows no
+ * command (the owner's call, 2026-11-15, on seeing "Running nohup google-chrome --no-…" beside it): a step with no plain
+ * words for it says "Working".
  */
-const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step, mood, faced }: {
-  threadId: string; since: number;
+const BotWorkingRow = memo(function BotWorkingRow({ threadId, botId, step, mood, faced }: {
+  threadId: string;
   /** LABIB: its picture is already over the reply (ReplyHead), so the line is its words alone */
   faced?: boolean;
-  /** what its avatar shows the bot doing (chat-core botWorkMood); unknown: `working` */
-  mood?: BotMood;
+  /** what the bot is doing (`liveMood`): its avatar and the word show it */
+  mood: BotMood;
   /** another bot working on a task handed to it from this chat (`Message.from`): it waits for you in its own chat */
   botId?: string;
   /** what the bot is doing now, in plain words */
   step?: string;
 }) {
   useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
-  const thread = useStore((s) => s.threads.find((t) => t.id === threadId));
+  const { thread, needsYou, waits, doing } = useLiveFace(threadId, botId, mood);
   const bot = useStore((s) => s.bots.find((b) => b.id === (botId ?? thread?.botId)));
-  const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && t.source !== 'group' && t.status === 'waiting') : thread?.status === 'waiting'));
-  const t = useT(); // LABIB: said in the interface's language, a step by its plain words (@labib/ui appWords)
-  // LABIB: the agent it was handed to waits for a free place on the cloud computer
-  const waits = useStore((s) => !!botId && !needsYou && botWaits(s.threads, botId));
   const place = usePlaceWords();
-  const label = waits && bot ? place.agent(bot.name) : needsYou ? (botId && bot ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : t('labib.app.work.waiting'))
-    : botId && bot ? t('labib.app.work.botWorking', { bot: iso(bot.name) }) : stepWords(step ?? WORKING_STATES.working.label);
+  const activity = activityOf(doing);
+  const other = botId && bot ? bot.name : undefined;
+  // LABIB: said in the interface's language (@labib/ui appWords): a tool by its step's plain words, else the state's
+  const label = waits && bot ? place.agent(bot.name)
+    : step && activity.turn === 'working' ? stepWords(step) : workWords(activity, other);
+  // the word changes when the face does, so neither flickers over a quick tool
+  const shown = useSteady({ doing, label }, activity.turn ?? null);
   return (
     <AiStatus
       ref={syncAnimationsToTimelineOrigin}
       className={faced ? 'py-1 [&>[data-slot=ai-status-icon]]:hidden' : 'py-1' /* LABIB */}
       state={needsYou ? 'needs-you' : 'working'}
       states={WORKING_STATES}
-      label={label}
-      icon={<BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : mood ?? 'working'} />}
+      label={shown.label}
+      icon={<BotAvatar bot={bot} size={26} mood={shown.doing} />}
       iconSize={26}
-      time={<LiveElapsed since={since} />}
     />
   );
 });
@@ -330,13 +332,12 @@ function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx;
   const themed = useMessagesTheme();
   const run = useMemo(() => (themed && answers ? bubbleRun(list) : undefined), [themed, answers, list]);
   const step = useMemo(() => (answers && !msg.from ? liveStepLabel(msg.parts) : undefined), [answers, msg.from, msg.parts]);
-  const mood = useMemo(() => (msg.from ? undefined : botWorkMood(msg.parts)), [msg.from, msg.parts]);
+  const mood = useMemo(() => liveMood(msg), [msg]);
   return (
     <div className="flex flex-col">
-      {ended || answers ? null : <WorkingHeader since={msg.createdAt} />}
       {list.length ? <div className="pb-1"><Flow list={list} ctx={run ? { ...ctx, bubbleRun: run } : ctx} /></div> : null}
       {/* with the work trail on, its status line above says the bot is working */}
-      {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={step} mood={mood} faced={ctx.faced /* LABIB */} /> : <ThinkingRow />}
+      {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} botId={msg.from?.botId} step={step} mood={mood} faced={ctx.faced /* LABIB */} /> : <ThinkingRow />}
       {ended || msg.from || isLocalId(msg.id) ? null : <QuietNotice msg={msg} />}
     </div>
   );
@@ -382,11 +383,9 @@ function QuietNotice({ msg }: { msg: Message }) {
   useEffect(() => () => { if (useStore.getState().convo[msg.threadId]?.byId[msg.id]?.status !== 'streaming') lastChange.delete(msg.id); }, [msg.id, msg.threadId]);
   const quiet = quietFor(msg.parts, since, Math.max(now, since), waitingOnYou);
   if (quiet === null) return null;
-  // LABIB: the minutes in the interface's language ("٥ دقائق"), not the English "5m"
-  const time = new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: 'minute', unitDisplay: 'long' }).format(Math.floor(quiet / 60_000));
   return (
     <div role="status" className="flex h-6 items-center gap-2 ps-0.5 text-[11px] text-muted">
-      <span>{say('chat.turn.quiet', { time })}</span>
+      <span>{say('labib.app.work.quiet') /* LABIB: without the minutes */}</span>
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId: msg.threadId }, { errorTitle: say('composer.stopFailed') })}>{say('composer.stop')}</button>
     </div>
   );
@@ -403,8 +402,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
   const changes = useMemo(() => turnFileChanges(msg.parts), [msg.parts]);
   const [open, setOpen] = useState(false);
   const themed = useMessagesTheme();
-  const header = turnHeader(msg, endAt);
-  const label = formatTurnHeaderLabel(header);
+  const label = turnHeaderWords(turnHeader(msg, endAt)); // LABIB: in the interface's language, without the time
   const answerText = L.answer.map((x) => (x.part.type === 'text' ? x.part.text : '')).filter((t) => t.trim()).join('\n\n');
   const folded = { ...ctx, folded: true };
 
@@ -485,19 +483,19 @@ function HandoffAnswer({ from, children }: { from: NonNullable<Message['from']>;
 
 /**
  * LABIB: the line over a reply outside the Messages theme (wave 3 #1, ReplyHead.tsx): on the first reply of an agent's
- * run its picture and name (another agent's answer in its colour), and on a settled turn what it took ("worked 3.2 sec
- * · 1 tool action ›"), which opens the turn's steps as the chat's tool rows. With the work trail on, the trail under it
- * says what the turn took and holds the steps, so the line only names the agent.
+ * run its picture and name (another agent's answer in its colour), and on a settled turn what it ran ("1 tool action ›"),
+ * which opens the turn's steps as the chat's tool rows. With the work trail on, the trail under it holds the steps, so
+ * the line only names the agent.
  */
-function TurnHead({ msg, ctx, head, live, endAt, trail }: { msg: Message; ctx: Ctx; head: boolean; live: boolean; endAt: number; trail: boolean }) {
+function TurnHead({ msg, ctx, head, live, trail }: { msg: Message; ctx: Ctx; head: boolean; live: boolean; trail: boolean }) {
   const [open, setOpen] = useState(false);
   const bot = useStore((s) => s.bots.find((b) => b.id === ctx.botId));
   const L = useMemo(() => layoutTurn(msg.parts), [msg.parts]);
   const work = useMemo(() => chunkWork(L.work), [L.work]);
   const tools = useMemo(() => L.work.filter((x) => x.part.type === 'tool_call').length, [L.work]);
   const steps = !live && !trail && L.hasWork;
-  const asks = useStore((s) => live && s.threads.find((x) => x.id === msg.threadId)?.status === 'waiting');
-  const meta = live || trail ? undefined : replyMetaWords(turnHeader(msg, endAt), endAt - msg.createdAt - waitedMs(msg, endAt) /* LABIB */, tools);
+  const face = useLiveFace(msg.threadId, msg.from?.botId, liveMood(msg));
+  const meta = live || trail ? undefined : replyMetaWords(turnHeader(msg).outcome, tools);
   // a reply in a run, with nothing it ran: no line at all, like the reference's plain replies
   if (!head && !steps) return null;
   return (
@@ -505,7 +503,7 @@ function TurnHead({ msg, ctx, head, live, endAt, trail }: { msg: Message; ctx: C
       <ReplyHead
         bot={bot}
         name={head ? (msg.from?.name ?? bot?.name ?? ctx.botName) : undefined}
-        mood={live ? (asks ? 'needs-you' : botWorkMood(msg.parts) ?? 'working') : undefined}
+        mood={live ? face.doing : undefined}
         colored={!!msg.from}
         meta={head || steps ? meta : undefined}
         open={open}
@@ -580,7 +578,6 @@ function Turn({ msg, botName, cwd, head }: { msg: Message; botName: string; cwd?
     settled: !streaming,
     interrupted: msg.status === 'cancelled' || msg.status === 'error',
     restarted: msg.status === 'cancelled' && msg.stopReason === 'restarted', // LABIB
-    endedAt: streaming ? undefined : endAt,
     live,
     lastIndex: msg.parts.length - 1,
     botName,
@@ -604,9 +601,9 @@ function Turn({ msg, botName, cwd, head }: { msg: Message; botName: string; cwd?
   return (
     <div data-quotable data-image-gallery className="contents">
       {/* LABIB: the line over the reply, and the turn's steps it opens (wave 3 #1) */}
-      {flat ? <TurnHead msg={msg} ctx={ctx} head={!!head} live={live} endAt={endAt} trail={trail} /> : null}
+      {flat ? <TurnHead msg={msg} ctx={ctx} head={!!head} live={live} trail={trail} /> : null}
       {/* one trail across the turn's live and settled layouts, so it folds its work away as the turn ends */}
-      {trail && !msg.from ? <WorkTrail msg={msg} endAt={endAt} /> : null}
+      {trail && !msg.from ? <WorkTrail msg={msg} /> : null}
       {/* LABIB: under the agent's name, not under its picture (chatLook.css) */}
       {flat ? <div className="chat-reply-body flex min-w-0 flex-col">{reply}</div> : reply}
     </div>

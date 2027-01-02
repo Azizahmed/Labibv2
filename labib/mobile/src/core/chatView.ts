@@ -2,7 +2,8 @@
  * A thread's messages as the rows the chat draws (and a room's messages likewise): what the person said, what the bot
  * said, and what the bot did meanwhile, compactly. A reply is drawn as the desktop's answers view draws it: its parts
  * in order (`blocks`: words in bubbles, the bot's cards, pictures inline, files as tiles, forms, what it learned), with
- * its tool calls folded into one "Worked for …" line that opens to a list (chat-core's `toolSentence` words each).
+ * its tool calls folded into one line that opens to a list (chat-core's `toolSentence` words each). How long anything
+ * took is never shown (the owner, 2027-01-02).
  * Pure: the screen only draws rows.
  */
 import { translate } from './i18n';
@@ -71,10 +72,6 @@ export type Row =
       steps: Step[];
       /** the reply is still being written */
       streaming: boolean;
-      /** it is thinking or working but has said nothing yet */
-      working: boolean;
-      /** how long it worked, once settled (ms), when it did any work */
-      workedMs?: number;
       error?: string;
       stopped: boolean;
       /** the latest multiple-choice question (`ask_user`); it is drawn as a block where it was asked */
@@ -157,23 +154,12 @@ export function blocksOf(parts: readonly Part[]): Block[] {
   return out;
 }
 
-/** The text a reply shows: its text parts in order (a thought is not shown; the "working" line stands for it), and its apps' lines. */
+/** The text a reply shows: its text parts in order (a thought is not shown; the face's "Thinking" stands for it), and its apps' lines. */
 function visibleText(parts: readonly Part[]): string {
   return parts.map((p) => (p.type === 'text' ? p.text : p.type === 'app' ? appLine(p) : '')).filter(Boolean).join('\n\n').trim();
 }
 
-/** How long a settled reply worked: its tools' first start to their last end, else the message's own life. */
-export function workedFor(m: Pick<Message, 'parts' | 'createdAt' | 'updatedAt'>): number | undefined {
-  const tools = m.parts.filter((p): p is ToolCallPart => p.type === 'tool_call');
-  if (!tools.length) return undefined;
-  const starts = tools.map((t) => t.startedAt).filter((x): x is number => typeof x === 'number');
-  const ends = tools.map((t) => t.endedAt).filter((x): x is number => typeof x === 'number');
-  const from = starts.length ? Math.min(...starts, m.createdAt) : m.createdAt;
-  const to = Math.max(m.updatedAt, ...ends);
-  return to > from ? to - from : undefined;
-}
-
-/** A message as a row, or null when there is nothing to draw (a reply's empty shell that isn't working). `failed`: ids of sends that did not go. */
+/** A message as a row, or null when there is nothing to draw (a settled reply's empty shell). `failed`: ids of sends that did not go. */
 export function rowOf(m: Message, failed: ReadonlySet<string> = NONE): Row | null {
   if (m.role === 'user') {
     const raw = messageRawText(m);
@@ -208,13 +194,10 @@ export function rowOf(m: Message, failed: ReadonlySet<string> = NONE): Row | nul
     };
   }
   const question: Question | undefined = asked ? { id: asked.questionId, text: asked.question, options: asked.options, answered: asked.answer !== undefined, ...(asked.answer !== undefined ? { answer: asked.answer } : {}) } : undefined;
-  // asking the person (a question, a form) isn't working: the card says what it waits for
-  const working = live && !text && !blocks.length && !question;
-  if (!blocks.length && !steps.length && !working && !question && !m.error) return null;
-  const worked = live ? undefined : workedFor(m);
+  // a reply being written is drawn even while it is empty: its face and what it does stand there (core/doing.ts)
+  if (!live && !blocks.length && !steps.length && !question && !m.error) return null;
   return {
-    kind: 'agent', id: m.id, text, blocks, steps, streaming: live, working,
-    ...(worked !== undefined ? { workedMs: worked } : {}),
+    kind: 'agent', id: m.id, text, blocks, steps, streaming: live,
     ...(m.status === 'error' ? { error: m.error ?? '' } : {}),
     stopped: m.status === 'cancelled',
     ...(question ? { question } : {}),
@@ -251,9 +234,6 @@ export function stepsTally(steps: readonly Step[]): { count: number; running: nu
   return { count: steps.length, running: steps.filter((s) => s.status === 'running').length, failed: steps.filter((s) => s.status === 'failed').length };
 }
 
-/** The step that runs now (the newest one), for the live line ("Running npm test…"). */
-export const liveStep = (steps: readonly Step[]): Step | undefined => [...steps].reverse().find((s) => s.status === 'running');
-
 /**
  * A failed turn's own words under "The bot couldn't finish": what the core refused in Arabic when it is one of its own
  * refusals (the cloud computer's network hold full, its agents at once; @labib/outward refusals.ts), else the agent's
@@ -279,21 +259,6 @@ export function failedWords(error: string, lang: 'ar' | 'en'): string {
 export function previewLine(preview: string, lang: 'ar' | 'en', turnFailed: boolean): string {
   const failed = turnFailed ? /^Error: (.+)$/s.exec(preview) : null;
   return failed ? `${translate(lang, 'chat.failed')}: ${failedWords(failed[1]!, lang)}` : preview;
-}
-
-/**
- * A duration as the "Worked for" line says it: seconds under a minute, minutes and seconds under an hour, then hours
- * and minutes; Latin digits in both languages (the app's habit), the units in the language.
- */
-export function durationText(ms: number, lang: 'ar' | 'en'): string {
-  const s = Math.max(1, Math.round(ms / 1000));
-  const u = lang === 'ar' ? { h: 'س', m: 'د', s: 'ث' } : { h: 'h', m: 'm', s: 's' };
-  const sep = lang === 'ar' ? ' ' : '';
-  if (s < 60) return `${s}${sep}${u.s}`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return s % 60 ? `${m}${sep}${u.m} ${s % 60}${sep}${u.s}` : `${m}${sep}${u.m}`;
-  const h = Math.floor(m / 60);
-  return m % 60 ? `${h}${sep}${u.h} ${m % 60}${sep}${u.m}` : `${h}${sep}${u.h}`;
 }
 
 /**

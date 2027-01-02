@@ -38,7 +38,7 @@ describe("the chat's look (wave 3 #1)", () => {
     expect(turn).toContain('const flat = !useMessagesTheme();');
     expect(turn).toContain('return ctx.bubble && !ctx.flat');
     expect(turn).toContain("className={ctx.flat ? 'chat-reply-flat' : undefined");
-    expect(turn).toContain('{flat ? <TurnHead msg={msg} ctx={ctx} head={!!head} live={live} endAt={endAt} trail={trail} /> : null}');
+    expect(turn).toContain('{flat ? <TurnHead msg={msg} ctx={ctx} head={!!head} live={live} trail={trail} /> : null}');
     // react, copy, ⋯ under the reply
     expect(turn).toMatch(/answerText && answers && ctx\.flat \? \([\s\S]*?<MessageActions text=\{answerText\} msg=\{msg\} at=\{endAt\} side="right"/);
     // the line opens the turn's steps, the chat's own tool rows

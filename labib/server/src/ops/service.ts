@@ -5,7 +5,7 @@ import { E } from '../errors';
 import { MailError } from '../adapters/messaging/mailer';
 import { bodyText, mailDate, subjectLine, type MailBlock, type MailDoc, type MailLang } from '../adapters/messaging/template';
 import { PanelRefusal, type Operator, type PanelService } from '../panel/service';
-import { DAY, errMessage, newId } from '../util';
+import { DAY, errMessage, MINUTE, newId } from '../util';
 import { isKind, KINDS, kindOf, mayRead, mayWrite, type FieldDef, type Kind } from './kinds';
 import { policyDrafts } from './templates';
 
@@ -18,6 +18,7 @@ const LIST_LIMIT = 200;
 const SEARCH_SPAN = 3_000;
 const TEXT_MAX = 300, LONG_MAX = 20_000;
 const HOUR = 3_600_000;
+const RIYADH_MS = 3 * HOUR;
 /** the furthest a date may be: a mistyped year is refused, not kept */
 const FAR_MS = 20 * 366 * DAY;
 /** how many reports one person sends in a day, and how many answers to one */
@@ -55,6 +56,11 @@ function fieldValue(f: FieldDef, v: unknown): unknown {
     }
   }
 }
+
+/** today in Riyadh, as a date field keeps a day: its first moment there */
+const today = (now: number): number => Date.parse(new Date(now + RIYADH_MS).toISOString().slice(0, 10)) - RIYADH_MS;
+/** how two invoice numbers are compared */
+const numberKey = (v: unknown): string => (typeof v === 'string' ? v.trim().toLowerCase() : '');
 
 /** the same day of the next month or year (the last day of a shorter month), in UTC */
 export function nextDue(at: number, every: unknown): number {
@@ -182,7 +188,12 @@ export class OpsService {
     }
     if (o.assignee !== undefined) {
       const to = o.assignee?.trim().toLowerCase() || null;
-      if (to && !(await this.panel.staff()).some((s) => s.email === to)) bad();
+      // only a new hand is judged: one who has it already doesn't keep the record from being saved
+      if (to && to !== was?.assignee) {
+        const s = (await this.panel.staff()).find((x) => x.email === to);
+        if (!s) bad();
+        else if (!mayWrite(s.role, kind)) throw new PanelRefusal('assigneeCannot');
+      }
       out.assignee = to;
     }
     if (o.email || o.accountId !== undefined) {
@@ -205,6 +216,55 @@ export class OpsService {
     return out;
   }
 
+  /**
+   * What a kind asks beyond its fields' types, and what it fills in by itself. Only what this edit sets is judged: a record
+   * saved before a rule was made can still be noted, closed, or put right a part at a time.
+   */
+  private async ruled(kind: Kind, c: Partial<OpsRecordRow>, was?: OpsRecordRow): Promise<void> {
+    const { repo } = this.ctx;
+    const status = c.status ?? was?.status ?? kindOf(kind).statuses[0]!;
+    const amount = c.amount !== undefined ? c.amount : was?.amount ?? null;
+    const data = c.data ?? was?.data ?? {}, order = data.orderId;
+    /** it enters this status now, or the part the status needs is changed */
+    const sets = (needs: string, now: unknown, before: unknown): boolean => status === needs && (was?.status !== needs || now !== before);
+
+    if (kind === 'invoice') {
+      if (order && order !== was?.data.orderId && !(await repo.payments.get(String(order)))) throw new PanelRefusal('noPayment', 404);
+      if ((!data.number && sets('issued', data.number, was?.data.number)) || (!(amount! > 0) && sets('issued', amount, was?.amount))) throw new PanelRefusal('invoiceNumber');
+      if (!data.issuedAt && sets('issued', data.issuedAt, was?.data.issuedAt)) c.data = { ...data, issuedAt: today(this.ctx.clock()) };
+    }
+    if (kind === 'dispute' && order !== was?.data.orderId) {
+      // a bank disputes money it took: the answer is written from that payment (`OpsActs.evidence`)
+      const p = await repo.payments.get(String(order));
+      if (p?.status !== 'approved') throw new PanelRefusal('noPayment', 404);
+      if (!(c.accountId ?? was?.accountId)) {
+        const a = await repo.accounts.get(p.accountId);
+        if (a && !a.deletedAt) c.accountId = a.id;
+      }
+      if (amount === null) c.amount = p.amount;
+    }
+    if (kind === 'cost' && !(amount! > 0) && sets('active', amount, was?.amount)) throw new PanelRefusal('costAmount');
+  }
+
+  /**
+   * Write an invoice or a credit note whose number is new to it, if no other live one of its kind has it. The number is held
+   * while that is looked at and written, so of two saved at the same moment one is refused.
+   */
+  private async numbered<T>(kind: Kind, c: Partial<OpsRecordRow>, was: OpsRecordRow | undefined, write: () => Promise<T>): Promise<T> {
+    const { repo } = this.ctx;
+    const status = c.status ?? was?.status ?? kindOf(kind).statuses[0]!;
+    const data = c.data ?? was?.data ?? {}, what = String(data.what), number = numberKey(data.number);
+    const takes = !was || numberKey(was.data.number) !== number || was.data.what !== data.what || (was.status !== status && (status === 'issued' || was.status === 'cancelled'));
+    if (kind !== 'invoice' || !number || status === 'cancelled' || !takes) return write();
+    const held = `invoice:${what}:${number}`, taken = new PanelRefusal('invoiceTwice', 409);
+    if (!(await repo.beat(held, this.ctx.clock(), MINUTE))) throw taken;
+    try {
+      const others = await repo.opsRecords.find({ kind: 'invoice' });
+      if (others.some((r) => r.id !== was?.id && r.status !== 'cancelled' && r.data.what === what && numberKey(r.data.number) === number)) throw taken;
+      return await write();
+    } finally { await repo.pulses.delete(held); }
+  }
+
   async create(op: Operator, kind: string, o: RecordInput, ip: string | null = null): Promise<OpsRecordRow> {
     const k = this.writes(op, kind), def = kindOf(k), now = this.ctx.clock();
     const c = await this.checked(k, o);
@@ -215,12 +275,14 @@ export class OpsService {
       if (had) return this.update(op, had.id, o, ip);
     }
     if (k === 'code') await this.freeName(String(c.data!.code));
+    await this.ruled(k, c);
     const status = c.status ?? def.statuses[0]!;
     if (k === 'notice' && status !== 'draft') throw new PanelRefusal('badField');
-    const r = await this.insert(k, {
-      status, title: c.title, accountId: c.accountId ?? null, assignee: c.assignee ?? null, dueAt: c.dueAt ?? (def.due?.hours ? now + def.due.hours * HOUR : null), amount: c.amount ?? null,
+    const title = c.title;
+    const r = await this.numbered(k, c, undefined, () => this.insert(k, {
+      status, title, accountId: c.accountId ?? null, assignee: c.assignee ?? null, dueAt: c.dueAt ?? (def.due?.hours ? now + def.due.hours * HOUR : null), amount: c.amount ?? null,
       data: c.data!, createdBy: op.email, createdAt: now, updatedAt: now, closedAt: def.over.includes(status) ? now : null,
-    });
+    }));
     await this.panel.audit(op.email, 'record.add', { targetKind: 'record', targetId: r.id, detail: { ref: r.ref }, ip });
     return r;
   }
@@ -235,13 +297,14 @@ export class OpsService {
     if (r.kind === 'notice' && (r.status !== 'draft' || (o.status && o.status !== 'draft'))) throw new PanelRefusal('noticeSent', 409);
     const c = await this.checked(r.kind, o, r);
     if (r.kind === 'code' && c.data) await this.freeName(String(c.data.code), r.id);
+    await this.ruled(r.kind, c, r);
     const changed: Record<string, unknown> = {};
     for (const key of ['status', 'title', 'accountId', 'assignee', 'dueAt', 'amount'] as const) if (c[key] !== undefined && c[key] !== r[key]) changed[key] = [r[key], c[key]];
     // of the fields only which ones: the words themselves are in the record, and an old one may be what was asked to be forgotten
     const fields = c.data ? Object.keys(def.fields).filter((f) => JSON.stringify(r.data[f] ?? null) !== JSON.stringify(c.data![f] ?? null)) : [];
     if (!Object.keys(changed).length && !fields.length) return r;
     const status = c.status ?? r.status;
-    const next = (await this.ctx.repo.opsRecords.update(r.id, { ...c, updatedAt: now, closedAt: def.over.includes(status) ? r.closedAt ?? now : null }))!;
+    const next = (await this.numbered(r.kind, c, r, () => this.ctx.repo.opsRecords.update(r.id, { ...c, updatedAt: now, closedAt: def.over.includes(status) ? r.closedAt ?? now : null })))!;
     await this.event(r.id, op.email, 'change', '', { ...changed, ...(fields.length ? { fields } : {}) });
     await this.panel.audit(op.email, 'record.change', { targetKind: 'record', targetId: r.id, detail: { ref: r.ref, changed: [...Object.keys(changed), ...fields] }, ip });
     return next;
@@ -301,8 +364,7 @@ export class OpsService {
     if (r.kind === 'ticket') await this.update(op, r.id, { status: o.solved ? 'solved' : 'waiting', dueAt: null });
   }
 
-  private async send(key: string, to: string, lang: MailLang, r: Pick<OpsRecordRow, 'ref' | 'title'>, blocks: MailBlock[]): Promise<void> {
-    const heading = lang === 'ar' ? 'رد من فريق لبيب' : 'An answer from the Labib team';
+  private async send(key: string, to: string, lang: MailLang, r: Pick<OpsRecordRow, 'ref' | 'title'>, blocks: MailBlock[], heading = lang === 'ar' ? 'رد من فريق لبيب' : 'An answer from the Labib team'): Promise<void> {
     const doc: MailDoc = {
       parts: [{ lang, heading, blocks: [...blocks, { note: lang === 'ar' ? `للرد، اكتب على هذه الرسالة مباشرة واترك الرقم ${r.ref} في عنوانها.` : `To answer, reply to this email and keep ${r.ref} in its subject.` }] }],
       preview: (blocks[0] as { p?: string } | undefined)?.p?.slice(0, 120) ?? '', why: { [lang]: lang === 'ar' ? `وصلتك هذه الرسالة لأنك كتبت إلى لبيب. رقم البلاغ: ${r.ref}` : `You got this because you wrote to Labib. Report number: ${r.ref}` },
@@ -328,7 +390,9 @@ export class OpsService {
     void this.ctx.alerts.event('ops:ticket', 'A customer wrote to support', { key: r.id, text: `${r.ref}: open it in the admin panel` });
     if (this.ctx.keptMailer.configured && a.emailVerified) {
       const lang: MailLang = a.locale === 'en' ? 'en' : 'ar';
-      await this.send(`ops-ack-${r.id}`, a.email, lang, r, [{ p: lang === 'ar' ? `وصل بلاغك، ورقمه ${r.ref}. سنقرأه ونكتب لك على هذا البريد.` : `We got your report. Its number is ${r.ref}. We’ll read it and write to you at this address.` }]).catch(() => undefined);
+      await this.send(`ops-ack-${r.id}`, a.email, lang, r, [{ p: lang === 'ar' ? `وصل بلاغك، ورقمه ${r.ref}. سنقرأه ونكتب لك على هذا البريد.` : `We got your report. Its number is ${r.ref}. We’ll read it and write to you at this address.` }],
+      // (sent by itself, so it doesn't say the team has answered)
+      lang === 'ar' ? 'وصلتنا رسالتك' : 'We got your message').catch(() => undefined);
     }
     return { ref: r.ref, id: r.id };
   }

@@ -216,9 +216,18 @@ answer is dropped. The panel takes a model only when, besides, every price OpenC
 | `POST /v1/account/deletion/undo` | S | `{}` | the same view; `conflict` (409) once `started`, or when nothing was asked |
 | `GET /account/delete` | web session | - | the page: proof (a code or Google), the email typed, and calling it off. Without a session it asks to sign in and comes back |
 | `POST /v1/admin/login` | P (404 without `PANEL_OPERATORS`) | `{ email, password, code? }` | without `code`: `{ step: 'totp', email, role }` and no session. With it: `{ token, panelToken, operator }`; `panelToken` goes in `X-Panel-Token`. `notEnrolled` (403): no authenticator yet, so run `panel-enrol` on the server. A wrong password, a customer and a stranger get the same 401 |
-| `GET /v1/admin/customers/:id` | operator | - | also `canDelete` and `deletion: { askedAt, deleteAt, by, started } \| null` |
-| `POST /v1/admin/customers/:id/delete` | operator (owner role) | `{ confirm: the customer's email, reason }` | `{ deletion }`; the same wait and refusals |
+| `GET /v1/admin/customers?q=&show=&before=` | operator | - | `{ rows, more, next, counts }`, 100 a page, newest first. `show`: `all` (default) \| `paying` \| `free` \| `trial` \| `late` (`past_due`, `on_hold`) \| `cancelling` \| `none` \| `suspended`; a closed account is on `all` alone. `next`: pass it as `before` for the next page (`null`: no more). `counts`: how many of those `q` means each `show` has. `q`: email, name, account id, an order number, a computer id, a team's name or id (its members). A row carries `staff` (on the panel) and, when found by its order, computer or team, `via: { kind: order\|computer\|team, text }` |
+| `GET /v1/admin/customers/:id` | operator | - | also `staff`, `canDelete` and `deletion: { askedAt, deleteAt, by, started } \| null`. `history` rows carry `targetName` |
+| `POST /v1/admin/customers/:id/delete` | operator (owner role) | `{ reason, confirm: the customer's email, code }` | `{ deletion }`; the same wait and refusals as the person's own. `code`: the authenticator's, taken last |
 | `POST /v1/admin/customers/:id/delete/undo` | operator (owner role) | `{ reason }` | `{ ok: true }` |
+| `GET /v1/admin/overview` | operator | - | `{ overview, hostsCount, hostsReachable }`. The panel's own people are in none of the customer, plan and income figures (`staffAccounts` says how many they are); `received30Halalas` is what really came in |
+| money (all `/v1/admin` answers) | - | - | only `owner`, `finance` and `viewer` get amounts. For `support` and `tech`: `overview`'s money figures are `null`, a customer's `payments` is `null`, and `plan.monthlyHalalas` and `plan.offer` are `null` on customers and teams; the plan's name, status and date stay |
+| `GET /v1/admin/audit` | operator (`owner`, `viewer`) | - | `{ items }`, newest 200; each with `targetName: string \| null`: the email, team name, server name or record number of what was acted on |
+| `GET /v1/admin/staff` | operator | - | `{ items }`; each has `email`, `role` and `writes`, the kinds of record that role can change |
+| `POST /v1/admin/servers` | operator (owner role, else `hostOwner`) | `{ name, url, token, region?, provider?, computerDomain?, skipProbe?, code }` | `{ host, probeError? }`. `https://` only (`http` to localhost outside production). No answer: `hostSilent`, or with `skipProbe` saved as `draining`, which takes no new computers. `code` is taken last, so a slip in the form doesn't use it up |
+| `POST /v1/admin/servers/enrol-token` | operator (owner role) | `{ name, region?, provider?, computerDomain?, code }` | `{ token, hostName, computerDomain, expiresAt, command }`, good for 15 minutes and once. The server that runs `command` joins only over `https://` and only if it answers |
+| `POST /v1/admin/servers/:name/state` | operator (`owner`, `tech`; `removed`: owner) | `{ state: active\|draining\|removed, confirm: the server's name, reason?, code? }` | `{ ok: true }`. `active` needs an answer now (`hostSilent`). `removed` needs `reason` (3 to 500) and `code`, and is refused while computers (`hostBusy`), moves (`hostMoving`) or kept copies (`hostCopies`) are on it, or when no other active server would be left (`hostLast`) |
+| `POST /v1/admin/servers/:name/test` | operator (`owner`, `tech`) | - | the server's line, asked now |
 | `GET /v1/admin/models` | operator | - | `{ models: [{ id, name }] \| null, readAt, choice: { first, second, changedBy, changedAt } \| null, builtIn, gone }`: OpenCode's free models now (`null`: its list can't be read; read by this server, kept 5 minutes), the owner's choice, and which chosen ones are no longer offered |
 | `POST /v1/admin/models` | operator (owner role) | `{ first, second: id \| null }` | the same page. `modelNotFree` (400): not among the free models OpenCode offers now; `modelTwice` (400); `modelListDown` (502): the list can't be read, nothing changed |
 
@@ -492,6 +501,22 @@ The panel's own are under `/v1/admin` (an operator's session, section "The opera
 `ops/kind/:kind`, `ops/record/:id` with `note`, `reply`, `renewed`, `readers`, `send` and `evidence`; `reports`; `invoices/missing`;
 `payments/suspects` and `payments/:id/refund`; `customers/:id/days` and `customers/:id/email`; `teams/:id/admin`; `staff`. What
 moves money, an account or a person's rights takes `{ reason, confirm, code }`: why, the customer's email typed out, and a fresh authenticator code.
+
+**One refund, and what was done by hand.** EdfaPay takes one refund for a payment. `GET payments/:id/refund` answers `refunded: { halalas, at } | null`
+beside what a refund would do. `POST` of part of the payment needs `once: true` (whoever asks knows the rest can't go back), else `refundOnce`, before the
+code is taken. `POST payments/:id/settled` `{ reason }` (an owner): what a "paid, not delivered" payment was for was done by hand; `{ ok: true }`, or
+`nothingToSettle`. The record of what failed stays, and nothing is sent to the customer.
+
+**The first page.** `GET ops` also answers `now: [{ key, count, since, tab, id? }]`, the worst first, only what the role may see, never a zero: `incident`,
+`serverDown`, `noServer`, `notDelivered`, `refundStuck`, `declines`, `ticket`, `noInvoice`. `since`: when the oldest began (null: not known). `id`, when
+there is exactly one: the record (`incident`, `ticket`) or the customer's account (`notDelivered`, `refundStuck`, `declines`). No server is asked for the
+page: `serverDown` is what the server watch found in its last look.
+
+**What a record refuses.** Only what an edit sets is judged, so a record kept before a rule can still be noted, closed or put right.
+An `issued` invoice needs its number and an amount (`invoiceNumber`); no other live one of its kind has that number, whatever its case (`invoiceTwice`);
+its `orderId` exists (`noPayment`); `issuedAt` is today when empty. A `dispute`'s order is an approved payment (`noPayment`), which fills its customer and
+amount when empty. An `active` cost has an amount (`costAmount`). An assignee's role can change that kind (`assigneeCannot`). An issued invoice with no
+number, from before, counts as missing in `invoices/missing` and no customer is shown it.
 
 ---
 

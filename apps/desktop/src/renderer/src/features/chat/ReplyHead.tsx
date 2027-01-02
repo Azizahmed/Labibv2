@@ -1,6 +1,6 @@
 // LABIB: whole file. The chat's look of wave 3 (owner's reference wave3-01): an agent's reply is plain text on the page,
-// with no bubble, and a quiet line over it: the agent's small picture, its name and what the turn took ("worked 3.2 sec ·
-// 1 tool action ›", @labib/ui/chatLook), which opens the turn's steps (the chat's own tool rows) when it ran any. Your
+// with no bubble, and a quiet line over it: the agent's small picture, its name and what the turn ran ("1 tool action ›",
+// @labib/ui/chatLook; never how long it took), which opens the turn's steps (the chat's own tool rows) when it ran any. Your
 // own messages sit in a solid bubble (chatLook.css). The agents sit where reading starts (the right in Arabic) and you
 // opposite them (owner, 2026-12-28, in place of wave 2's fixed sides), so every row here is logical. The type and the
 // room around it are the owner's too: a face of 40px, words of 16px on open lines, both chats alike. The Messages theme
@@ -25,7 +25,7 @@ export function nameColor(bot: Pick<Bot, 'color'> | undefined): CSSProperties | 
 }
 
 /**
- * The line itself: the picture where reading starts, then the name and what the turn took. The reply stands under the
+ * The line itself: the picture where reading starts, then the name and what the turn ran. The reply stands under the
  * name, not under the picture (`.chat-reply-body`).
  */
 export const REPLY_HEAD = 'flex w-fit max-w-full min-w-0 items-center gap-2 pb-1.5 text-ui leading-6';
@@ -34,13 +34,13 @@ export const FACE = 40;
 
 export function ReplyHead({ bot, name, mood, colored, meta, open, onToggle, className }: {
   bot: Bot | undefined;
-  /** the agent's name, on the first reply of its run; none: the line carries only what the turn took */
+  /** the agent's name, on the first reply of its run; none: the line carries only what the turn ran */
   name?: string;
   /** what the agent is doing while it works: its picture shows it (settled: it stays still) */
   mood?: BotMood;
   /** the name in the agent's colour (a team's room, another agent's answer) */
   colored?: boolean;
-  /** "worked 3.2 sec · 1 tool action" (settled turns) */
+  /** "Stopped · 1 tool action" (settled turns) */
   meta?: string;
   /** whether the turn's steps are open under the line */
   open?: boolean;

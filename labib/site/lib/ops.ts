@@ -18,6 +18,12 @@ export const dayMs = (v: string, end = false): number | null => { const at = v ?
 /** the smallest unit of an amount typed in riyals or dollars; null: it isn't an amount */
 export const smallest = (v: string): number | null => { const n = Number(v.trim()); return v.trim() && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null; };
 
+/** the days an asked-for deletion waits and can be called off (labib/server/src/services/deletion.ts; a test reads it there) */
+export const DELETE_WAIT_DAYS = 14;
+
+/** what the server won't take empty for the status picked, by the form's own names: an issued invoice has its number and amount, a running cost its amount */
+export const neededNow = (kind: string, status: string): string[] => (kind === 'invoice' && status === 'issued' ? ['amount', 'f.number'] : kind === 'cost' && status === 'active' ? ['amount'] : []);
+
 /** what a form holds: every field as an input has it */
 export type FormState = Record<string, string | boolean>;
 /** a moment, not only a day */

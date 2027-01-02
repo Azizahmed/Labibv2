@@ -9,15 +9,25 @@ import { ThemeButton } from './ThemeButton';
 import { Support } from './Words';
 import { STRIP } from '@/lib/sadu';
 import { HELP_PAGES, href, LEGAL_DOCS, otherHref } from '@/lib/site';
-import { t, type Lang } from '@/lib/strings';
+import { t, type Key, type Lang } from '@/lib/strings';
 
 /** the year in the footer: Gregorian, Latin digits, fixed at build time */
 const YEAR = new Date().getFullYear();
 
+/**
+ * The footer is one line from 1024px up (the owner, 2026-12-29), and in English it fits there only with shorter names for
+ * these pages than their own titles. Arabic's titles fit as they are.
+ */
+const SHORT: Partial<Record<Key, string>> = { 'status.title': 'Status', 'contact.title': 'Contact', 'legal.terms': 'Terms', 'legal.privacy': 'Privacy', 'legal.refunds': 'Refunds' };
+const footName = (lang: Lang, key: Key): string => (lang === 'en' ? SHORT[key] : undefined) ?? t(lang, key);
+
 const Brand = ({ lang }: { lang: Lang }) => <a className="brand" href={href(lang, '/')} aria-label={t(lang, 'brand.home')}><Mark /><span>{t(lang, 'brand.name')}</span></a>;
 
-/** `mine`: the reader is signed in, so the link to the account says so */
-export function Header({ lang, path, mine = false }: { lang: Lang; path: string; mine?: boolean }) {
+/** a page that says where it is after `#` (the panel) opens at the same place in the other language: taken when it is pressed */
+const carryPlace = (e: React.MouseEvent<HTMLAnchorElement>): void => { e.currentTarget.hash = window.location.hash; };
+
+/** `mine`: the reader is signed in, so the link to the account says so. `keepPlace`: see `carryPlace`; only a page in the browser may ask */
+export function Header({ lang, path, mine = false, keepPlace = false }: { lang: Lang; path: string; mine?: boolean; keepPlace?: boolean }) {
   const links = [
     { to: '/#work', label: t(lang, 'nav.work') },
     { to: '/#teams', label: t(lang, 'nav.teams') },
@@ -28,6 +38,7 @@ export function Header({ lang, path, mine = false }: { lang: Lang; path: string;
   const other = lang === 'ar' ? 'en' : 'ar';
   const account = href(lang, '/account/');
   const enter = t(lang, mine ? 'nav.mine' : 'nav.account');
+  const carry = keepPlace ? carryPlace : undefined;
   return (
     <>
       <a className="skip" href="#main">{t(lang, 'nav.skip')}</a>
@@ -37,7 +48,7 @@ export function Header({ lang, path, mine = false }: { lang: Lang; path: string;
           <nav className="wide" aria-label={t(lang, 'nav.main')}>{links}</nav>
           <div className="ends">
             <ThemeButton label={t(lang, 'nav.look')} />
-            <a className="lang" href={otherHref(lang, path)} lang={other} hrefLang={other} title={t(lang, 'lang.otherLabel')}>{t(lang, 'lang.other')}</a>
+            <a className="lang" href={otherHref(lang, path)} lang={other} hrefLang={other} title={t(lang, 'lang.otherLabel')} onClick={carry}>{t(lang, 'lang.other')}</a>
             <a className="enter-link" href={account} aria-current={mine ? 'page' : undefined}>{enter}</a>
             <a className="btn sm main get" href={href(lang, '/download/')}>{t(lang, 'nav.cta')}</a>
             <details>
@@ -45,7 +56,7 @@ export function Header({ lang, path, mine = false }: { lang: Lang; path: string;
               <nav className="menu" aria-label={t(lang, 'nav.menu')}>
                 {links}
                 <a href={account} aria-current={mine ? 'page' : undefined}>{enter}</a>
-                <a href={otherHref(lang, path)} lang={other} hrefLang={other}>{t(lang, 'lang.other')}</a>
+                <a href={otherHref(lang, path)} lang={other} hrefLang={other} onClick={carry}>{t(lang, 'lang.other')}</a>
               </nav>
             </details>
           </div>
@@ -65,8 +76,8 @@ export function Footer({ lang }: { lang: Lang }) {
           <ul>
             <li><a href={href(lang, '/pricing/')}>{t(lang, 'nav.plans')}</a></li>
             <li><a href={href(lang, '/download/')}>{t(lang, 'nav.download')}</a></li>
-            {HELP_PAGES.map((p) => <li key={p}><a href={href(lang, `/${p}/`)}>{t(lang, `${p}.title`)}</a></li>)}
-            {LEGAL_DOCS.map((d) => <li key={d}><a href={href(lang, `/legal/${d}/`)}>{t(lang, `legal.${d}`)}</a></li>)}
+            {HELP_PAGES.map((p) => <li key={p}><a href={href(lang, `/${p}/`)}>{footName(lang, `${p}.title`)}</a></li>)}
+            {LEGAL_DOCS.map((d) => <li key={d}><a href={href(lang, `/legal/${d}/`)}>{footName(lang, `legal.${d}`)}</a></li>)}
             <li><a href={href(lang, '/licences/')}>{t(lang, 'licences.title')}</a></li>
           </ul>
         </nav>

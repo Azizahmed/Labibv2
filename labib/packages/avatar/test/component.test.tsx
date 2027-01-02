@@ -35,6 +35,10 @@ describe('LabibAvatar', () => {
     expect(thinking).toContain('data-state="thinking"');
     expect(thinking).toContain('class="ff-thinking"');
     expect(thinking).toContain('data-animate="always"');
+    const working = html({ style: characterStyle('malu'), activity: { turn: 'working' }, id: 'k' });
+    expect(working).toContain('data-state="working"');
+    expect(working).toContain('class="ff-cog"');
+    expect(working).toContain('data-animate="always"');
     const writing = html({ style: characterStyle('malu'), activity: { turn: 'writing' }, id: 'w' });
     expect(writing).toContain('class="ff-pencil"');
     expect(writing).toContain('data-animate="always"');
@@ -105,7 +109,7 @@ describe('avatar.css', () => {
   });
 
   it('has a keyframe for every motion the face uses', () => {
-    for (const name of ['ff-breathe', 'ff-blink', 'ff-wink', 'ff-dots', 'ff-ink', 'ff-write', 'ff-ping', 'ff-float', 'ff-pop', 'ff-flip', 'ff-warp', 'ff-dissolve']) {
+    for (const name of ['ff-breathe', 'ff-blink', 'ff-wink', 'ff-dots', 'ff-ink', 'ff-write', 'ff-ping', 'ff-float', 'ff-pop', 'ff-flip', 'ff-warp', 'ff-dissolve', 'ff-turn', 'ff-appear']) {
       expect(css, name).toContain(`@keyframes ${name}`);
       expect(css, name).toMatch(new RegExp(`animation(-name)?:[^;]*${name}`));
     }
@@ -118,6 +122,16 @@ describe('avatar.css', () => {
       expect(css).toContain(`.${cls}`);
     }
     expect(css).toContain('.ff-host');
+  });
+
+  it('turns the cog, and brings a new mark in even while the window is away', () => {
+    const svg = styleSvg(portraitStyle('man-1'), { id: 'z', state: 'working' });
+    for (const cls of ['ff-cog', 'ff-badge']) {
+      expect(svg).toContain(`class="${cls}"`);
+      expect(css).toContain(`.${cls} {`);
+    }
+    // the app pauses the faces' loops while the window is away; a mark coming in once must not stop on its first frame
+    expect(css).toMatch(/\.ff-badge \{[^}]*animation-play-state: running !important;/);
   });
 });
 

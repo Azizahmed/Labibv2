@@ -22,6 +22,9 @@ export class ApiClientError extends Error {
   }
 }
 
+/** the operator has to sign in again. A wrong authenticator code answers 401 too, and that one ends nothing */
+export const sessionEnded = (e: unknown): boolean => e instanceof ApiClientError && e.status === 401 && e.code !== 'badCode';
+
 export async function apiFetch<T>(path: string, opts: {
   method?: string;
   token?: string | null;

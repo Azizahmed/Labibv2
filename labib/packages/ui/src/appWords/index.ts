@@ -6,9 +6,10 @@
  */
 import {
   ROUTINE_NAME_FALLBACK, basename, rosterPreview, botLoginsText, clockTime, formatTurnHeaderLabel, getLocale, rawPath, routineFoldText, t, timeAgo, tn, wantsTo,
-  agentUpdateNotice, agentUpdateVersions, formatDuration, goalStatusLine,
+  agentUpdateNotice, agentUpdateVersions,
   type AgentUpdateOffer, type AgentUpdateStage, type GoalUnit, type RoutineFold, type TurnHeader,
 } from '@appubot/chat-core';
+import type { Activity } from '@labib/avatar/core';
 import { permissionChoiceOf, type CloudTeamLogins, type Goal, type PermissionChoice, type PermissionRequest } from '@appubot/protocol';
 import { TOOL_VERBS, toolVerbKey } from './last';
 import { refusalWords, toolPhraseText } from '@labib/outward';
@@ -137,26 +138,17 @@ export function stepWords(step: string, lang: Lang = getLocale()): string {
   return t('labib.app.work.working');
 }
 
-/* ---------- time at work ---------- */
+/* ---------- a face at work, in a word ---------- */
 
 /**
- * A running clock's length ("1m 59s", chat-core `formatClockDuration`) in the window's language: in Arabic
- * «1 د 59 ث», the units as Usage writes them, the whole kept in reading order.
+ * The word beside a face at work: "Thinking", "Working", "Writing", "Waiting for you"; with `bot`, another agent's
+ * ("Sara is writing"). `doing` is what its face shows (BotAvatar `activityOf`). The chat says no time at work (the
+ * owner, 2027-01-02): the face moves, and this is for who can't see it move.
  */
-export function clockWords(ms: number, lang: Lang = getLocale()): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const days = Math.floor(s / 86_400);
-  const hours = Math.floor((s % 86_400) / 3_600);
-  const minutes = Math.floor((s % 3_600) / 60);
-  const seconds = s % 60;
-  const u = lang === 'ar' ? { d: ' ي', h: ' س', m: ' د', s: ' ث' } : { d: 'd', h: 'h', m: 'm', s: 's' };
-  const part = (n: number, unit: string) => `${n}${unit}`;
-  let out: string[];
-  if (s < 60) out = [part(s, u.s)];
-  else if (days > 0) out = hours > 0 ? [part(days, u.d), part(hours, u.h)] : [part(days, u.d)];
-  else if (hours > 0) out = minutes > 0 ? [part(hours, u.h), part(minutes, u.m)] : [part(hours, u.h)];
-  else out = seconds > 0 ? [part(minutes, u.m), part(seconds, u.s)] : [part(minutes, u.m)];
-  return out.join(' ');
+export function workWords(doing: Activity, bot?: string): string {
+  const state = doing.waiting ? 'waiting' : doing.turn ?? 'thinking';
+  if (!bot) return t(`labib.app.work.${state}`);
+  return t(`labib.app.work.bot${state[0]!.toUpperCase()}${state.slice(1)}`, { bot: iso(bot) });
 }
 
 /* ---------- a turn that failed ---------- */
@@ -283,53 +275,33 @@ export function wantsToWords(req: Pick<PermissionRequest, 'kind' | 'title' | 'co
   }
 }
 
-/* ---------- a settled turn's header and a tool's time ---------- */
+/* ---------- a settled turn's header and a tool's tail ---------- */
 
 /**
- * A settled span (chat-core `formatDuration`: "850ms", "4.2s", "1m 3s") in the window's language: in Arabic the units
- * as Usage and the live clock write them («1 د 3 ث»), under a second «أقل من ثانية».
- */
-export function durationWords(text: string, lang: Lang = getLocale()): string {
-  if (lang !== 'ar') return text;
-  if (/^\d+ms$/.test(text)) return t('labib.app.work.underSecond');
-  const unit: Record<string, string> = { d: 'ي', h: 'س', m: 'د', s: 'ث' };
-  return text.replace(/(\d+(?:\.\d+)?)([dhms])\b/g, (_, n: string, u: string) => `${n} ${unit[u]}`);
-}
-
-/**
- * A settled turn's header (chat-core `formatTurnHeaderLabel`: "Worked for 20s", "Stopped after 16s", "Interrupted
- * after 9s · usage limit reached") in the window's language; the reason, a core refusal Labib knows, in Arabic too.
+ * A settled turn's header in the window's language: "Details", "Stopped", "Interrupted · usage limit reached", a core
+ * refusal Labib knows in Arabic too. Never how long it took: chat-core's "Worked for 20s" is said without its time.
  */
 export function turnHeaderWords(h: TurnHeader, lang: Lang = getLocale()): string {
-  if (lang !== 'ar') return formatTurnHeaderLabel(h);
-  const time = h.elapsed ? durationWords(h.elapsed, lang) : null;
+  if (lang !== 'ar') return formatTurnHeaderLabel({ ...h, elapsed: null });
   switch (h.outcome) {
-    case 'stopped': return time ? t('labib.app.work.stoppedAfter', { time }) : t('labib.app.work.stopped');
+    case 'stopped': return t('labib.app.work.stopped');
     case 'interrupted': {
-      const base = time ? t('labib.app.work.interruptedAfter', { time }) : t('labib.app.work.interrupted');
+      const base = t('labib.app.work.interrupted');
       return h.reason ? `${base} · ${refusalWords(h.reason, 'ar')}` : base;
     }
-    case 'completed': return time ? t('labib.app.work.workedFor', { time }) : t('labib.app.work.details');
+    case 'completed': return t('labib.app.work.details');
   }
 }
 
-/** A tool row's tail when it failed or was cut off (chat-core `toolMeta`: "Failed · exit 1", "Cancelled · 4s elapsed"). */
+/** A tool row's tail when it failed or was cut off (chat-core `toolMeta`: "Failed · exit 1", "Cancelled"), without its time. */
 export function toolMetaWords(text: string, lang: Lang = getLocale()): string {
-  if (lang !== 'ar') return text;
+  const said = text.replace(/ · [^·]+ elapsed$/, '');
+  if (lang !== 'ar') return said;
   let m: RegExpExecArray | null;
-  if (text === 'Failed') return t('labib.app.work.failed');
-  if ((m = /^Failed · exit (.+)$/.exec(text))) return t('labib.app.work.failedExit', { code: iso(m[1]!, lang) });
-  if (text === 'Cancelled') return t('labib.app.work.cancelled');
-  if ((m = /^Cancelled · (.+) elapsed$/.exec(text))) return t('labib.app.work.cancelledAfter', { time: clockWords(clockMs(m[1]!), lang) });
-  return text;
-}
-
-/** "1m 4s" (chat-core `formatClockDuration`) back to its length, for `clockWords` */
-function clockMs(text: string): number {
-  const at: Record<string, number> = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1_000 };
-  let ms = 0;
-  for (const m of text.matchAll(/(\d+)([dhms])/g)) ms += Number(m[1]) * at[m[2]!]!;
-  return ms;
+  if (said === 'Failed') return t('labib.app.work.failed');
+  if ((m = /^Failed · exit (.+)$/.exec(said))) return t('labib.app.work.failedExit', { code: iso(m[1]!, lang) });
+  if (said === 'Cancelled') return t('labib.app.work.cancelled');
+  return said;
 }
 
 /* ---------- how long ago ---------- */
@@ -507,17 +479,15 @@ export function groupSummaryWords(label: string, lang: Lang = getLocale()): stri
 
 /* ---------- a goal's status line ---------- */
 
-/** A goal's line (chat-core `goalStatusLine`: "Turn 3 of 20 · 4m", "Paused after 2 turns", "Done in 5 turns · 9m"). */
-export function goalStatusWords(goal: Goal, now: number, unit: GoalUnit = 'turns', lang: Lang = getLocale()): string {
-  if (lang !== 'ar') return goalStatusLine(goal, now, unit);
-  const time = iso(durationWords(formatDuration(Math.max(0, (goal.status === 'active' ? now : goal.updatedAt) - goal.startedAt)), lang), lang);
+/** A goal's line: "Turn 3 of 20", "Paused after 2 turns", "Done in 5 turns". Without chat-core `goalStatusLine`'s time at work. */
+export function goalStatusWords(goal: Goal, unit: GoalUnit = 'turns'): string {
   const turns = (k: number) => tn(unit === 'messages' ? 'labib.app.obj.message' : 'labib.app.obj.turn', k);
   switch (goal.status) {
     case 'active': return unit === 'messages'
-      ? t('labib.app.goal.messagesOf', { n: goal.turns, max: goal.maxTurns, time })
-      : t('labib.app.goal.turnOf', { n: Math.min(goal.turns + 1, goal.maxTurns), max: goal.maxTurns, time });
+      ? t('labib.app.goal.messagesOf', { n: goal.turns, max: goal.maxTurns })
+      : t('labib.app.goal.turnOf', { n: Math.min(goal.turns + 1, goal.maxTurns), max: goal.maxTurns });
     case 'paused': return `${t('labib.app.goal.pausedAfter', { turns: turns(goal.turns) })}${goal.note ? ` · ${goal.note}` : ''}`;
-    case 'done': return t('labib.app.goal.doneIn', { turns: turns(goal.turns), time });
+    case 'done': return t('labib.app.goal.doneIn', { turns: turns(goal.turns) });
     case 'blocked': return t('sidebar.needsYou');
     case 'stopped': return t('labib.app.goal.stopped');
   }

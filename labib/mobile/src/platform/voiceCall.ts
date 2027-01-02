@@ -18,7 +18,7 @@ import { callComputer, holdComputer, model, onComputerEvent, sendToBot, voiceCha
 import { callEndedThread, callThreadOf } from '../core/voice/callThread'; // LABIB: the voice conversation (wave 4)
 import {
   canSpeakNow, canStreamLiveAudio, computerFallback, createLangDetector, currentRoute, endAudioSession,
-  enqueueLivePcm, ensureVad, flushLivePlayback, hear, lastSpeakMode, loadVoice, micPermission, models, onLivePlayback,
+  enqueueLivePcm, ensureVad, flushLivePlayback, hear, loadVoice, micPermission, models, onLivePlayback,
   openMic, readingLanguage, refreshComputerVoice, speaker, toBase64Pcm, voiceStore, warm,
 } from './voice';
 
@@ -182,13 +182,6 @@ async function startTurnCall(botId: string, threadId: string | null, liveFallbac
     // Start speaking after the first 30-char clause rather than waiting for 60 chars even when computer reads.
     readsFar: () => false,
     onState: (s) => { if (call === c) callStore.set((cur) => ({ ...cur, ...s, threadId: c.threadId })); },
-    onTiming: ({ sttMs, botMs, ttsMs }) => {
-      if (call !== c) return;
-      const fmt = (label: string, ms: number | null) => (ms === null ? null : `${label} ${(ms / 1000).toFixed(1)}s`);
-      const mode = lastSpeakMode();
-      const parts = [fmt('stt', sttMs), fmt('bot', botMs), fmt('tts', ttsMs), mode, liveFallback].filter(Boolean);
-      callStore.set((cur) => ({ ...cur, diag: parts.join(' · ') }));
-    },
     log,
   }, botId, threadId);
 
@@ -254,9 +247,6 @@ export async function startCall(botId: string, threadId: string | null): Promise
     clearInterval,
     onState: (s) => {
       if (call === live) callStore.set((cur) => ({ ...cur, ...s, threadId: live.threadId }));
-    },
-    onTiming: (ms) => {
-      if (call === live) callStore.set((cur) => ({ ...cur, diag: `${(ms / 1000).toFixed(1)}s` }));
     },
     onFallback: (reason, why, code) => {
       if (call !== live) return;

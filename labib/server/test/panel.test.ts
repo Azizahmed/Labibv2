@@ -275,8 +275,8 @@ describe('what the panel shows', () => {
     await subscribe(h, 'b@example.com', { plan: 'pro', interval: 'yearly' });
     await h.signIn('free@example.com');
     const a = await admin(h, OWNER);
-    // 89 a month, and a yearly Pro (1,990) counted as a twelfth; the operator's own account is a customer too
-    expect((await a.call('GET', '/v1/admin/overview')).json.overview).toMatchObject({ customers: 4, payingCustomers: 2, trials: 0, pastDue: 0, monthlyHalalas: 8_900 + 16_583, received30Halalas: 8_900 + 199_000, computers: 2, computersRunning: 2, suspended: 0 });
+    // 89 a month, and a yearly Pro (1,990) counted as a twelfth; the operator's own account is no customer
+    expect((await a.call('GET', '/v1/admin/overview')).json.overview).toMatchObject({ customers: 3, staffAccounts: 1, payingCustomers: 2, trials: 0, pastDue: 0, monthlyHalalas: 8_900 + 16_583, received30Halalas: 8_900 + 199_000, computers: 2, computersRunning: 2, suspended: 0 });
   });
 
   it('lists customers, teams and payments with what their pages say, and searches by email', async () => {
@@ -340,13 +340,13 @@ describe('what the panel shows', () => {
     await h.ctx.repo.accounts.update((await h.ctx.repo.accounts.one({ email: OWNER }))!.id, { emailVerified: true });
     await signUp('typed@example.com');
     const panel = h.services.panel;
-    const LINE = ['createdAt', 'deleted', 'email', 'emailVerified', 'id', 'name', 'plan', 'status', 'suspended'];
+    const LINE = ['createdAt', 'deleted', 'email', 'emailVerified', 'id', 'name', 'plan', 'staff', 'status', 'suspended'];
     const { rows } = await panel.customers();
     for (const r of rows) expect(Object.keys(r).filter((k) => r[k as keyof typeof r] !== undefined || k === 'status').sort()).toEqual(LINE);
     expect(Object.fromEntries(rows.map((r) => [r.email, r.emailVerified]))).toMatchObject({ [OWNER]: true, 'typed@example.com': false });
     const d = (await panel.customer(rows.find((r) => r.email === 'typed@example.com')!.id))!;
     expect([d.emailVerified, d.line.emailVerified]).toEqual([false, false]);
-    expect(Object.keys(d).sort()).toEqual(['computer', 'devices', 'emailVerified', 'history', 'isOperator', 'line', 'locale', 'payments', 'phone', 'teams', 'timeZone']);
+    expect(Object.keys(d).sort()).toEqual(['computer', 'devices', 'emailVerified', 'history', 'isOperator', 'line', 'locale', 'payments', 'phone', 'staff', 'teams', 'timeZone']);
   });
 });
 
@@ -404,7 +404,8 @@ describe.skipIf(!pgUrl)('the panel on Postgres', () => {
     const id = (await h.ctx.repo.accounts.one({ email: 'a@example.com' }))!.id;
     const team = (await h.ctx.repo.teams.find({}))[0]!;
     const a = await admin(h, OWNER);
-    expect(await h.services.panel.overview()).toMatchObject({ customers: 3, payingCustomers: 2, teams: 1, monthlyHalalas: 8_900 + 19_900 + 2 * 7_500 });
+    // the operator's own account is no customer
+    expect(await h.services.panel.overview()).toMatchObject({ customers: 2, staffAccounts: 1, payingCustomers: 2, teams: 1, monthlyHalalas: 8_900 + 19_900 + 2 * 7_500 });
     for (const p of [...READS, '/v1/admin/customers?q=example', `/v1/admin/customers/${id}`, `/v1/admin/teams/${team.id}`]) expect((await a.call('GET', p)).status, p).toBe(200);
     expect((await a.call('POST', `/v1/admin/customers/${id}/suspend`, { reason: 'abuse report 12', confirm: 'a@example.com' })).status).toBe(200);
     expect((await h.call('GET', '/v1/account', { token })).json.error.code).toBe('suspended');

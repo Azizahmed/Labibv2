@@ -5,7 +5,7 @@ import gfm from 'remark-gfm';
 import { createSmoothRevealState, isAppendOnly, isLocalId, stepSmoothReveal } from '@appubot/chat-core';
 import type { Message as Msg, Part } from '@appubot/protocol';
 import { client, useModel, useT } from './client';
-import { Button, Spinner, TextInput, dirOf } from './ui';
+import { Button, Spinner, TextInput, dirOf, doingOf } from './ui';
 
 /** Text that arrives in lumps is let out evenly (chat-core `streaming`), and at once for a person who asked for less motion. */
 export function useReveal(text: string, live: boolean): string {
@@ -124,7 +124,7 @@ export const MessageView = memo(function MessageView({ m, failed, onRetry }: { m
           default: return null;
         }
       })}
-      {live && (!last || !['question', 'text'].includes(last.type)) ? <p className="working"><Spinner /> {t('chat.thinking')}</p> : null}
+      {live && (!last || !['question', 'text'].includes(last.type)) ? <p className="working"><Spinner /> {t(doingOf(m.parts) === 'working' ? 'working' : 'chat.thinking')}</p> : null}
       {m.status === 'cancelled' && m.parts.length ? <p className="note">{t('chat.stopped')}</p> : null}
       {m.status === 'error' ? <p className="note error" dir="auto">{m.error || t('e.failed')}</p> : null}
       {failed ? <p className="note error">{t('chat.failed')} <button type="button" className="link inline" onClick={onRetry}>{t('retry')}</button></p> : null}

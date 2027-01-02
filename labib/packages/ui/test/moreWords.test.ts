@@ -9,13 +9,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
-  TRANSLATIONS, addTranslations, botLoginsText, formatTurnHeaderLabel, routineFoldText, setLocale, wantsTo,
+  TRANSLATIONS, addTranslations, botLoginsText, routineFoldText, setLocale, wantsTo,
 } from '@appubot/chat-core';
 import type { PermissionRequest } from '@appubot/protocol';
 import { refusalText } from '@labib/outward';
 import { installTranslations } from '../src/i18n';
 import {
-  agoWords, botLoginsWords, rosterPreviewWords, durationWords, listWords, routineFoldWords, routineNameWords, showInWords, toolMetaWords, turnHeaderWords, wantsToWords,
+  agoWords, botLoginsWords, rosterPreviewWords, listWords, routineFoldWords, routineNameWords, showInWords, toolMetaWords, turnHeaderWords, wantsToWords,
 } from '../src/appWords';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
@@ -74,27 +74,25 @@ describe('the approval bar', () => {
 });
 
 describe('a settled turn and a tool row', () => {
-  it('say the header in Arabic: “عمل لمدة 20 ث”, a stop and an interruption, the core’s refusal too', () => {
-    expect(turnHeaderWords({ elapsed: '20s', outcome: 'completed', reason: null }, 'ar')).toBe('عمل لمدة 20 ث');
-    expect(turnHeaderWords({ elapsed: '1m 3s', outcome: 'stopped', reason: null }, 'ar')).toBe('توقّف بعد 1 د 3 ث');
-    expect(turnHeaderWords({ elapsed: null, outcome: 'completed', reason: null }, 'ar')).toBe('التفاصيل');
+  it('say the header without how long it took, in Arabic: a stop and an interruption, the core’s refusal too', () => {
+    expect(turnHeaderWords({ elapsed: '20s', outcome: 'completed', reason: null }, 'ar')).toBe('التفاصيل');
+    expect(turnHeaderWords({ elapsed: '1m 3s', outcome: 'stopped', reason: null }, 'ar')).toBe('توقّف');
     const pool = turnHeaderWords({ elapsed: '9s', outcome: 'interrupted', reason: refusalText('netPoolFull', { n: 64 }) }, 'ar');
-    expect(pool).toMatch(/^انقطع بعد 9 ث · بلغ كمبيوترك السحابي/);
-    expect(durationWords('850ms', 'ar')).toBe('أقل من ثانية');
-    expect(durationWords('4.2s', 'ar')).toBe('4.2 ث');
+    expect(pool).toMatch(/^انقطع · بلغ كمبيوترك السحابي/);
   });
 
-  it('keep the core’s English header', () => {
-    for (const h of [{ elapsed: '20s', outcome: 'completed', reason: null }, { elapsed: '9s', outcome: 'interrupted', reason: 'usage limit reached' }] as const) {
-      expect(turnHeaderWords(h, 'en')).toBe(formatTurnHeaderLabel(h));
-    }
+  it('say it without the time in English too', () => {
+    expect(turnHeaderWords({ elapsed: '20s', outcome: 'completed', reason: null }, 'en')).toBe('Details');
+    expect(turnHeaderWords({ elapsed: '1m 3s', outcome: 'stopped', reason: null }, 'en')).toBe('Stopped');
+    expect(turnHeaderWords({ elapsed: '9s', outcome: 'interrupted', reason: 'usage limit reached' }, 'en')).toBe('Interrupted · usage limit reached');
   });
 
-  it('say a failed or cut-off tool’s tail in Arabic', () => {
+  it('say a failed or cut-off tool’s tail in Arabic, without how long it ran', () => {
     expect(toolMetaWords('Failed', 'ar')).toBe('فشل');
     expect(plain(toolMetaWords('Failed · exit 1', 'ar'))).toBe('فشل · رمز الخروج 1');
-    expect(toolMetaWords('Cancelled · 1m 4s elapsed', 'ar')).toBe('أُلغي · مضت 1 د 4 ث');
-    expect(toolMetaWords('Cancelled · 4s elapsed', 'en')).toBe('Cancelled · 4s elapsed');
+    expect(toolMetaWords('Cancelled · 1m 4s elapsed', 'ar')).toBe('أُلغي');
+    expect(toolMetaWords('Cancelled · 4s elapsed', 'en')).toBe('Cancelled');
+    expect(toolMetaWords('Failed · exit 1', 'en')).toBe('Failed · exit 1');
   });
 
   it('have no English of their own on the trail and the rows', () => {

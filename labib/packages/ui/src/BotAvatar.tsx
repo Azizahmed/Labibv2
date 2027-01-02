@@ -7,13 +7,13 @@
  * given, unless that is AppuBot's default orange). Something that is not a bot (the pickers' previews, a bot in an export,
  * the welcome pages) has no id, so its face is derived from what it is given, the same each time.
  *
- * What it does: AppuBot's mood (working, needs you, rest) becomes the face's activity (thinking, waiting, idle), and
- * `still` stops the motion.
+ * What it does: the bot's mood (chat-core `botWorkMood`) becomes the face's activity (thinking, working, writing, waiting
+ * for you, idle), drawn inside the face: the chat says no time at work (the owner, 2027-01-02). `still` stops the motion.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Bot, BotShape } from '@appubot/protocol';
 import { botMood, characterKey, type BotFigure, type BotMood } from '@appubot/chat-core';
-import { LabibAvatar, avatarForBot, withExpression, type Activity, type AvatarStyle } from '@labib/avatar';
+import { LabibAvatar, avatarForBot, live, withExpression, type Activity, type AvatarStyle } from '@labib/avatar';
 import './ui.css';
 
 export type BotPresence = 'working' | 'needs-you' | null;
@@ -21,11 +21,44 @@ export type BotPresence = 'working' | 'needs-you' | null;
 /** A bot, or the part of one the callers have (a look in an export has a shape and a colour and no id). */
 export type BotFace = Pick<Bot, 'shape' | 'color' | 'characterId'> & Partial<Pick<Bot, 'id' | 'name' | 'avatarStyle' | 'chief'>>;
 
-/** AppuBot's mood as the face's activity: working thinks, needing you waits, rest is idle. */
+/**
+ * A mood as the face's activity: listening and thinking think, a tool (or work nobody can name) works, typing writes,
+ * needing you waits; rest, and the joy after a turn, are idle.
+ */
 export function activityOf(mood: BotMood): Activity {
-  if (mood === 'working') return { turn: 'thinking' };
-  if (mood === 'needs-you') return { waiting: true };
-  return {};
+  switch (mood) {
+    case 'listening':
+    case 'thinking': return { turn: 'thinking' };
+    case 'tool':
+    case 'working': return { turn: 'working' };
+    case 'typing': return { turn: 'writing' };
+    case 'needs-you': return { waiting: true };
+    default: return {};
+  }
+}
+
+/** A face stays at one kind of work at least this long, so a tool that takes 200 ms doesn't flash the cog. */
+export const STEADY_MS = 900;
+
+/**
+ * `value`, held while its `kind` of work changes too soon after the last change: a face (and the word beside it) stays
+ * on one kind for STEADY_MS, then takes the newest. No kind (at rest, or waiting for the person) is never held: work
+ * starting, ending or needing you shows at once.
+ */
+export function useSteady<T>(value: T, kind: string | null): T {
+  const [held, setHeld] = useState(kind);
+  const since = useRef(Date.now());
+  const shown = useRef(value);
+  const atOnce = held === null || kind === null;
+  if (atOnce && held !== kind) setHeld(kind);
+  useEffect(() => { since.current = Date.now(); }, [held]);
+  useEffect(() => {
+    if (atOnce || held === kind) return;
+    const t = setTimeout(() => setHeld(kind), since.current + STEADY_MS - Date.now());
+    return () => clearTimeout(t);
+  }, [held, kind, atOnce]);
+  if (atOnce || held === kind) shown.current = value;
+  return shown.current;
 }
 
 export interface FaceInput {
@@ -65,7 +98,7 @@ export function BotAvatar({ bot, shape, figure, color, size = 32, presence, mood
   cheerKey?: number;
   /** AppuBot's: a small place (a sidebar row, the chat header). Labib's face reads the same at any size, so it is accepted and has no effect */
   compact?: boolean;
-  /** leader/chief star badge at the avatar's top-right corner (defaults to `bot?.chief`) */
+  /** leader/chief star badge at the avatar's top-right corner, the top left while the face shows what it does (defaults to `bot?.chief`) */
   chief?: boolean;
   /** unread message count shown as a numbered badge at the avatar's bottom-right corner */
   unreadCount?: number;
@@ -74,6 +107,8 @@ export function BotAvatar({ bot, shape, figure, color, size = 32, presence, mood
   const face = faceOf({ bot, shape, figure, color, happy });
   const mood = moodProp ?? botMood(presence);
   const winking = useWink(cheerKey);
+  const doing = activityOf(mood);
+  const activity = useSteady(doing, doing.turn ?? null);
   const isLeader = chief ?? bot?.chief ?? false;
   const showStar = isLeader && size >= 24;
   const count = unreadCount && unreadCount > 0 ? unreadCount : 0;
@@ -82,11 +117,14 @@ export function BotAvatar({ bot, shape, figure, color, size = 32, presence, mood
   const starOffset = 2;
   const starCenter = starSize / 2 - starOffset;
   const starCut = Math.round(starSize * 0.54);
+  // what the agent does is drawn in the top right corner, so a leader's star steps to the left one meanwhile (the phone's does too)
+  const starSide = live(activity).state === 'idle' ? 'right' : 'left';
+  const starX = starSide === 'right' ? `calc(100% - ${starCenter}px)` : `${starCenter}px`;
   const badgeSize = size >= 48 ? 20 : 16;
   const faceStyle = showStar
     ? {
-        WebkitMaskImage: `radial-gradient(circle ${starCut}px at calc(100% - ${starCenter}px) ${starCenter}px, transparent 96%, #000 100%)`,
-        maskImage: `radial-gradient(circle ${starCut}px at calc(100% - ${starCenter}px) ${starCenter}px, transparent 96%, #000 100%)`,
+        WebkitMaskImage: `radial-gradient(circle ${starCut}px at ${starX} ${starCenter}px, transparent 96%, #000 100%)`,
+        maskImage: `radial-gradient(circle ${starCut}px at ${starX} ${starCenter}px, transparent 96%, #000 100%)`,
       }
     : undefined;
   return (
@@ -95,13 +133,13 @@ export function BotAvatar({ bot, shape, figure, color, size = 32, presence, mood
         <LabibAvatar
           style={face}
           size={size}
-          activity={activityOf(mood)}
+          activity={activity}
           {...(winking ? { state: 'wink' as const } : {})}
           {...(still ? { animate: false } : {})}
         />
       </span>
       {showStar ? (
-        <span className="lb-bot-star" style={{ width: starSize, height: starSize, top: -starOffset, right: -starOffset }} aria-hidden>
+        <span key={starSide} className="lb-bot-star" style={{ width: starSize, height: starSize, top: -starOffset, [starSide]: -starOffset }} aria-hidden>
           <svg viewBox="0 0 24 24" width="84%" height="84%" aria-hidden>
             <defs>
               <linearGradient id="lb-star-gold" x1="0" y1="0" x2="0" y2="1">

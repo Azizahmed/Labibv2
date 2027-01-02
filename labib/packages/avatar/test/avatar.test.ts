@@ -27,7 +27,7 @@ describe('catalog (catalog.test.ts: the lists are the backend\'s)', () => {
     expect(FACES).toHaveLength(EXPRESSIONS.length - 1);
     expect(faceOf('own')).toBeNull();
     for (const f of FACES) expect(faceOf(f)).toBe(f);
-    expect(AVATAR_STATES.join()).toBe('idle,wink,wideEyes,thinking,writing,notification,asleep,failed');
+    expect(AVATAR_STATES.join()).toBe('idle,wink,wideEyes,thinking,writing,notification,asleep,failed,working');
     expect(TRANSITIONS.join()).toBe('flip,pop,warp,dissolve,cut');
   });
 });
@@ -131,7 +131,13 @@ describe('the owner\'s characters', () => {
     expect(at('writing')).toContain('class="ff-ink"');
     expect(at('notification')).toContain('class="ff-ping"');
     expect(at('asleep')).toContain('class="ff-zzz"');
-    expect(at('idle')).not.toMatch(/ff-(thinking|ink|ping|zzz)/);
+    expect(at('working')).toContain('class="ff-cog"');
+    expect(at('idle')).not.toMatch(/ff-(thinking|ink|ping|zzz|cog|badge)/);
+    // a changed mark comes in: each stands in the group avatar.css brings in
+    for (const state of ['thinking', 'writing', 'notification', 'asleep', 'working'] as const) expect(at(state)).toContain('<g class="ff-badge">');
+    // every face, the kit's old ones too, has the cog of a tool at work
+    for (const p of PORTRAITS) expect(styleSvg(portraitStyle(p), { id: 'p', state: 'working' })).toContain('class="ff-cog"');
+    expect(fluffySvg(resolveStyle(characterStyle('fred'), 0), { id: 'k', state: 'working' })).toContain('class="ff-cog"');
   });
 
   it('are what every agent wears: a bot without a face, and one saved with the kit, always the same one', () => {

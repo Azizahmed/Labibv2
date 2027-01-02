@@ -38,6 +38,18 @@ export function costIn(r: OpsRecordRow, month: string): number {
 
 const hostOf = (providerId: string | null): string | null => { const i = providerId?.indexOf(':') ?? -1; return i > 0 ? providerId!.slice(0, i) : null; };
 
+/** the servers Labib runs on: those that take new computers, and those that still hold one. A server only in `COMPUTE_HOSTS` takes them */
+export async function serversInUse(ctx: Ctx): Promise<string[]> {
+  const rows = await ctx.repo.computeHosts.find({});
+  const holds = new Set((await ctx.repo.computers.find({ deletedAt: null })).filter((c) => c.state !== 'deleted').map((c) => hostOf(c.providerId)));
+  return [
+    ...rows.filter((r) => r.state === 'active' || (r.state !== 'removed' && holds.has(r.id))).map((r) => r.id),
+    ...ctx.config.computeHosts.filter((h) => !rows.some((r) => r.id === h.name)).map((h) => h.name),
+  ];
+}
+/** an invoice is issued once it has its number: one saved without, before that was asked, is still missing */
+const numberOf = (r: OpsRecordRow): string | null => (typeof r.data.number === 'string' && r.data.number.trim() ? r.data.number : null);
+
 export class OpsReports {
   constructor(private ctx: Ctx) {}
 
@@ -80,15 +92,21 @@ export class OpsReports {
   async uninvoiced(op: Operator): Promise<{ orderId: string; what: 'invoice' | 'credit_note'; accountId: string; email: string | null; amount: number; at: number }[]> {
     if (!can(op.role, 'money')) throw new PanelRefusal('readOnly', 403);
     const { repo } = this.ctx;
-    const have = new Set((await repo.opsRecords.find({ kind: 'invoice', status: 'issued' })).map((r) => `${String(r.data.what)}:${String(r.data.orderId ?? '')}`));
+    const page = (await this.missing()).slice(0, 300), ids = [...new Set(page.map((r) => r.p.accountId))];
+    const emails = new Map((ids.length ? await repo.accounts.find({ id: { in: ids } }) : []).map((a) => [a.id, a.deletedAt ? null : a.email]));
+    return page.map((r) => ({ orderId: r.p.id, what: r.what, accountId: r.p.accountId, email: emails.get(r.p.accountId) ?? null, amount: r.amount, at: r.at }));
+  }
+
+  /** the same, all of them and with no names: who may see it is the caller's to check */
+  async missing(): Promise<{ p: PaymentRow; what: 'invoice' | 'credit_note'; amount: number; at: number }[]> {
+    const { repo } = this.ctx;
+    const have = new Set((await repo.opsRecords.find({ kind: 'invoice', status: 'issued' })).filter(numberOf).map((r) => `${String(r.data.what)}:${String(r.data.orderId ?? '')}`));
     const rows: { p: PaymentRow; what: 'invoice' | 'credit_note'; amount: number; at: number }[] = [];
     for (const p of await repo.payments.find({ status: 'approved' }, { orderBy: ['createdAt', 'desc'], limit: 3000 })) {
       if (p.amount > 0 && !have.has(`invoice:${p.id}`)) rows.push({ p, what: 'invoice', amount: p.amount, at: p.createdAt });
       if (p.meta.refund && !have.has(`credit_note:${p.id}`)) rows.push({ p, what: 'credit_note', amount: p.meta.refund.amountHalalas, at: p.meta.refund.at });
     }
-    const page = rows.slice(0, 300), ids = [...new Set(page.map((r) => r.p.accountId))];
-    const emails = new Map((ids.length ? await repo.accounts.find({ id: { in: ids } }) : []).map((a) => [a.id, a.deletedAt ? null : a.email]));
-    return page.map((r) => ({ orderId: r.p.id, what: r.what, accountId: r.p.accountId, email: emails.get(r.p.accountId) ?? null, amount: r.amount, at: r.at }));
+    return rows;
   }
 
   /** the invoices of these payments, for the person who paid them: a number and a link, once each is issued */
@@ -97,7 +115,7 @@ export class OpsReports {
     const rows = await repo.opsRecords.find({ kind: 'invoice', status: 'issued' });
     const say = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
     // by the order it is for: whom the invoice's own record names was typed by hand
-    return new Map(rows.filter((r) => r.data.what === 'invoice' && orders.has(String(r.data.orderId))).map((r) => [String(r.data.orderId), { number: say(r.data.number), url: say(r.data.url) }]));
+    return new Map(rows.filter((r) => r.data.what === 'invoice' && numberOf(r) && orders.has(String(r.data.orderId))).map((r) => [String(r.data.orderId), { number: numberOf(r), url: say(r.data.url) }]));
   }
 
   /** what an owner still has to put right, by a key the website has words for (lib/opsWords.ts) */
@@ -105,6 +123,8 @@ export class OpsReports {
     if (!can(op.role, 'staff')) return [];
     const { config, repo } = this.ctx, site = new URL(config.webUrl).hostname.replace(/^www\./, '');
     const policies = await repo.opsRecords.find({ kind: 'policy', status: 'approved' });
+    const costs = (await repo.opsRecords.find({ kind: 'cost', status: 'active' })).filter((r) => (r.amount ?? 0) > 0);
+    const paidFor = new Set(costs.map((r) => String(r.data.server ?? '').trim().toLowerCase()));
     return [
       { key: 'mail', ok: !!config.email },
       { key: 'mailTwo', ok: !!config.emailSecond },
@@ -115,7 +135,7 @@ export class OpsReports {
       { key: 'payments', ok: config.PAYMENT_PROVIDER !== 'fake' },
       { key: 'offsite', ok: !!config.offsite },
       { key: 'policies', ok: policies.length >= 5 },
-      { key: 'costs', ok: (await repo.opsRecords.count({ kind: 'cost', closedAt: null })) > 0 },
+      { key: 'costs', ok: costs.length > 0 && (await serversInUse(this.ctx)).every((name) => paidFor.has(name)) },
     ];
   }
 }

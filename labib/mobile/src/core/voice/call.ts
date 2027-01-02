@@ -83,8 +83,6 @@ export interface CallDeps {
   onState(s: CallState): void;
   /** timing and state only: never the words heard or read (they are personal data) */
   log?(what: string, data?: Record<string, unknown>): void;
-  /** per-turn latency breakdown (ms) reported when the first spoken chunk begins playing */
-  onTiming?(t: { sttMs: number | null; botMs: number | null; ttsMs: number | null }): void;
 }
 
 interface Reply {
@@ -153,10 +151,6 @@ export class Call {
    */
   private noSpeech: SpeechWhy | null = null;
   private readonly offSpeaker: () => void;
-  private turnSttMs: number | null = null;
-  private turnSentAt: number | null = null;
-  private turnBotMs: number | null = null;
-  private turnFirstPieceAt: number | null = null;
 
   private quietWhy(): SpeechWhy | null {
     if (this.noSpeech && this.d.canSpeak?.()) this.noSpeech = null;
@@ -175,11 +169,6 @@ export class Call {
         if (this.last && owner === this.last.messageId) this.last.played = true;
         const r = this.reply;
         if (!r || owner !== r.id) return;
-        if (this.turnFirstPieceAt !== null) {
-          const ttsMs = Math.max(0, this.d.now() - this.turnFirstPieceAt);
-          this.turnFirstPieceAt = null;
-          this.d.onTiming?.({ sttMs: this.turnSttMs, botMs: this.turnBotMs, ttsMs });
-        }
         this.log('reading', { chars: text.length });
         if (this.speakError && this.s.error === this.speakError) this.set({ error: null });
         this.speakError = null;
@@ -420,14 +409,12 @@ export class Call {
     try {
       let text = '';
       let heard: HeardTurn | null = null;
-      const sttStartedAt = this.d.now();
       if (tooQuiet(peak, voiceDb)) this.log('turn dropped', { why: 'too quiet', peakDb: peak });
       else if (hearing) {
         heard = await hearing.finish();
         text = heard.text.trim();
         if (text && junkHeard(text, peak, voiceDb)) { this.log('turn dropped', { why: 'silence hallucination', chars: text.length }); text = ''; }
       }
-      this.turnSttMs = Math.max(0, this.d.now() - sttStartedAt);
       if (!this.alive) return;
       this.log('turn end', { ms: heard?.durationMs, parts: heard?.segments, chars: text.length });
       if (text && vet !== null) {
@@ -498,9 +485,6 @@ export class Call {
       this.listenAgain();
       return;
     }
-    this.turnSentAt = this.d.now();
-    this.turnFirstPieceAt = null;
-    this.turnBotMs = null;
     const res = await this.d.send(text, threadId);
     this.log('turn sent', { messageId: res.replyId });
     if (!this.alive) return;
@@ -535,11 +519,6 @@ export class Call {
       if (words && quiet) this.writeOut(r.id, quiet);
       else if (words) {
         r.language ??= this.d.readingLanguage(speakablePiece(text.slice(0, cut)));
-        if (r.pieces === 0) {
-          const now = this.d.now();
-          this.turnFirstPieceAt = now;
-          this.turnBotMs = this.turnSentAt !== null ? Math.max(0, now - this.turnSentAt) : null;
-        }
         this.d.speaker.enqueue(r.id, words, r.language, { live: true, botId: this.botId });
         r.pieces++;
       }

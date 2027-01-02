@@ -6,7 +6,7 @@ import { MoveRefusal } from '../services/moves';
 import { PanelMoves } from './moves';
 import { mountOpsApi } from '../ops/api';
 import { isKind, KINDS, kindOf, mayRead, mayWrite } from '../ops/kinds';
-import { allowed, can, FreeRefusal, PanelRefusal, type Operator } from './service';
+import { allowed, can, CUSTOMER_SHOWS, FreeRefusal, PanelRefusal, type Operator, type PlanCell } from './service';
 
 const KIND_NAMES = Object.keys(KINDS).filter(isKind);
 
@@ -122,6 +122,9 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     return { ok: true };
   }));
 
+  /** without `money` a plan is its name, its status and its date: no amount, on any route */
+  const noAmounts = <T extends { plan: PlanCell | null }>(op: Operator, x: T) => (can(op.role, 'money') || !x.plan ? x : { ...x, plan: { ...x.plan, monthlyHalalas: null, offer: null } });
+
   /* ------------------------------------------------------ overview & records */
 
   app.get('/v1/admin/overview', wrapRefusal(async (_c, { op }) => {
@@ -131,12 +134,22 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     return { overview, hostsCount: hosts.length, hostsReachable: hosts.filter((h) => h.reachable).length };
   }));
 
-  app.get('/v1/admin/customers', wrapRefusal(async (c) => panel.customers((c.req.query('q') ?? '').slice(0, 120))));
+  app.get('/v1/admin/customers', wrapRefusal(async (c, { op }) => {
+    const show = z.enum(CUSTOMER_SHOWS).catch('all').parse(c.req.query('show'));
+    const page = await panel.customers(c.req.query('q') ?? '', { show, before: c.req.query('before') });
+    return { ...page, rows: page.rows.map((r) => noAmounts(op, r)) };
+  }));
   app.get('/v1/admin/customers/:id', wrapRefusal(async (c, { op }) => {
     const d = await panel.customer(c.req.param('id') ?? '');
     if (!d) throw new PanelRefusal('noCustomer', 404);
     const del = await ctx.repo.accountDeletions.get(c.req.param('id') ?? '');
-    return { ...d, canSuspend: can(op.role, 'suspend'), canDelete: can(op.role, 'delete'), canFree: can(op.role, 'free'), canEmail: can(op.role, 'email'), canCompensate: can(op.role, 'compensate'), deletion: del && (del.status === 'waiting' || del.status === 'running') ? { askedAt: del.askedAt, deleteAt: del.deleteAt, by: del.by, started: del.status === 'running' } : null };
+    const deletion = del && (del.status === 'waiting' || del.status === 'running') ? { askedAt: del.askedAt, deleteAt: del.deleteAt, by: del.by, started: del.status === 'running' } : null;
+    return {
+      ...d, line: noAmounts(op, d.line), payments: can(op.role, 'money') ? d.payments : null,
+      canSuspend: can(op.role, 'suspend'), canFree: can(op.role, 'free'), canEmail: can(op.role, 'email'), canCompensate: can(op.role, 'compensate'),
+      // an account that runs the panel is never deleted from it
+      canDelete: can(op.role, 'delete') && !d.line.deleted && (!d.isOperator || !!deletion), deletion,
+    };
   }));
 
   app.post('/v1/admin/customers/:id/suspend', wrapRefusal(async (c, { op }) => {
@@ -153,23 +166,36 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
 
   /**
    * Delete an account for someone who wrote to support (services/deletion.ts): the same wait and the same rules as their
-   * own request. The operator types the customer's email and says in `reason` how they made sure it is them.
+   * own request. The operator types the customer's email and says in `reason` how they made sure it is them; the
+   * authenticator's code comes last, after everything `deletion.ask` would refuse, as a code works once.
    */
-  const deletionBody = z.object({ reason: z.string().trim().min(3).max(500), confirm: z.string().min(1).max(254) });
+  const Reason = z.string().max(500).default('');
+  const reasonOf = (typed: string): string => {
+    const reason = typed.trim();
+    if (reason.length < 3) throw new PanelRefusal('reasonNeeded');
+    return reason;
+  };
   app.post('/v1/admin/customers/:id/delete', wrapRefusal(async (c, { op }) => {
     if (!can(op.role, 'delete')) throw new PanelRefusal('readOnly', 403);
     const id = c.req.param('id') ?? '';
-    const b = await parseJson(c, deletionBody);
+    const b = await parseJson(c, z.object({ reason: Reason, confirm: z.string().max(254).default(''), code: z.string().trim().max(12).default('') }));
+    const account = await ctx.repo.accounts.get(id);
+    if (!account || account.deletedAt) throw new PanelRefusal('noCustomer', 404);
+    if (await panel.isOperator(account)) throw E.conflict('This account runs Labib’s admin panel. Take it off the panel first.');
+    if ((await s.deletion.info(account)).blockedBy.length) throw E.lastAdmin();
+    const reason = reasonOf(b.reason);
+    if (b.confirm.trim().toLowerCase() !== account.email.toLowerCase()) throw new PanelRefusal('confirmMismatch');
+    await panel.takeCode(op, b.code, m.clientIp(c));
     const deletion = await s.deletion.ask(id, b.confirm, 'operator');
-    await panel.audit(op.email, 'customer.delete', { targetKind: 'account', targetId: id, detail: { reason: b.reason, deleteAt: deletion.deleteAt }, ip: m.clientIp(c) });
+    await panel.audit(op.email, 'customer.delete', { targetKind: 'account', targetId: id, detail: { reason, deleteAt: deletion.deleteAt }, ip: m.clientIp(c) });
     return { deletion };
   }));
   app.post('/v1/admin/customers/:id/delete/undo', wrapRefusal(async (c, { op }) => {
     if (!can(op.role, 'delete')) throw new PanelRefusal('readOnly', 403);
     const id = c.req.param('id') ?? '';
-    const b = await parseJson(c, deletionBody.omit({ confirm: true }));
+    const reason = reasonOf((await parseJson(c, z.object({ reason: Reason }))).reason);
     await s.deletion.undo(id);
-    await panel.audit(op.email, 'customer.delete_undo', { targetKind: 'account', targetId: id, detail: { reason: b.reason }, ip: m.clientIp(c) });
+    await panel.audit(op.email, 'customer.delete_undo', { targetKind: 'account', targetId: id, detail: { reason }, ip: m.clientIp(c) });
     return { ok: true };
   }));
 
@@ -198,11 +224,11 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
   }));
   app.post('/v1/admin/customers/:id/free/end', wrapRefusal(async (c, { op }) => ({ ok: true, ...(await panel.endFree(op, c.req.param('id') ?? '', m.clientIp(c))) })));
 
-  app.get('/v1/admin/teams', wrapRefusal(async () => ({ items: await panel.teams() })));
-  app.get('/v1/admin/teams/:id', wrapRefusal(async (c) => {
+  app.get('/v1/admin/teams', wrapRefusal(async (_c, { op }) => ({ items: (await panel.teams()).map((t) => noAmounts(op, t)) })));
+  app.get('/v1/admin/teams/:id', wrapRefusal(async (c, { op }) => {
     const d = await panel.team(c.req.param('id') ?? '');
     if (!d) throw E.notFound('Team not found.');
-    return d;
+    return { ...d, team: noAmounts(op, d.team) };
   }));
 
   app.get('/v1/admin/payments', wrapRefusal(async (c, { op }) => {
@@ -243,22 +269,18 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     items: await panel.hostDetails(),
   })));
 
+  // (what a field must be is said by service.ts, in the refusal's own words; here only how long it may be)
+  const Field = (max: number) => z.string().max(max).default('');
+  const AuthCode = z.string().trim().max(12).default('');
+  const where = { region: z.string().max(40).optional(), provider: z.string().max(40).optional(), computerDomain: z.string().max(120).optional() };
   app.post('/v1/admin/servers', wrapRefusal(async (c, { op }) => {
-    const b = await parseJson(c, z.object({
-      name: z.string().min(1).max(30),
-      url: z.string().url().max(200),
-      token: z.string().min(32).max(256),
-      region: z.string().max(40).optional(),
-      provider: z.string().max(40).optional(),
-      computerDomain: z.string().max(120).optional(),
-      skipProbe: z.boolean().optional(),
-    }));
+    const b = await parseJson(c, z.object({ name: Field(100), url: Field(200), token: Field(256), ...where, skipProbe: z.boolean().optional(), code: AuthCode }));
     return panel.addServer(op, { ...b, ip: m.clientIp(c) });
   }));
 
   app.post('/v1/admin/servers/:name/state', wrapRefusal(async (c, { op }) => {
-    const b = await parseJson(c, z.object({ state: z.enum(['active', 'draining', 'removed']) }));
-    await panel.setServerState(op, c.req.param('name') ?? '', b.state, m.clientIp(c));
+    const b = await parseJson(c, z.object({ state: z.enum(['active', 'draining', 'removed']), confirm: Field(254), reason: z.string().max(500).optional(), code: AuthCode }));
+    await panel.setServerState(op, c.req.param('name') ?? '', b.state, { confirm: b.confirm, reason: b.reason, code: b.code, ip: m.clientIp(c) });
     return { ok: true };
   }));
 
@@ -283,15 +305,10 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     return { ok: true };
   }));
 
-  app.post('/v1/admin/servers/:name/test', wrapRefusal(async (c) => panel.testServer(c.req.param('name') ?? '')));
+  app.post('/v1/admin/servers/:name/test', wrapRefusal(async (c, { op }) => panel.testServer(op, c.req.param('name') ?? '')));
 
   app.post('/v1/admin/servers/enrol-token', wrapRefusal(async (c, { op }) => {
-    const b = await parseJson(c, z.object({
-      name: z.string().min(1).max(30),
-      region: z.string().max(40).optional(),
-      provider: z.string().max(40).optional(),
-      computerDomain: z.string().max(120).optional(),
-    }));
+    const b = await parseJson(c, z.object({ name: Field(100), ...where, code: AuthCode }));
     return panel.createEnrolToken(op, { ...b, ip: m.clientIp(c) });
   }));
 

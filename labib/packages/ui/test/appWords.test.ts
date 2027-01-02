@@ -11,7 +11,7 @@ import { FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE } from '@appubot/protocol';
 import { refusalText } from '@labib/outward';
 import { installTranslations } from '../src/i18n';
 import { jobWords } from '../src/chatWords';
-import { ASSISTANT_NAME, OFFICE_MANAGER_NAMES, clockWords, effortWords, failureWords, firstBotName, modeKindName, modeWords, planWords, setupBot, stepWords } from '../src/appWords';
+import { ASSISTANT_NAME, OFFICE_MANAGER_NAMES, effortWords, failureWords, firstBotName, modeKindName, modeWords, planWords, setupBot, stepWords, workWords } from '../src/appWords';
 
 beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); setLocale('ar'); await new Promise((r) => setTimeout(r, 50)); });
 afterEach(() => { setLocale('ar'); });
@@ -20,6 +20,8 @@ const RENDERER = join(__dirname, '../../../../apps/desktop/src/renderer/src');
 // LF always: a Windows checkout (core.autocrlf) has CRLF on disk, and the patterns below match \n
 const read = (f: string): string => readFileSync(join(RENDERER, f), 'utf8').replace(/\r\n/g, '\n');
 const arabic = (s: string): boolean => /[؀-ۿ]/.test(s);
+/** without the marks that keep a name in its own reading order */
+const plain = (s: string): string => s.replace(/[\u2068\u2069]/g, '');
 const RUNTIME = readFileSync(join(__dirname, '../../../../packages/agent-runtime/src/providers.ts'), 'utf8');
 
 describe('permission modes', () => {
@@ -112,11 +114,15 @@ describe('what the agents send', () => {
     }
   });
 
-  it('says the clock in Arabic units', () => {
-    expect(clockWords(119_000, 'ar')).toBe('1 د 59 ث');
-    expect(clockWords(119_000, 'en')).toBe('1m 59s');
-    expect(clockWords(3 * 3_600_000 + 10 * 60_000, 'ar')).toBe('3 س 10 د');
-    expect(clockWords(12_000, 'en')).toBe('12s');
+  it('says a face at work in one word, its own or another agent’s', () => {
+    const doing = [{ turn: 'thinking' }, { turn: 'working' }, { turn: 'writing' }, { waiting: true }] as const;
+    setLocale('ar');
+    expect(doing.map((d) => workWords(d))).toEqual(['يفكّر', 'يعمل', 'يكتب', 'ينتظرك']);
+    expect(doing.map((d) => plain(workWords(d, 'سارة')))).toEqual(['سارة يفكّر', 'سارة يعمل', 'سارة يكتب', 'سارة ينتظرك']);
+    setLocale('en');
+    expect(doing.map((d) => workWords(d))).toEqual(['Thinking', 'Working', 'Writing', 'Waiting for you']);
+    expect(doing.map((d) => plain(workWords(d, 'Sara')))).toEqual(['Sara is thinking', 'Sara is working', 'Sara is writing', 'Sara is waiting for you']);
+    setLocale('ar');
   });
 });
 
@@ -236,12 +242,11 @@ describe('the screens’ own words', () => {
     expect(t('labib.app.q.asks', { bot: 'لبيب' })).toBe('يسأل لبيب');
     const turn = read('features/chat/AgentTurn.tsx');
     expect(turn).not.toMatch(/is waiting for you`|is working`|\n\s*Working for </);
-    expect(turn).toContain('stepWords(step ?? WORKING_STATES.working.label)');
+    expect(turn).toContain('workWords(activity, other)');
     expect(read('features/chat/WorkTrail.tsx')).not.toContain("'Waiting for you'");
     expect(read('features/chat/ThreadView.tsx')).not.toContain('Waiting for you in <span');
     expect(read('features/groups/GroupView.tsx')).not.toContain('is working ·');
     expect(read('lib/events.ts')).not.toContain("title: 'Question for you'");
-    expect(read('features/chat/LiveTimer.tsx')).toContain('clockWords(');
   });
 
   it('the model picker and the computer menu', () => {

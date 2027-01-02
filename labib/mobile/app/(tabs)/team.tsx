@@ -12,10 +12,12 @@ import { buildRoster, type RosterRow } from '@appubot/chat-core';
 import type { Bot } from '@appubot/protocol';
 import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
 import { isConnected } from '../../src/core/conn';
+import { activityOf, listNows } from '../../src/core/doing';
 import { hasRoster, shownManager, shownRoster } from '../../src/core/rosterKept';
 import { levelOf, roleLine, teamPinned } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
+import { useNows } from '../../src/ui/doing';
 import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Dot, Header, Screen } from '../../src/ui/kit';
@@ -49,16 +51,20 @@ export default function Team() {
     return { pinned: grid.pinned, tiles: [...grid.rest.map((row): Tile => ({ kind: 'bot', row })), { kind: 'hire' } as Tile] };
   }, [bots, threads, unread, pending, managerId]);
 
+  const nows = useNows((m) => (connected ? listNows(m.data, [...pinned.flatMap((r) => r.tiles), ...tiles.flatMap((x) => (x.kind === 'bot' ? [x.row] : []))], []) : {}));
+
   const settings = (id: string) => { haptics.press(); router.push({ pathname: '/bot-settings/[id]', params: { id } }); };
   const [held, setHeld] = useState<Bot | null>(null);
 
   const botTile = ({ bot, presence, unread: dot }: RosterRow) => {
     const needs = connected && presence === 'needs-you';
+    const now = nows[bot.id];
+    const word = now ? t(`state.${now.doing}`) : '';
     return (
       <Pressable
         key={bot.id}
         accessibilityRole="button"
-        accessibilityLabel={[bot.name, leaderWords(bot), roleLine(bot)].filter(Boolean).join('. ')}
+        accessibilityLabel={[bot.name, leaderWords(bot), word || roleLine(bot)].filter(Boolean).join('. ')}
         accessibilityHint={t('team.settings', { name: bot.name })}
         onPress={() => { haptics.tick(); router.push({ pathname: '/bot/[id]', params: { id: bot.id } }); }}
         onLongPress={hydrated ? () => { haptics.press(); setHeld(bot); } : undefined}
@@ -70,13 +76,13 @@ export default function Team() {
           </Pressable>
         ) : null}
         <View>
-          <BotFace bot={bot} size={68} dimmed={dimmed} activity={{ turn: presence === 'working' ? 'thinking' : null, waiting: needs }} />
+          <BotFace bot={bot} size={68} dimmed={dimmed} activity={activityOf(now?.doing)} />
           {/* one mark, at the bottom: the top corner is for a leader's star */}
           {needs || dot ? <View style={s.badge}><Dot tone={needs ? 'attention' : 'unread'} size={11} /></View> : null}
         </View>
         <AppText weight="semibold" auto numberOfLines={1} style={{ textAlign: 'center', maxWidth: '100%' }}>{bot.name}</AppText>
-        {/* its role line (wave 2 item 3), as the computer's agents list shows it */}
-        <AppText size="note" tone="muted" auto numberOfLines={2} style={{ textAlign: 'center', minHeight: 32 }}>{roleLine(bot)}</AppText>
+        {/* its role line (wave 2 item 3), as the computer's agents list shows it; what it does while it does it */}
+        <AppText size="note" tone="muted" auto numberOfLines={2} style={{ textAlign: 'center', minHeight: 32 }}>{word || roleLine(bot)}</AppText>
         <LevelPill level={levelOf(bot)} />
       </Pressable>
     );

@@ -5,7 +5,7 @@
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentGroupChat, groupChatOf, groupChats, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
-import { getLocale, groupAuthorName, groupLead, linkMentions, splitFileLines } from '@appubot/chat-core';
+import { getLocale, groupAuthorName, groupLead, linkMentions, splitFileLines, type BotMood } from '@appubot/chat-core';
 import { separatorsWords } from '@labib/ui/chatWords';
 import { groupNoteWords } from '@labib/ui/groupNotes'; // LABIB: the room's date lines in the interface's language
 import { JumpButton, Separator } from '../chat/Transcript';
@@ -19,9 +19,9 @@ import { IS_MAC, shortcut } from '../../lib/platform';
 import { useStore } from '../../lib/store'; // LABIB: the panel opens from HeaderTools (wave 3 #2)
 import { ChatMarkdown } from '../chat/Markdown';
 import { Composer } from '../chat/Composer';
-import { LiveElapsed } from '../chat/LiveTimer';
-import { iso, listWords } from '@labib/ui/appWords'; // LABIB: a member at work, in the interface's language
-import { t, useT } from '../../lib/i18n'; // LABIB: in the interface's language (labib.ft.gr.*)
+import { iso, listWords, workWords } from '@labib/ui/appWords'; // LABIB: a member at work, in the interface's language
+import { activityOf, useSteady } from '@labib/ui/BotAvatar'; // LABIB: the face's state, and the words beside it
+import { t, useLocale } from '../../lib/i18n'; // LABIB: in the interface's language (labib.ft.gr.*)
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { QuestionCard } from '../chat/QuestionCard';
 import { FormCard } from '../chat/FormCard';
@@ -42,7 +42,7 @@ import { roomItems, type RoomItem } from '@labib/ui/chatLook'; // LABIB
 import { HeaderButtons, HeaderIdentity } from '../chat/HeaderTools'; // LABIB: the chat's header in a team's room (wave 3 #2)
 import { roleLine } from '@labib/ui/appWords'; // LABIB: the team's role line in its header (wave 3 #2)
 import { useCloudScreen } from '../cloud/screenAccess'; // LABIB: the screen button on a cloud computer only, for who may open it
-import { loadGroup, loadOlderGroup, memberWorkingSince, updateGroup, sendGroupMessage, stopGroup } from './groups'; // LABIB: New thread, Delete and the threads are the team panel's (item 3)
+import { loadGroup, loadOlderGroup, updateGroup, sendGroupMessage, stopGroup, useMemberMood } from './groups'; // LABIB: New thread, Delete and the threads are the team panel's (item 3)
 
 
 function timeOf(t: number): string { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
@@ -182,23 +182,24 @@ function RoomRows({ items, members, leaderId, open }: { items: readonly RoomItem
   );
 }
 
-/** a member at work, under the room's messages like a chat's working row: its avatar's working motion and for how long */
+/** a member at work, under the room's messages like a chat's working row: its face shows what it does, a few words say it */
 function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }) {
   const bot = useStore((s) => s.bots.find((b) => b.id === botId));
-  const needsYou = useStore((s) => s.threads.some((t) => t.source === 'group' && t.groupId === groupId && t.botId === botId && t.status === 'waiting'));
-  const [since] = useState(() => memberWorkingSince(groupId, botId));
-  const t = useT(); // LABIB: in the interface's language, as a chat's working row
+  const doing = useMemberMood(groupId, botId) ?? 'working';
+  useLocale(); // LABIB: drawn again when the language changes, as a chat's working row
   // LABIB: its turn waits for a free place on the cloud computer
   const waits = useStore((s) => s.threads.some((x) => x.source === 'group' && x.groupId === groupId && x.botId === botId && !!x.place));
   const place = usePlaceWords();
   const themed = useMessagesTheme(); // LABIB
+  const mood: BotMood = waits ? 'rest' : doing;
+  const activity = activityOf(mood);
+  // LABIB: no time at work (the owner, 2027-01-02); the word changes when the face does
+  const shown = useSteady({ mood, words: !bot ? '' : waits ? place.agent(bot.name) : workWords(activity, bot.name) }, activity.turn ?? null);
   if (!bot) return null;
   return (
     <div ref={syncAnimationsToTimelineOrigin} role="status" className={cn('flex w-fit items-center', themed ? 'gap-2 px-1 py-1' : 'gap-3.5 pb-4')}>
-      <BotAvatar bot={bot} size={themed ? 26 : FACE /* LABIB */} mood={needsYou ? 'needs-you' : waits ? undefined /* LABIB */ : 'working'} />
-      <span className={cn('leading-normal text-muted', themed ? 'text-copy' : 'text-lead', !needsYou && !waits && 'shimmer-group')}>
-        {waits ? place.agent(bot.name) /* LABIB */ : needsYou ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : <>{t('labib.app.work.botWorking', { bot: iso(bot.name) })} · <span className="tabular-nums"><LiveElapsed since={since} /></span></>}
-      </span>
+      <BotAvatar bot={bot} size={themed ? 26 : FACE /* LABIB */} mood={shown.mood} />
+      <span className={cn('leading-normal text-muted', themed ? 'text-copy' : 'text-lead', activity.turn && 'shimmer-group')}>{shown.words}</span>
     </div>
   );
 }

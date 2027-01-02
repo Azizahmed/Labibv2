@@ -58,8 +58,6 @@ export interface LiveCallDeps {
   onFallback(reason: 'unsupported' | 'unavailable', why?: VoiceSpeechWhy, code?: string): void;
   onThread?(threadId: string): void;
   log?(what: string, data?: Record<string, unknown>): void;
-  now?: () => number;
-  onTiming?(ms: number): void;
 }
 
 export class LiveCall {
@@ -77,8 +75,6 @@ export class LiveCall {
   private playing = false;
   private dropTurn = false;
   private starting = false;
-  private spoke = false;
-  private lastSpokeAt = 0;
   private state: LiveCallState = { ...LIVE_CALL_IDLE };
 
   constructor(
@@ -208,11 +204,6 @@ export class LiveCall {
     switch (e.type) {
       case 'audio':
         if (this.dropTurn) return;
-        if (this.spoke && this.lastSpokeAt) {
-          const ms = Math.max(0, (this.d.now ?? Date.now)() - this.lastSpokeAt);
-          this.spoke = false;
-          this.d.onTiming?.(ms);
-        }
         this.d.enqueueAudio(e.audio, e.sampleRate);
         return;
       case 'inputTranscript':
@@ -226,7 +217,6 @@ export class LiveCall {
         this.d.flushAudio();
         this.playing = false;
         this.dropTurn = false;
-        this.spoke = false;
         this.patch({ said: '', speakLevel: 0 });
         this.settle();
         return;
@@ -283,10 +273,6 @@ export class LiveCall {
     if (!this.sessionId || !this.micOpen || !this.alive) return;
     const level = stepLoudness(this.loudness, chunk.db);
     if (level !== this.state.level) this.patch({ level });
-    if (level >= 0.3) {
-      this.lastSpokeAt = (this.d.now ?? Date.now)();
-      this.spoke = true;
-    }
 
     this.pending.push(chunk.pcm);
     this.pendingLen += chunk.pcm.length;
@@ -373,7 +359,6 @@ export class LiveCall {
     this.closeMicStream();
     this.d.flushAudio();
     this.playing = false;
-    this.spoke = false;
     if (this.keepAlive) {
       this.d.clearInterval(this.keepAlive);
       this.keepAlive = null;

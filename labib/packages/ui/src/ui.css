@@ -20,6 +20,9 @@
   background: transparent; pointer-events: none;
 }
 .lb-bot-star svg { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .18)); }
+/* it changes corner when the face starts or stops showing what its agent does: it comes in there, softly */
+@keyframes lb-star-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion='reduce']) .lb-bot-star { animation: lb-star-in .2s ease-out; } }
 /* unread message count pill at the avatar's bottom-right corner: the chosen theme's accent, with the ink that reads on it (the
    owner, 2026-12-28: a theme colours everything; it was the old logo's sage) */
 .lb-bot-unread {

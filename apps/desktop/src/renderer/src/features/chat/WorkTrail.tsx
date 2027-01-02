@@ -1,5 +1,5 @@
 // The work trail (Settings › Appearance › Chat shows: Everything): a turn's processing as a quiet trail above its
-// reply, never as chat bubbles. One status line carries the turn ("Working for 12s" shimmering, then "Worked for 1m 3s"),
+// reply, never as chat bubbles. One status line carries the turn (the bot's face and one word, shimmering, then "Details"),
 // the work it has already written past folds behind it, the run it is on now stays open as a short window pinned to
 // its newest step, and once the turn is done the whole trail folds away, one click from opening again. Each run of
 // work is one line that adds it up ("Read 2 files · Ran a command · Edited report.md"), its steps one dim line each on
@@ -10,6 +10,8 @@
 // `ActivityPhaseGroup`, `useLivePhaseScroll`, `markScrollEdges`, `useStepQueue`, `PhaseStep`, `ActivityPhaseIcon`,
 // `ActivityRow`, `ActivityThinkingRow`, `ActivityNoteRow`, `ActivityToolRow`, `ToolCallSummary`, `ToolCallStatusIcon`,
 // `InitialThinking`, `LiveFoldTitle`) and src/features/sessions/model/transcriptActivity.ts (`nestedScrollAbsorbsWheel`).
+//
+// LABIB: no clock and no time at work (the owner, 2027-01-02): the face shows thinking, working or writing.
 //
 // Changed for AppuBot: the status line wears the bot's own avatar (MonoCode: the agent's logo) and says "Waiting for
 // you" while an approval waits (they stay docked above the composer); a run's header counts its failures in red; any
@@ -22,7 +24,7 @@ import type { Message } from '@appubot/protocol';
 import {
   activityStillRunning, editedFiles, failedCount, failureInfo, foldableWork, hasMoreThanSummary,
   initialThinkingIndex, needsApproval, proseSummary, shownToolTitle, toolMeta, toolState, trailItems, trailSentence, turnHeader, workKind,
-  workSummaryLine, type ToolCallPart, type TrailItem, type TrailOptions, type TrailStep, type WorkGroupKind,
+  workSummaryLine, botWorkMood, type ToolCallPart, type TrailItem, type TrailOptions, type TrailStep, type WorkGroupKind,
 } from '@appubot/chat-core';
 import { BotAvatar, Icon, cn } from '../../components/ui';
 import {
@@ -32,9 +34,9 @@ import {
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { useStore } from '../../lib/store';
 import { DisclosureRegion } from './Disclosure';
-import { LiveElapsed } from './LiveTimer';
 import { t as tr, tn as trn, useT, useLocale } from '../../lib/i18n'; // LABIB: the live line's words
-import { sentenceWords, toolMetaWords, turnHeaderWords, workSummaryWords } from '@labib/ui/appWords'; // LABIB: the settled header too, and the trail's sentences
+import { sentenceWords, toolMetaWords, turnHeaderWords, workSummaryWords, workWords } from '@labib/ui/appWords'; // LABIB: the settled header too, and the trail's sentences
+import { activityOf, useSteady } from '@labib/ui/BotAvatar'; // LABIB: the face's state, and the word beside it
 import { getLocale } from '@appubot/chat-core'; // LABIB
 import { writtenInArabic } from '@labib/ui/chatWords'; // LABIB
 import { ChatMarkdown } from './Markdown';
@@ -112,37 +114,39 @@ function FoldRegion({ folded, startOpen = false, children }: { folded: boolean; 
 const STATUS_ROW = 'group flex w-full min-w-0 items-center gap-1.5 py-1 text-start'; // LABIB: logical
 
 /**
- * The line a turn's work folds behind (MonoCode's `WorkFoldLine`): the bot, and the clock, ticking while it works,
- * how long it took once it is done. Hovered, an avatar it can open turns into the chevron; open, the chevron stays.
+ * The line a turn's work folds behind (MonoCode's `WorkFoldLine`): the bot, and what it is doing while it works, how it
+ * ended once it is done. Hovered, an avatar it can open turns into the chevron; open, the chevron stays.
  */
-function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggle, botId }: {
-  msg: Message; live: boolean; waiting: boolean; endAt: number; expandable: boolean; open: boolean;
+function StatusLine({ msg, live, waiting, expandable, open, drop, onToggle, botId }: {
+  msg: Message; live: boolean; waiting: boolean; expandable: boolean; open: boolean;
   /** the fold opens right under the line: a rail drops out of the chevron into it */
   drop: boolean;
   onToggle: () => void; botId?: string;
 }) {
   const t = useT(); // LABIB: in the interface's language
   const bot = useStore((s) => (botId ? s.bots.find((b) => b.id === botId) : undefined));
+  const doing = live ? (waiting ? 'needs-you' : botWorkMood(msg.parts)) : 'rest';
+  // LABIB: the face and the word change together, and neither flickers over a quick tool
+  const mood = useSteady(doing, activityOf(doing).turn ?? null);
   const icon = (
     <span className="relative flex size-4 shrink-0 items-center justify-center">
       {open ? <Chevron open /> : (
         <>
           <span className={cn('flex', expandable && 'group-hover:opacity-0')}>
-            <BotAvatar bot={bot} size={16} mood={live ? (waiting ? 'needs-you' : 'working') : undefined} still={!live} />
+            <BotAvatar bot={bot} size={16} mood={live ? mood : undefined} still={!live} />
           </span>
           {expandable ? <Chevron className="absolute opacity-0 group-hover:opacity-100" /> : null}
         </>
       )}
     </span>
   );
-  // while the bot works the clock shimmers; settled, the line sits with the icons and brightens on hover
+  // while the bot works the word shimmers; settled, the line sits with the icons and brightens on hover
   const label = live ? (
     <span ref={syncAnimationsToTimelineOrigin} className="shimmer min-w-0 truncate text-copy text-muted" role="status" aria-live="polite">
-      {/* LABIB: in the interface's language */}
-      {waiting ? t('labib.app.work.waiting') : <>{t('labib.app.work.for')} <span className="tabular-nums"><LiveElapsed since={msg.createdAt} /></span></>}
+      {workWords(activityOf(mood)) /* LABIB: in the interface's language */}
     </span>
   ) : (
-    <span className="wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy">{turnHeaderWords(turnHeader(msg, endAt)) /* LABIB: in the interface's language */}</span>
+    <span className="wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy">{turnHeaderWords(turnHeader(msg)) /* LABIB: in the interface's language */}</span>
   );
   const row = cn(STATUS_ROW, open && drop && 'wt-fold-drop');
   if (!expandable) return <div className={row}>{icon}{label}</div>;
@@ -481,7 +485,7 @@ const NO_AWAITING: ReadonlySet<string> = new Set();
  * The trail of one agent message: its status line, then its work in order, the part it has written past folded
  * behind the line. A memo on the message: a finished turn's trail never draws again while another streams.
  */
-export const WorkTrail = memo(function WorkTrail({ msg, endAt }: { msg: Message; endAt: number }) {
+export const WorkTrail = memo(function WorkTrail({ msg }: { msg: Message }) {
   useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const settled = msg.status !== 'streaming';
   const interrupted = msg.status === 'cancelled' || msg.status === 'error';
@@ -538,10 +542,10 @@ export const WorkTrail = memo(function WorkTrail({ msg, endAt }: { msg: Message;
   return (
     <div className="wt mb-1.5 flex min-w-0 flex-col" data-live={settled ? undefined : true}>
       <StatusLine
-        msg={msg} live={!settled} waiting={waiting} endAt={endAt} botId={thread?.botId}
+        msg={msg} live={!settled} waiting={waiting} botId={thread?.botId}
         expandable={!!fold} open={open && !!fold} drop={fold?.start === 0} onToggle={() => setOpen((o) => !o)}
       />
       {out}
     </div>
   );
-}, (a, b) => a.msg === b.msg && a.endAt === b.endAt);
+});

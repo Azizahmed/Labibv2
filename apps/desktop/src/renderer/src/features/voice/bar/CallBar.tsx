@@ -258,7 +258,7 @@ export function CallBar({
   }, [panel, hangUp]);
 
   const toggle = (p: Panel) => setPanel((open) => (open === p ? null : p));
-  const mood = needsYou ? 'needs-you' : phase === 'thinking' || phase === 'transcribing' ? 'working' : 'rest';
+  const mood = needsYou ? 'needs-you' : phase === 'thinking' || phase === 'transcribing' ? 'thinking' : 'rest';
   useLocale(); // LABIB: drawn again in the new language
   const status = say(muted && phase === 'listening' ? 'labib.chat.call.muted' : STATUS[phase]);
 
