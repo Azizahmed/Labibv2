@@ -3,7 +3,10 @@
  * `<dataDir>/message-index.sqlite` (Node's own node:sqlite with FTS5, no native module). The thread files are the truth
  * and the index only follows them: new and finished messages go in a moment after they're written, a deleted chat's
  * rows go with it, and at start the chats changed since they were last indexed are (re)read in the background, newest
- * first, one chat per turn of the event loop, so nothing waits on it. Deleting the database only costs a re-index.
+ * first, a few messages per turn of the event loop, so nothing waits on it. Deleting the database only costs a re-index.
+ * LABIB: a chat counts as indexed only while its file on disk is the very one its rows were compared with (`indexed.file`,
+ * its size and time); any write to its rows takes that away first, in the same transaction. So a crash, a restored
+ * backup, a sync or an older Labib shows by itself, and then only what differs is written again.
  * The Library (`files.library`) reads the same index: each picture, clip and file a message carries is a row of its
  * own, so a page of them, filtered or not, is one indexed read however long the chats are.
  */
@@ -19,11 +22,16 @@ import { loadSqlite } from './usageSqlite';
 import { errMsg, RpcError } from '../util';
 
 /** bumped when the tables or what goes in them change: an index of another version is dropped and built again */
-const VERSION = '4';
+const VERSION = '5';
 /** the background pass starts this long after launch, so it stays out of the app's start */
 const START_DELAY_MS = 20_000;
 /** new messages go in this long after they're written (a burst of them in one write) */
 const FLUSH_MS = 1_500;
+/** LABIB: a chat whose file was written is compared with its rows once nothing was written for this long */
+const SETTLE_MS = 3_000;
+/** LABIB: messages written to the index in one go, and at most this much text: what the app waits for at a time */
+const STEP_MESSAGES = 50;
+const STEP_TEXT = 50_000;
 /** a message's text past this isn't searched */
 const TEXT_MAX = 20_000;
 /** words of a query searched (the rest are dropped) */
@@ -55,6 +63,11 @@ export function parseSnippet(marked: string): { snippet: string; ranges: { start
   }
   return { snippet, ranges };
 }
+
+/** LABIB: a chat's line in `indexed`: the file its rows were last compared with ('' for none since they changed), the archived pieces they hold, and how many rows those make */
+interface Held { file: string; bot: string; pieces: string[]; rest: number }
+/** LABIB: lets everything else waiting on the event loop go first */
+const breathe = () => new Promise<void>((r) => setImmediate(r));
 
 const searchable = (t: Pick<Thread, 'source'> | undefined): t is Thread => !!t && t.source !== 'group';
 
@@ -157,6 +170,12 @@ function parseCursor(c: string | undefined): { at: number; id: number } | null {
   return m ? { at: Number(m[1]), id: Number(m[2]) } : null;
 }
 
+/** LABIB: whether a row is as it would be written (its columns in the order they are read) */
+const same = (want: readonly (string | number)[], row: Record<string, unknown>): boolean => {
+  const have = Object.values(row);
+  return want.length === have.length && want.every((v, i) => v === have[i]);
+};
+
 export class MessageSearchService {
   private db: DatabaseSync | null = null;
   private failed = false;
@@ -166,10 +185,20 @@ export class MessageSearchService {
   private flushTimer: NodeJS.Timeout | null = null;
   private startTimer: NodeJS.Timeout | null = null;
   private pass: Promise<void> | null = null;
+  /** LABIB: chats whose file was written lately, each waiting to go quiet */
+  private settling = new Map<string, NodeJS.Timeout>();
+  /** LABIB: one chat is compared with its rows at a time */
+  private work: Promise<unknown> = Promise.resolve();
+  /** LABIB: the background pass could not read everything: what is not in the index may still exist */
+  private gaps = false;
   private put: StatementSync | null = null;
   private drop: StatementSync | null = null;
   private putShared: StatementSync | null = null;
   private dropShared: StatementSync | null = null;
+  private has: StatementSync | null = null;
+  private hasShared: StatementSync | null = null;
+  private touch: StatementSync | null = null;
+  private hold: StatementSync | null = null;
 
   constructor(private ctx: CoreCtx) {
     ctx.bus.on((e) => {
@@ -178,6 +207,7 @@ export class MessageSearchService {
       else if (e.event === 'thread.deleted') this.forget((e.payload as { id: string }).id);
       else if (e.event === 'message.deleted') this.forgetMessage((e.payload as { threadId: string; messageId: string }));
     });
+    ctx.store.threads.watcher = { written: (id) => this.settle(id), archiveChanging: (id) => this.unhold(id) };
   }
 
   /** the background pass, a while after launch */
@@ -217,12 +247,16 @@ export class MessageSearchService {
         CREATE INDEX IF NOT EXISTS shared_bot ON shared (bot, at);
         CREATE INDEX IF NOT EXISTS shared_mid ON shared (mid);
         CREATE INDEX IF NOT EXISTS shared_thread ON shared (thread);
-        CREATE TABLE IF NOT EXISTS indexed (thread TEXT PRIMARY KEY, stamp INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS indexed (thread TEXT PRIMARY KEY, file TEXT NOT NULL, bot TEXT NOT NULL, pieces TEXT NOT NULL, rest INTEGER NOT NULL);
       `);
       this.put = db.prepare('INSERT INTO msg (mid, thread, bot, role, at, body) VALUES (?, ?, ?, ?, ?, ?)');
       this.drop = db.prepare('DELETE FROM msg WHERE mid = ?');
       this.putShared = db.prepare('INSERT INTO shared (mid, n, k, thread, bot, mine, kind, type, file, at, words, part) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
       this.dropShared = db.prepare('DELETE FROM shared WHERE mid = ?');
+      this.has = db.prepare('SELECT thread, bot, role, at, body FROM msg WHERE mid = ?');
+      this.hasShared = db.prepare('SELECT n, k, thread, bot, mine, kind, type, file, at, words, part FROM shared WHERE mid = ? ORDER BY id');
+      this.touch = db.prepare("INSERT INTO indexed (thread, file, bot, pieces, rest) VALUES (?, '', '', '[]', 0) ON CONFLICT (thread) DO UPDATE SET file = ''");
+      this.hold = db.prepare('INSERT OR REPLACE INTO indexed (thread, file, bot, pieces, rest) VALUES (?, ?, ?, ?, ?)');
       this.db = db;
     } catch (e) {
       this.failed = true;
@@ -231,36 +265,163 @@ export class MessageSearchService {
     return this.db;
   }
 
-  /** one message in (again), or out when it has no text; its files too */
-  private write(t: Thread, m: Message): void {
-    this.drop!.run(m.id);
-    this.dropShared!.run(m.id);
-    const body = stripMarkdown(messageRawText(m)).trim().slice(0, TEXT_MAX);
-    if (body) this.put!.run(m.id, t.id, t.botId, m.role, m.createdAt, body);
+  /** one message in, or out when it has no text; its files too. LABIB: nothing is written when its rows are right already. Answers how many rows it has */
+  private write(t: Thread, m: Message, body = this.bodyOf(m)): number {
     const mine = m.role === 'user' && m.via !== 'bot' ? 1 : 0;
-    for (const p of sharedParts(m)) {
+    const row = body ? [t.id, t.botId, m.role, m.createdAt, body] as const : null;
+    const shared = sharedParts(m).map((p) => {
       const part = JSON.stringify(p.file ? { file: p.file } : p.link ? { link: p.link } : { fileId: p.fileId, picture: p.picture });
-      this.putShared!.run(m.id, p.n, p.k, t.id, t.botId, mine, p.kind, p.type, p.file?.id ?? p.fileId ?? '', m.createdAt, p.words, part);
+      return [p.n, p.k, t.id, t.botId, mine, p.kind, p.type, p.file?.id ?? p.fileId ?? '', m.createdAt, p.words, part] as const;
+    });
+    const had = this.has!.get(m.id);
+    if (row ? !had || !same(row, had) : had) {
+      if (had) this.drop!.run(m.id);
+      if (row) this.put!.run(m.id, ...row);
     }
+    const hadShared = this.hasShared!.all(m.id);
+    if (hadShared.length !== shared.length || shared.some((r, i) => !same(r, hadShared[i]!))) {
+      if (hadShared.length) this.dropShared!.run(m.id);
+      for (const [n, k, ...rest] of shared) this.putShared!.run(m.id, n, k, ...rest);
+    }
+    return (row ? 1 : 0) + shared.length;
   }
+
+  private bodyOf(m: Message): string { return stripMarkdown(messageRawText(m)).trim().slice(0, TEXT_MAX); }
 
   private inTransaction(db: DatabaseSync, fn: () => void): void {
     db.exec('BEGIN');
     try { fn(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
   }
 
-  /** a thread's rows made whole from its file */
-  private indexThread(db: DatabaseSync, t: Thread): void {
-    const messages = this.ctx.store.threads.readAllMessages(t.id);
+  /**
+   * LABIB: a chat's rows made the same as its messages: the pieces not yet held, then the recent messages, each message
+   * written only if its rows differ. What no message accounts for goes. Only then, and only if its file is on disk as
+   * read and no reply is being written, does the chat count as indexed. Answers false when the chat changed meanwhile
+   * and it has to start over; `wait` false: the recent messages in one go, so it cannot. `trust` false: compared even
+   * when the file looks like the one held (it was just written).
+   */
+  private async follow(db: DatabaseSync, id: string, wait: boolean, trust: boolean): Promise<boolean> {
+    const threads = this.ctx.store.threads;
+    const gone = () => this.closed || !searchable(threads.get(id));
+    if (gone()) return true;
+    const t = threads.get(id)!;
+    const file = threads.fileMark(id);
+    const held = this.held(db, id);
+    if (trust && file && held?.file === file && held.bot === t.botId) return true;
+    let pieces = threads.pieces(id);
+    // an archived piece that is no longer as it was: everything is read again
+    const known = held && held.bot === t.botId && held.pieces.every((k) => pieces.archive.some((a) => a.key === k)) ? held : null;
+    const done = new Set(known?.pieces);
+    let rest = known?.rest ?? 0;
+    /** every message of the chat, when all of it is read: a row of any other is left over */
+    const seen = done.size ? null : new Set<string>();
+    let unread = false;
+    const save = (mark: string) => this.hold!.run(id, mark, t.botId, JSON.stringify([...done]), rest);
+    for (;;) {
+      if (pieces.stale()) pieces = threads.pieces(id);
+      if ([...done].some((k) => !pieces.archive.some((a) => a.key === k))) return false;
+      const next = pieces.archive.find((a) => !done.has(a.key));
+      if (!next) break;
+      const list = next.read();
+      if (!list) { unread = true; this.ctx.log.warn(`search: a part of chat ${id} could not be read`); }
+      const rows = await this.writeAll(db, t, list ?? [], seen, () => !gone() && !pieces.stale());
+      if (gone()) return true;
+      if (rows === null) continue;
+      done.add(next.key);
+      rest += rows;
+      if (!unread) save('');
+      await breathe();
+      if (gone()) return true;
+    }
+    const settled = () => file !== null && threads.fileMark(id) === file;
+    const whole = settled();
+    const rows = await this.writeAll(db, t, pieces.hot, seen, whole && wait ? () => !gone() && !pieces.stale() && settled() : null);
+    if (gone()) return true;
+    if (rows === null) return false;
+    // from here to the end nothing else runs
+    if (unread) { this.gaps = true; return true; }
+    let right = true;
     this.inTransaction(db, () => {
-      db.prepare('DELETE FROM msg WHERE thread = ?').run(t.id);
-      db.prepare('DELETE FROM shared WHERE thread = ?').run(t.id);
-      for (const m of messages) if (m.status !== 'streaming') this.write(t, m);
-      db.prepare('INSERT OR REPLACE INTO indexed (thread, stamp) VALUES (?, ?)').run(t.id, t.updatedAt);
+      if (seen) {
+        for (const table of ['msg', 'shared']) {
+          for (const r of db.prepare(`SELECT DISTINCT mid FROM ${table} WHERE thread = ?`).all(id)) {
+            if (!seen.has(String(r.mid))) db.prepare(`DELETE FROM ${table} WHERE mid = ?`).run(String(r.mid));
+          }
+        }
+        rest = this.rowsOf(db, id) - rows;
+      } else if (this.rowsOf(db, id) !== rest + rows) {
+        right = false;
+        done.clear();
+        rest = 0;
+      }
+      save(right && whole && !pieces.hot.some((m) => m.status === 'streaming') ? file! : '');
     });
+    return right;
   }
 
-  /** Every chat changed since it was indexed, newest first, one per turn of the event loop. */
+  /** LABIB: messages in, a few at a time; `still`: asked after each pause, null for no pauses. Null when it said no */
+  private async writeAll(db: DatabaseSync, t: Thread, messages: readonly Message[], seen: Set<string> | null, still: (() => boolean) | null): Promise<number | null> {
+    let rows = 0;
+    const list = still ? [...messages] : messages;
+    for (let i = 0; i < list.length;) {
+      if (i && still) {
+        await breathe();
+        if (!still()) return null;
+      }
+      this.inTransaction(db, () => {
+        this.touch!.run(t.id);
+        let text = 0;
+        for (let n = 0; i < list.length && (!still || (n < STEP_MESSAGES && text < STEP_TEXT)); i++, n++) {
+          const m = list[i]!;
+          if (m.status === 'streaming') continue;
+          const body = this.bodyOf(m);
+          rows += this.write(t, m, body);
+          text += body.length;
+          seen?.add(m.id);
+        }
+      });
+    }
+    return rows;
+  }
+
+  private held(db: DatabaseSync, id: string): Held | null {
+    const r = db.prepare('SELECT file, bot, pieces, rest FROM indexed WHERE thread = ?').get(id);
+    return r ? { file: String(r.file), bot: String(r.bot), pieces: JSON.parse(String(r.pieces)) as string[], rest: Number(r.rest) } : null;
+  }
+
+  private rowsOf(db: DatabaseSync, id: string): number {
+    return Number(db.prepare('SELECT (SELECT count(*) FROM msg WHERE thread = ?) + (SELECT count(*) FROM shared WHERE thread = ?) AS n').get(id, id)!.n);
+  }
+
+  /** LABIB: `follow` in its turn, started over when the chat changes under it; the last time without pauses */
+  private bring(db: DatabaseSync, id: string, trust = true): Promise<void> {
+    const run = this.work.then(async () => {
+      for (let n = 0; n < 4 && !(await this.follow(db, id, n < 2, trust)); n++);
+    });
+    this.work = run.catch(() => undefined);
+    return run;
+  }
+
+  /** LABIB: a chat's file was written: once it goes quiet its rows are compared with it. Until the background pass began, that is the pass's to do */
+  private settle(id: string): void {
+    if (this.closed || (!this.pass && !this.passDone)) return;
+    clearTimeout(this.settling.get(id));
+    const timer = setTimeout(() => {
+      this.settling.delete(id);
+      this.flush();
+      const db = this.open();
+      if (db) this.bring(db, id, false).catch((e) => this.ctx.log.warn('search: could not compare a chat with the index', errMsg(e)));
+    }, SETTLE_MS);
+    timer.unref?.();
+    this.settling.set(id, timer);
+  }
+
+  /** LABIB: a chat's rows are about to differ from its file: it no longer counts as indexed */
+  private unhold(id: string): void {
+    try { if (searchable(this.ctx.store.threads.get(id)) && this.open()) this.touch!.run(id); } catch (e) { this.ctx.log.warn('search: could not note a change', errMsg(e)); }
+  }
+
+  /** Every chat changed since it was indexed, newest first, a few messages per turn of the event loop. */
   indexAll(): Promise<void> {
     if (this.startTimer) { clearTimeout(this.startTimer); this.startTimer = null; }
     this.pass ??= this.runPass().finally(() => { this.pass = null; this.passDone = true; });
@@ -272,21 +433,28 @@ export class MessageSearchService {
     if (!db) return;
     const started = Date.now();
     let count = 0;
+    this.gaps = false;
     try {
-      const stamps = new Map(db.prepare('SELECT thread, stamp FROM indexed').all().map((r) => [String(r.thread), Number(r.stamp)]));
-      for (const r of db.prepare('SELECT DISTINCT thread FROM msg').all()) stamps.set(String(r.thread), stamps.get(String(r.thread)) ?? -1);
-      for (const id of stamps.keys()) if (!searchable(this.ctx.store.threads.get(id))) this.forget(id);
-      const todo = this.ctx.store.threads.list().filter((t) => searchable(t) && stamps.get(t.id) !== t.updatedAt).sort((a, b) => b.updatedAt - a.updatedAt);
-      for (const t of todo) {
+      const threads = this.ctx.store.threads;
+      const held = new Map(db.prepare('SELECT thread, file, bot FROM indexed').all().map((r) => [String(r.thread), r]));
+      for (const id of held.keys()) if (!searchable(threads.get(id))) this.forget(id);
+      const all = threads.list().filter(searchable).sort((a, b) => b.updatedAt - a.updatedAt);
+      for (const [i, t] of all.entries()) {
+        if (i % 100 === 99) await breathe();
         if (this.closed) return;
-        const now = this.ctx.store.threads.get(t.id);
-        if (!searchable(now)) continue;
-        this.indexThread(db, now);
+        const h = held.get(t.id);
+        if (h?.file && h.bot === t.botId && h.file === threads.fileMark(t.id)) continue;
+        try { await this.bring(db, t.id); } catch (e) {
+          // a chat that cannot be read does not keep the others out
+          this.gaps = true;
+          this.ctx.log.warn(`search: chat ${t.id} could not be indexed`, errMsg(e));
+        }
         count++;
-        await new Promise<void>((r) => setImmediate(r));
+        await breathe();
       }
       if (count) this.ctx.log.info(`search: indexed ${count} chat(s) in ${Date.now() - started} ms`);
     } catch (e) {
+      this.gaps = true;
       this.ctx.log.warn('search: indexing failed', errMsg(e));
     }
   }
@@ -315,6 +483,7 @@ export class MessageSearchService {
         for (const [threadId, ids] of dirty) {
           const t = this.ctx.store.threads.get(threadId);
           if (!searchable(t)) continue;
+          this.touch!.run(threadId);
           for (const m of this.ctx.store.threads.getMessages(threadId)) if (ids.has(m.id) && m.status !== 'streaming') this.write(t, m);
         }
       });
@@ -330,8 +499,11 @@ export class MessageSearchService {
     const db = this.open();
     if (!db) return;
     try {
-      this.drop!.run(p.messageId);
-      this.dropShared!.run(p.messageId);
+      this.inTransaction(db, () => {
+        if (searchable(this.ctx.store.threads.get(p.threadId))) this.touch!.run(p.threadId);
+        this.drop!.run(p.messageId);
+        this.dropShared!.run(p.messageId);
+      });
     } catch (e) {
       this.ctx.log.warn('search: could not drop a message from the index', errMsg(e));
     }
@@ -483,7 +655,7 @@ export class MessageSearchService {
   folderStats(live: LiveFolders): { stats: Map<string, { count: number; latest: number; peek: LibraryItem[] }>; seen: Set<string> | null } {
     const stats = new Map<string, { count: number; latest: number; peek: LibraryItem[] }>();
     const db = this.open();
-    if (!db || !live.placed.size) return { stats, seen: db && !this.indexing ? new Set() : null };
+    if (!db || !live.placed.size) return { stats, seen: db && !this.indexing && !this.gaps ? new Set() : null };
     if (!this.passDone) void this.indexAll();
     this.flush();
     const files = this.shownFiles();
@@ -510,7 +682,7 @@ export class MessageSearchService {
       const s = stats.get(id)!;
       s.peek = rows.map((r) => this.itemOf(r, files, live.placed, wf)).filter((i): i is LibraryItem => !!i);
     }
-    return { stats, seen: this.indexing ? null : seen };
+    return { stats, seen: this.indexing || this.gaps ? null : seen };
   }
 
   /** each shown file's bot (ANY_BOT for a workflow's output), by its item key (those not in the Library are left out) */
@@ -625,6 +797,8 @@ export class MessageSearchService {
     this.closed = true;
     if (this.startTimer) clearTimeout(this.startTimer);
     this.startTimer = null;
+    for (const timer of this.settling.values()) clearTimeout(timer);
+    this.settling.clear();
     try { this.db?.close(); } catch { /* already closed */ }
     this.db = null;
   }

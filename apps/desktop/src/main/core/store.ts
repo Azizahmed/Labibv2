@@ -413,7 +413,25 @@ export interface ThreadObserver {
   replaced(threadId: string, messages: readonly Message[]): void;
 }
 
+/** LABIB: a thread's messages in the pieces they are kept in, for the search index (services/messageSearch.ts) */
+export interface ThreadPieces {
+  /** the archived pieces, oldest first; a `key` changes when its piece does; `read` is null for one that cannot be read */
+  archive: { key: string; read: () => Message[] | null }[];
+  /** the recent messages */
+  hot: Message[];
+  /** whether messages moved between pieces (or were set whole) since */
+  stale: () => boolean;
+}
+
+/** LABIB: what the search index is told of a thread's files: written, or about to change in the archive */
+export interface ThreadFileWatcher {
+  written(threadId: string): void;
+  archiveChanging(threadId: string): void;
+}
+
 export class ThreadStore {
+  /** LABIB: the search index, which follows the files (services/messageSearch.ts) */
+  watcher: ThreadFileWatcher | null = null;
   /** LABIB: sync's observer (sync/syncOps.ts), none while sync is off */
   observer: ThreadObserver | null = null;
   private index: JsonFile<Thread[]>;
@@ -595,6 +613,7 @@ export class ThreadStore {
         json = JSON.stringify({ thread, messages, archive: this.refs.get(id) ?? [] });
       }
       writeFileAtomic(join(this.dir, `${id}.json`), json, undefined, true);
+      this.watcher?.written(id);
       if (this.failing.delete(id)) this.log.info(`store: thread ${id} written again`);
     } catch (e) {
       // LABIB: as `JsonFile` does: said once, kept in memory, and written once it can be
@@ -662,7 +681,7 @@ export class ThreadStore {
 
   /**
    * Every message of a thread, archived ones first, without caching chunks or cold threads into the hot LRU
-   * (used by the full-text & Library indexer when scanning all chats).
+   * (used when scanning all chats).
    */
   readAllMessages(id: string): Message[] {
     let hot = this.messages.get(id);
@@ -673,18 +692,52 @@ export class ThreadStore {
       hot = parseMessages(parsed?.messages);
       refs = Array.isArray(parsed?.archive) ? parsed!.archive : [];
     }
-    const readChunkDirect = (n: number): Message[] => {
-      const cached = this.chunks.get(`${id}#${n}`);
-      if (cached) return cached;
-      try {
-        const gz = join(this.archiveDir(id), `${n}.json.gz`);
-        const raw = existsSync(gz)
-          ? (JSON.parse(gunzipSync(readFileSync(gz)).toString('utf8')) as { messages: unknown })
-          : readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`));
-        return parseMessages(raw?.messages);
-      } catch { return []; }
-    };
+    const readChunkDirect = (n: number): Message[] => this.chunks.get(`${id}#${n}`) ?? this.readChunk(id, n) ?? [];
     return [...(refs ?? []).flatMap((r) => readChunkDirect(r.n)), ...hot];
+  }
+
+  /**
+   * LABIB: which write of a thread's file is on disk (its size and time), so the search index knows the very file it
+   * holds; 'none' without a file, null while newer messages wait to be written (or the file cannot be looked at).
+   */
+  fileMark(id: string): string | null {
+    if (this.timers.has(id)) return null;
+    try {
+      const s = statSync(join(this.dir, `${id}.json`), { bigint: true });
+      return `${s.size}:${s.mtimeNs}`;
+    } catch (e) { return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'none' : null; }
+  }
+
+  /** LABIB: a thread's messages piece by piece, read as `readAllMessages` does (nothing is kept in memory for it). */
+  pieces(id: string): ThreadPieces {
+    const loaded = this.messages.get(id);
+    let hot = loaded;
+    let refs = this.refs.get(id);
+    if (!hot) {
+      const tf = readJson<ThreadFile>(join(this.dir, `${id}.json`), this.log);
+      hot = parseMessages(tf?.messages);
+      endCutOff(hot); // no turn of this run has touched it: as `loadMessages`, which also saves it
+      refs = Array.isArray(tf?.archive) ? tf!.archive : [];
+    }
+    const archive = (refs ?? []).map((r) => {
+      let file = '';
+      for (const ext of ['json.gz', 'json']) {
+        try { const s = statSync(join(this.archiveDir(id), `${r.n}.${ext}`), { bigint: true }); file = `${s.size}:${s.mtimeNs}`; break; } catch { /* the other one */ }
+      }
+      return { key: `${r.n}:${r.count}:${file}`, read: () => this.chunks.get(`${id}#${r.n}`) ?? this.readChunk(id, r.n) };
+    });
+    return { archive, hot, stale: () => this.messages.get(id) !== loaded || (!!loaded && this.refs.get(id) !== refs) };
+  }
+
+  /** LABIB: an archived chunk from disk; null when it cannot be read */
+  private readChunk(id: string, n: number): Message[] | null {
+    try {
+      const gz = join(this.archiveDir(id), `${n}.json.gz`);
+      const raw = existsSync(gz)
+        ? (JSON.parse(gunzipSync(readFileSync(gz)).toString('utf8')) as { messages: unknown })
+        : readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`));
+      return raw ? parseMessages(raw.messages) : null;
+    } catch { return null; }
   }
 
   /** A thread's messages set whole (a bot imported with its chats): all hot, archived as it grows. */
@@ -710,9 +763,14 @@ export class ThreadStore {
       const chunk = this.loadChunk(id, r.n);
       const i = chunk.findIndex((m) => m.id === messageId);
       if (i < 0) continue;
+      this.watcher?.archiveChanging(id);
       const [gone] = chunk.splice(i, 1);
       if (chunk.length) {
-        writeFileAtomic(join(this.archiveDir(id), `${r.n}.json`), JSON.stringify({ threadId: id, messages: chunk }));
+        // LABIB: written back as the kind of file it is: a `.json` beside the `.json.gz` was never read, and the message came back
+        const gz = join(this.archiveDir(id), `${r.n}.json.gz`);
+        const json = JSON.stringify({ threadId: id, messages: chunk });
+        if (existsSync(gz)) writeFileAtomic(gz, gzipSync(Buffer.from(json, 'utf8')));
+        else writeFileAtomic(join(this.archiveDir(id), `${r.n}.json`), json);
         let first = Infinity; let last = -Infinity;
         for (const m of chunk) { first = Math.min(first, m.createdAt); last = Math.max(last, m.createdAt); }
         this.refs.set(id, refs.map((x) => (x.n === r.n ? { ...x, count: chunk.length, first, last } : x)));
