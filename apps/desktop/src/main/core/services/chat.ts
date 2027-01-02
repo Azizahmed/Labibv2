@@ -3087,6 +3087,23 @@ export class ChatService {
   }
 
   /**
+   * LABIB: the effort a team room or a workflow's chat asks for, before each of its messages. A running agent is asked
+   * only for a level its model offers: it reports its whole list, so an empty one means the model has no levels. Asking
+   * all the same was refused, and a refused pick starts the agent again: on every message. With no agent running, an
+   * empty list may only be one nobody reported yet, so the thread keeps the effort for the next start.
+   */
+  fitEffort(threadId: string, effortId: string): Promise<Thread> {
+    return this.inOrder(threadId, async () => {
+      const thread = this.ctx.s.threads.require(threadId);
+      if (!effortId || thread.effortId === effortId) return thread;
+      const sid = this.liveSession(threadId);
+      const info = sid ? this.ctx.runtime.getSession(sid) : undefined;
+      if (info?.providerId === thread.providerId && !info.efforts.some((e) => e.id === effortId)) return thread;
+      return this.setEffort(threadId, effortId);
+    });
+  }
+
+  /**
    * The thread's fast mode; a session that isn't running starts with its bot's `fast` (see `openSession`). A model
    * without fast mode keeps the choice for when the thread is on one that has it.
    */

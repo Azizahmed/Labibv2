@@ -560,8 +560,7 @@ export class GroupsService {
       return;
     }
     if (want.modelId && (thread.modelId !== want.modelId || thread.freePick /* LABIB: a person's pick now, though the same model */)) await chat.inOrder(thread.id, () => chat.setModel(thread.id, want.modelId));
-    const now = this.ctx.s.threads.require(thread.id);
-    if (want.effort && now.effortId !== want.effort && (!now.efforts.length || now.efforts.some((e) => e.id === want.effort))) await chat.inOrder(thread.id, () => chat.setEffort(thread.id, want.effort));
+    await chat.fitEffort(thread.id, want.effort); // LABIB: a model without levels is never asked for one (that restarted its agent on every message)
   }
 
   /** The bot's thread for one of this group's threads: one per bot and group thread, made on the first message. */

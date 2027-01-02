@@ -107,7 +107,7 @@ export class WorkflowChatService {
     }
     const id = th.id;
     if (pick.modelId && (pick.modelId !== th.modelId || th.freePick /* LABIB: a person's pick now, though the same model */)) th = await chat.inOrder(id, () => chat.setModel(id, pick.modelId!)).catch((e) => { this.ctx.log.warn('workflow chat: model', errMsg(e)); return th!; });
-    if (pick.effort && pick.effort !== th.effortId) th = await chat.inOrder(id, () => chat.setEffort(id, pick.effort!)).catch((e) => { this.ctx.log.warn('workflow chat: effort', errMsg(e)); return th!; });
+    if (pick.effort) th = await chat.fitEffort(id, pick.effort) /* LABIB: only a level its model offers */.catch((e) => { this.ctx.log.warn('workflow chat: effort', errMsg(e)); return th!; });
     return th;
   }
 
