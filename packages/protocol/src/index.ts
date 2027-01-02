@@ -11,6 +11,7 @@ export * from './workflows';
 export * from './workflowChat';
 export * from './outside';
 export * from './modelCatalog';
+export * from './snapshotPatch'; // LABIB: a reconnect sends only what changed
 export * from './wire';
 export * from './util';
 export * from './net';

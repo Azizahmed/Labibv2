@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { Snapshot } from '@appubot/protocol';
 import { applyEvent } from './events';
+import { helloChats } from './keptChats'; // LABIB
 import { activeComputer, errorMessage, initGateway } from './gateway';
 import { watchCloud } from '../features/cloud/cloudAccount';
 import { getState, isVoiceBarView, setState } from './store';
@@ -19,6 +21,8 @@ export function useGatewayBoot(): { error?: string } {
           // while the cloud computer is on screen (features/cloud), this Mac's events wait: switching back reconnects
           client.onAny((event, payload) => {
             if (activeComputer() !== 'local') return;
+            // after a reconnect, cached messages may be stale: marked for reload (LABIB: unless nothing was missed)
+            if ((event as string) === 'hello') helloChats(client, payload as Snapshot);
             applyEvent(event, payload);
             // messages sent while it was away go now (lib/outbox.ts)
             if ((event as string) === 'hello') pumpOutbox();
@@ -28,12 +32,6 @@ export function useGatewayBoot(): { error?: string } {
             setState({ conn: state, connError: err });
             // a gateway that refuses this window (or a stopped version) takes nothing: what waits shows "Not sent"
             if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? lo('labib.lo.send.refusedLabib'), MAC_KEY);
-            // after a reconnect, cached messages may be stale: mark them for reload
-            if (state === 'reconnecting') {
-              const convo = getState().convo;
-              const next = Object.fromEntries(Object.entries(convo).map(([k, v]) => [k, { ...v, loaded: false, loading: false }]));
-              setState({ convo: next });
-            }
           }),
         ];
         setState({ conn: client.state });

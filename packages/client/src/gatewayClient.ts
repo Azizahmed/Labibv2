@@ -9,6 +9,7 @@
  *   server that reads them (one frame through AppuBot Connect's relay instead of several).
  */
 import type { MethodName, MethodParams, MethodResult, EventName, EventPayload, Snapshot, DeviceIdentity, FileAttachment, UpdateSide } from '@appubot/protocol';
+import { applySnapshotPatch, type SnapshotPatch } from '@appubot/protocol'; // LABIB
 import { BATCH_FEATURE, BATCH_ITEMS_MAX, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, protocolMatch, connectIdOfUrl, connectUrl, isConnectUrl, safeGatewayPath } from '@appubot/protocol';
 import { GatewayError } from './errors';
 import { isCloudUrl, type WebSocketLike } from './connect';
@@ -86,6 +87,16 @@ export class GatewayClient {
    * missed events: anything kept from before (a reply streamed live) may be stale, so it should be fetched again.
    */
   resumed = false;
+  /**
+   * LABIB: the last hello resumed and sent only what changed: nothing was missed and this device is who it was, so what
+   * was kept beside the snapshot (the chats read so far) still holds once the events that follow are in. Never from a
+   * computer that predates it, nor after a gap, a restart or a change of role or member: those send everything.
+   */
+  caughtUp = false;
+  /** LABIB: what the computer calls `snapshot` (its hello's `snapshotId`); it is kept as it came, never changed in place */
+  private snapshotId: string | null = null;
+  /** LABIB: the seq a resumed hello spoke of, until what it replays has arrived (see `lastSeq` in `handleOne`) */
+  private replayTo = 0;
   /** what the server reads beyond its protocol (hello's `features`; none from one that predates them) */
   serverFeatures: readonly string[] = [];
   private ws: WebSocketLike | null = null;
@@ -279,7 +290,9 @@ export class GatewayClient {
     ws.onopen = () => {
       ws.send(JSON.stringify({
         type: 'connect', protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, token: this.opts.token, device: this.opts.device,
-        lastSeq: this.lastSeq || undefined, bootId: this.lastSeq && this.bootId ? this.bootId : undefined, features: GATEWAY_FEATURES,
+        lastSeq: this.lastSeq || undefined, bootId: this.lastSeq && this.bootId ? this.bootId : undefined,
+        snapshotId: this.lastSeq && this.bootId && this.snapshot && this.snapshotId ? this.snapshotId : undefined, // LABIB
+        features: GATEWAY_FEATURES,
       }));
     };
     // a socket replaced by a new one may still deliver while it closes: its late events would be applied twice
@@ -361,10 +374,19 @@ export class GatewayClient {
             this.ws?.close();
             break;
           }
+          // LABIB: only what changed in the snapshot kept here; one that doesn't fit it is refused, and a whole one asked for
+          const patch = f.snapshotPatch as SnapshotPatch | undefined;
+          const snapshot = patch ? (this.snapshot && patch.from === this.snapshotId ? applySnapshotPatch(this.snapshot, patch) : null) : (f.snapshot as Snapshot);
+          if (patch && !snapshot) {
+            this.snapshotId = null;
+            this.ws?.close();
+            break;
+          }
           this.protocolVersion = typeof f.agreedProtocolVersion === 'number' ? f.agreedProtocolVersion : match.version;
           this.updateNeeded = null;
           this.attempt = 0;
-          this.snapshot = f.snapshot as Snapshot;
+          this.snapshot = snapshot;
+          this.snapshotId = typeof f.snapshotId === 'string' ? f.snapshotId : null; // LABIB
           // LABIB: #20 (Jadawel 1171): a revoked device is told apart from a network failure
           this.refusal = null;
           this.deviceId = f.deviceId as string;
@@ -375,9 +397,14 @@ export class GatewayClient {
           this.resumed = this.lastSeq > 0 && !f.gap && (!bootId || !this.bootId || bootId === this.bootId);
           this.bootId = bootId;
           this.serverFeatures = Array.isArray(f.features) ? f.features.filter((x): x is string => typeof x === 'string') : [];
-          this.lastSeq = (f.seq as number) ?? 0;
+          this.caughtUp = this.resumed && !!patch; // LABIB
+          // LABIB: what was missed comes after this hello. Until it has, `lastSeq` stays where it was: a line that drops
+          // in between must ask for it again, or the chats kept would lack it for good
+          const seq = (f.seq as number) ?? 0;
+          this.replayTo = this.resumed && seq > this.lastSeq ? seq : 0;
+          if (!this.replayTo) this.lastSeq = seq;
           this.setState('connected');
-          this.emit('hello', this.snapshot, this.lastSeq);
+          this.emit('hello', this.snapshot, seq);
         } else {
           const code = f.code as string;
           // another protocol: retrying can't help until one side is updated (`reconnectNow` tries again)
@@ -393,6 +420,8 @@ export class GatewayClient {
         break;
       }
       case 'res': {
+        // LABIB: an answer comes after everything that was replayed
+        if (this.replayTo) { this.lastSeq = Math.max(this.lastSeq, this.replayTo); this.replayTo = 0; }
         const p = this.pending.get(f.id as string);
         if (!p) return;
         this.pending.delete(f.id as string);
@@ -403,7 +432,8 @@ export class GatewayClient {
       }
       case 'event': {
         const seq = f.seq as number;
-        if (seq) this.lastSeq = seq;
+        // LABIB: never back: a screenshot is sent a moment after its turn, and asking from it would replay what came since twice
+        if (seq) this.lastSeq = Math.max(this.lastSeq, seq);
         this.emit(f.event as string, f.payload, seq);
         break;
       }

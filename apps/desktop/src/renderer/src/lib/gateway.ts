@@ -21,6 +21,8 @@ export interface GatewayLike {
   // LABIB: #20 (Jadawel 1171): pairing again once when refused
   /** while `unauthorized`: whether the computer dropped this device (`revoked`) or refused it otherwise (the real client only) */
   refusal?: 'unauthorized' | 'revoked' | null;
+  /** LABIB: the last hello left nothing out of what was kept here (client `GatewayClient.caughtUp`; the real client only) */
+  caughtUp?: boolean;
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string;
   /** stores a file in AppuBot (the dev mock's own; the real client goes through `POST /api/files`) */
   upload?(file: Blob, name: string): Promise<FileAttachment>;

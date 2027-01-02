@@ -14,7 +14,7 @@ class FakeSocket implements WebSocketLike {
   send(data: string) { this.sent.push(JSON.parse(data) as Record<string, unknown>); }
   close() { this.readyState = 3; this.onclose?.({ code: 1000, reason: '' }); }
   frame(f: Record<string, unknown>) { this.onmessage?.({ data: JSON.stringify(f) }); }
-  hello(o: { seq: number; bootId?: string; gap?: boolean }) {
+  hello(o: { seq: number; bootId?: string; gap?: boolean } & Record<string, unknown>) {
     this.frame({ type: 'hello', ok: true, serverVersion: '1', protocolVersion: PROTOCOL_VERSION, deviceId: 'd', role: 'full', snapshot: {}, ...o });
   }
 }
@@ -85,6 +85,95 @@ describe('resuming the event stream', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// LABIB: a reconnect is sent only what changed (protocol snapshotPatch.ts)
+describe('coming back with the snapshot still here', () => {
+  const snap = { bots: [{ id: 'a' }, { id: 'b' }], settings: { x: 1 } };
+  const first = { seq: 5, bootId: 'run-1', snapshot: snap, snapshotId: 's1' };
+
+  test('names the snapshot it has, and puts what changed into it', async () => {
+    const { c, sockets } = setup();
+    const heard: unknown[] = [];
+    c.onAny((event, payload) => { if ((event as string) === 'hello') heard.push(structuredClone(payload)); });
+    c.connect();
+    await tick();
+    expect(sockets[0]!.sent[0]!.snapshotId).toBeUndefined();
+    expect(sockets[0]!.sent[0]!.features).toContain('snapshot-patch');
+    sockets[0]!.hello(first);
+    expect(c.caughtUp).toBe(false);
+
+    c.reconnectNow();
+    await tick();
+    expect(sockets[1]!.sent[0]).toMatchObject({ lastSeq: 5, bootId: 'run-1', snapshotId: 's1' });
+    sockets[1]!.hello({ seq: 5, bootId: 'run-1', snapshot: undefined, snapshotPatch: { from: 's1', lists: { bots: [[1, 1], { item: { id: 'c' } }] } }, snapshotId: 's2' });
+    expect(c.caughtUp).toBe(true);
+    expect(heard).toEqual([snap, { bots: [{ id: 'b' }, { id: 'c' }], settings: { x: 1 } }]);
+
+    // a computer that sends all of it (an older one, a gap, another role): as it always was
+    c.reconnectNow();
+    await tick();
+    expect(sockets[2]!.sent[0]).toMatchObject({ snapshotId: 's2' });
+    sockets[2]!.hello({ seq: 5, bootId: 'run-1' });
+    expect(c.caughtUp).toBe(false);
+    expect(c.snapshot).toEqual({});
+    c.reconnectNow();
+    await tick();
+    expect(sockets[3]!.sent[0]!.snapshotId).toBeUndefined();
+    c.close();
+  });
+
+  test('a difference to another snapshot is refused, and a whole one asked for', async () => {
+    vi.useFakeTimers();
+    try {
+      const { c, sockets } = setup();
+      c.connect();
+      await vi.advanceTimersByTimeAsync(0);
+      sockets[0]!.hello(first);
+      c.reconnectNow();
+      await vi.advanceTimersByTimeAsync(0);
+      sockets[1]!.hello({ seq: 6, bootId: 'run-1', snapshot: undefined, snapshotPatch: { from: 'other' }, snapshotId: 's9' });
+      expect(c.state).not.toBe('connected');
+      expect(c.snapshot).toEqual(snap);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(sockets[2]!.sent[0]).toMatchObject({ lastSeq: 5 });
+      expect(sockets[2]!.sent[0]!.snapshotId).toBeUndefined();
+      c.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a line that drops before the replay arrived asks for it again', async () => {
+    const { c, sockets } = setup();
+    c.connect();
+    await tick();
+    sockets[0]!.hello(first);
+    c.reconnectNow();
+    await tick();
+    sockets[1]!.hello({ seq: 9, bootId: 'run-1', snapshot: undefined, snapshotPatch: { from: 's1' }, snapshotId: 's2' });
+    sockets[1]!.frame({ type: 'event', event: 'message.created', payload: {}, seq: 7 });
+
+    c.reconnectNow();
+    await tick();
+    expect(sockets[2]!.sent[0]).toMatchObject({ lastSeq: 7, snapshotId: 's2' });
+    sockets[2]!.hello({ seq: 9, bootId: 'run-1', snapshot: undefined, snapshotPatch: { from: 's2' }, snapshotId: 's3' });
+    // what was left was not for this device; the first answer says the replay is over
+    sockets[2]!.frame({ type: 'res', id: 'x', ok: true });
+    expect(c.lastSeq).toBe(9);
+    c.close();
+  });
+
+  test('a screenshot sent after its turn does not take the count back', async () => {
+    const { c, sockets } = setup();
+    c.connect();
+    await tick();
+    sockets[0]!.hello(first);
+    sockets[0]!.frame({ type: 'event', event: 'message.delta', payload: {}, seq: 7 });
+    sockets[0]!.frame({ type: 'event', event: 'computer.frame', payload: {}, seq: 6 });
+    expect(c.lastSeq).toBe(7);
+    c.close();
   });
 });
 
