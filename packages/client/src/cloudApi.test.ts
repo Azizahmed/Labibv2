@@ -201,3 +201,27 @@ it('CloudApi.notices names the newer kinds it can read', async () => {
   expect((await api.notices(3)).items.map((n) => n.kind)).toEqual(['out_of_memory']);
   expect(asked).toEqual(['?after=3&kinds=out_of_memory']);
 });
+
+// LABIB: the phone's own sign-in screen
+describe('signing in with an emailed code', () => {
+  it('asks with no session, and keeps the one the code gives', async () => {
+    const seen: { path: string; auth: string | null; body: unknown }[] = [];
+    const api = new CloudApi({
+      baseUrl: 'https://cloud.test',
+      fetch: (async (input: string | URL | Request, init?: RequestInit) => {
+        const path = new URL(String(input)).pathname;
+        seen.push({ path, auth: new Headers(init?.headers).get('authorization'), body: init?.body ? JSON.parse(String(init.body)) : undefined });
+        const out = path.endsWith('/request') ? { sent: true } : path.endsWith('/verify') ? { token: 'cs_new', session: { account, device: { id: 'd1', name: 'Pixel 9', platform: 'android', current: true, createdAt: 1, lastSeenAt: 1 }, expiresAt: 9 } } : account;
+        return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
+      }) as typeof globalThis.fetch,
+    });
+    await api.askSignInCode('you@example.com', 'ar');
+    await api.signInWithCode('you@example.com', '123456', { name: 'Pixel 9', platform: 'android' });
+    await api.account();
+    expect(seen).toMatchObject([
+      { path: '/v1/auth/otp/request', auth: null, body: { identifier: 'you@example.com', locale: 'ar' } },
+      { path: '/v1/auth/otp/verify', auth: null, body: { identifier: 'you@example.com', code: '123456', device: { name: 'Pixel 9', platform: 'android' } } },
+      { path: '/v1/account', auth: 'Bearer cs_new' },
+    ]);
+  });
+});

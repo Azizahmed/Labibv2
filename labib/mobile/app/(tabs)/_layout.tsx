@@ -1,13 +1,15 @@
 import { Redirect, Tabs } from 'expo-router';
 import { hasComputer } from '../../src/platform/app';
+import { useCloud } from '../../src/platform/cloud';
 import { useApp } from '../../src/ui/hooks';
 import { useTheme } from '../../src/ui/theme';
 
 export default function TabsLayout() {
   const paired = useApp(hasComputer);
+  const signedIn = useCloud((s) => s.signedIn);
   const { c } = useTheme();
-  // nothing paired (or the last computer was just removed): the first run's welcome, then pairing
-  if (!paired) return <Redirect href="/welcome" />;
+  // nothing paired (or the last computer was just removed): the first run's welcome; signed in already, where the account is
+  if (!paired) return <Redirect href={signedIn ? '/start' : '/welcome'} />;
   return (
     <Tabs
       backBehavior="initialRoute"

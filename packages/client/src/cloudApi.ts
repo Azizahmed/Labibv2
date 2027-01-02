@@ -135,6 +135,17 @@ export class CloudApi {
     this.setToken(r.token);
     return r;
   }
+  // LABIB: the phone signs in with an emailed code on its own screen, with no browser (docs/contracts/backend-api.md 2.1)
+  /** a six-digit code to an email, for signing in or joining: the answer never says whether it has an account */
+  async askSignInCode(email: string, locale: 'ar' | 'en'): Promise<void> {
+    await this.call('POST', '/auth/otp/request', z.object({ sent: z.boolean() }), { identifier: email, locale }, { auth: false });
+  }
+  /** that code for a session: a new email makes its account */
+  async signInWithCode(email: string, code: string, device: CloudDevice): Promise<CloudAuthTokenResponse> {
+    const r = await this.call('POST', '/auth/otp/verify', CloudAuthTokenResponseSchema, { identifier: email, code, device }, { auth: false });
+    this.setToken(r.token);
+    return r;
+  }
   session(): Promise<CloudSession> { return this.call('GET', '/auth/session', CloudSessionSchema); }
   async signOut(): Promise<void> { try { await this.call('POST', '/auth/signout', okSchema, {}); } finally { this.token = null; } }
 

@@ -4,6 +4,7 @@
  * form `translatePlural` picks by count. The chat's own words (a bot's, a tool's sentence) are not here.
  */
 import { oneLabibAr, oneLabibEn } from './oneLabibStrings';
+import { startAr, startEn } from './startStrings';
 import { teamAr, teamEn } from './teamStrings';
 import { voiceAr, voiceEn } from './voiceStrings';
 import { copyBotAr, copyBotEn } from './copyBotStrings';
@@ -37,6 +38,8 @@ export const en = {
   ...outwardEn,
   // sharing an agent as a link, and adding one someone shared (agentShareStrings.ts)
   ...agentShareEn,
+  // the first screens: signing in, the plans, the cloud computer being set up (startStrings.ts)
+  ...startEn,
   // one Labib on the person's computer and their cloud computer (oneLabibStrings.ts)
   ...oneLabibEn,
   // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
@@ -124,7 +127,7 @@ export const en = {
   'pair.or': 'or',
   'pair.go': 'Pair',
   'pair.where': 'Everything between this phone and your computer is encrypted end to end.',
-  'pair.cloud': 'Have a Labib cloud computer? In Labib on your computer, switch to it, open Settings > Devices > Pair a phone, and scan that code.',
+  'pair.cloud': 'Open my cloud computer',
   'pair.camera.need': 'Labib needs the camera to scan the code on your computer.',
   'pair.camera.allow': 'Allow the camera',
   'pair.confirm': 'Pair with “{name}”?',
@@ -307,13 +310,6 @@ export const en = {
   'settings.theme.light': 'Light',
   'settings.theme.dark': 'Dark',
   'welcome.logo': 'Labib',
-  'welcome.title': 'Your agents, in your pocket',
-  'welcome.body': 'Labib runs AI agents on your computer: they work there, with your files and apps. This phone is their screen when you’re away.',
-  'welcome.point.chat': 'Chat with your agents and see what they did',
-  'welcome.point.approve': 'Allow or reject what they ask, from anywhere',
-  'welcome.point.private': 'End-to-end encrypted: your chats stay on your computer',
-  'welcome.start': 'Pair with my computer',
-  'welcome.needs': 'You need Labib open on a computer.',
   'card.loading': 'Working on it…',
   'card.failed': 'This card couldn’t be filled in.',
   'card.unknown': 'This card needs a newer version of Labib. Here it is in words:',
@@ -501,6 +497,7 @@ export const ar: Record<string, string> = {
   ...membersAr,
   ...outwardAr,
   ...agentShareAr,
+  ...startAr,
   ...oneLabibAr,
   ...teamAr,
   'common.back': 'رجوع',
@@ -583,7 +580,7 @@ export const ar: Record<string, string> = {
   'pair.or': 'أو',
   'pair.go': 'اقتران',
   'pair.where': 'الاتصال بين هذا الجوال والكمبيوتر مشفّر من طرف إلى طرف.',
-  'pair.cloud': 'للكمبيوتر السحابي: انتقل إليه في لبيب على كمبيوترك، ثم افتح الإعدادات › الأجهزة › ربط جوال، وامسح الرمز.',
+  'pair.cloud': 'فتح كمبيوتري السحابي',
   'pair.camera.need': 'يحتاج مسح الرمز إلى إذن الكاميرا.',
   'pair.camera.allow': 'السماح بالكاميرا',
   'pair.confirm': 'الاقتران بـ «{name}»؟',
@@ -775,13 +772,6 @@ export const ar: Record<string, string> = {
   'settings.theme.light': 'فاتح',
   'settings.theme.dark': 'داكن',
   'welcome.logo': 'لبيب',
-  'welcome.title': 'وكلاء لبيب على الجوال',
-  'welcome.body': 'وكلاء يعملون على كمبيوترك بملفاته وتطبيقاته، وتتابعهم من هذا الجوال.',
-  'welcome.point.chat': 'حادث وكلاءك واطّلع على ما أنجزوه',
-  'welcome.point.approve': 'الموافقة على طلبات الوكلاء أو رفضها من أي مكان',
-  'welcome.point.private': 'اتصال مشفّر من طرف إلى طرف، والمحادثات محفوظة على كمبيوترك',
-  'welcome.start': 'اقترن بكمبيوتري',
-  'welcome.needs': 'تحتاج إلى لبيب مفتوحا على كمبيوتر.',
   'card.loading': 'يجري العمل عليها…',
   'card.failed': 'تعذّر إكمال هذه البطاقة.',
   'card.unknown': 'عرض هذه البطاقة يحتاج إلى إصدار أحدث من لبيب. هذا محتواها نصا:',

@@ -15,5 +15,9 @@ export const deleteAccountPage = (lang: Lang): string => `${SITE.api}/account/de
 
 export const downloadPage = (lang: Lang): string => sitePage(lang, 'download');
 
-/** the plans and their prices, on the website */
-export const pricingPage = (lang: Lang): string => sitePage(lang, 'pricing');
+/** what a person agrees to as they join, on the website */
+export const termsPage = (lang: Lang): string => sitePage(lang, 'legal/terms');
+export const privacyPage = (lang: Lang): string => sitePage(lang, 'legal/privacy');
+
+/** support is email alone (@labib/brand SITE.support) */
+export const supportMail = `mailto:${SITE.support}`;

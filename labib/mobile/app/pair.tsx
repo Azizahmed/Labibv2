@@ -56,6 +56,7 @@ export default function Pair() {
     try {
       await pairWith(info, (step) => setPhase({ kind: 'working', step, name: info.hostName, cloud }), ctl.signal);
       haptics.success();
+      if (router.canDismiss()) router.dismissAll();
       router.replace('/');
     } catch (e) {
       scanned.current = false;
@@ -225,7 +226,7 @@ export default function Pair() {
             <Button variant="secondary" label={t('pair.paste')} icon="link" onPress={() => { setPhase({ kind: 'idle' }); setMode('paste'); }} />
             <Button variant="secondary" label={t('pair.manual')} icon="keyboard" onPress={() => { setPhase({ kind: 'idle' }); setMode('manual'); }} />
           </View>
-          <AppText size="small" tone="muted">{t('pair.cloud')}</AppText>
+          <Button variant="ghost" icon="cloud" label={t('pair.cloud')} onPress={() => router.push({ pathname: '/start', params: { path: 'existing' } })} />
           <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
             <Icon name="lock" size={14} color={c.muted} />
             <AppText size="small" tone="muted" style={{ flex: 1 }}>{t('pair.where')}</AppText>

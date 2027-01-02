@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { SITE } from '@labib/brand';
-import { deleteAccountPage, downloadPage, pricingPage } from './about';
+import { deleteAccountPage, downloadPage, privacyPage, supportMail, termsPage } from './about';
 import { translate } from './i18n';
 
 describe('Settings › Delete your account', () => {
@@ -18,12 +18,21 @@ describe('Settings › Delete your account', () => {
 });
 
 describe('the cloud computer’s card', () => {
-  test('opens the plans on the website, a full address in the app’s language', () => {
-    expect(pricingPage('ar')).toBe(`${SITE.web}/pricing/`);
-    expect(pricingPage('en')).toBe(`${SITE.web}/en/pricing/`);
+  test('opens the plans in the app itself', () => {
     for (const file of [['src', 'ui', 'ComputersSheet.tsx'], ['app', 'bot-settings', '[id].tsx']]) {
-      expect(readFileSync(join(__dirname, '..', '..', ...file), 'utf8')).toContain('Linking.openURL(pricingPage(lang))');
+      expect(readFileSync(join(__dirname, '..', '..', ...file), 'utf8')).toContain("router.push({ pathname: '/start', params: { path: 'new' } })");
     }
+  });
+});
+
+describe('joining', () => {
+  test('links the terms and the privacy policy the website has, and writes to support', () => {
+    expect(termsPage('ar')).toBe(`${SITE.web}/legal/terms/`);
+    expect(privacyPage('en')).toBe(`${SITE.web}/en/legal/privacy/`);
+    const docs = readFileSync(join(__dirname, '..', '..', '..', 'site', 'lib', 'site.ts'), 'utf8').match(/LEGAL_DOCS = \[(.*?)\]/)?.[1];
+    expect(docs).toContain("'terms'");
+    expect(docs).toContain("'privacy'");
+    expect(supportMail).toBe('mailto:support@labib.bot');
   });
 });
 

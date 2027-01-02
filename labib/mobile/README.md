@@ -15,7 +15,8 @@ dark or like the phone (`src/core/theme.ts`), with Labib's logo from `@labib/bra
 
 | Screen | State |
 |---|---|
-| First run: what Labib is, then pairing, in the look of the website's sign-in (`src/ui/Front.tsx`: the face on the card's edge, the six-box code) | works |
+| First run, in the look of the website's sign-in (`src/ui/Front.tsx`): a new account with a cloud computer of its own, or the account one has, or a code from one's own computer | works |
+| The account (`app/start.tsx`): Google or an emailed code, the plans, the payment page in the browser, the cloud computer being made, and this phone connected to it. Settings › Account: plan and payments, sign out | tried against the backend's own code in tests; not yet on a real phone |
 | Pair with a computer: scan the QR, paste the `labib://pair?...` link, or type an address and the 6-digit code; plain help when it fails | works (typing an address only where the computer answers plain requests: Tailscale, itself; on the same Wi-Fi the QR or link is needed for the key) |
 | List of computers (up to 3), switch, unpair | works |
 | Threads: every bot's threads, the latest first, with faces, working / needs-you / unread; + starts a new thread with a teammate | works |
@@ -117,6 +118,16 @@ src/platform/       the parts that touch the phone: storage (secure store), link
 src/ui/             components: kit.tsx (the building blocks), theme.ts (useTheme, makeStyles), Bubbles.tsx (the chat),
                     cards/ (the bots' cards), forms/ (FormCard, QuestionCard: the voice call reuses them), Media.tsx
 ```
+
+### The account
+
+`src/core/cloudAccount.test.ts` runs the whole way (join, pay, the computer made, pairing) against `labib/server` in memory. To point a
+development build at another backend, set `LABIB_API_URL` when it is built (`app.config.js`); a release never sets it. Google's page and the
+payment page open in the system's browser tab and return by `labib://cloud/signed-in` and `labib://cloud/checkout-done`. The plan is always
+read from the account, never from that link.
+
+An app in Apple's or Google's store has rules of its own for selling subscriptions: settle them before the store versions
+(the APK from the website is not bound by them).
 
 ### Pairing and connecting
 

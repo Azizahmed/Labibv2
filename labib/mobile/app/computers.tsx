@@ -78,6 +78,7 @@ export default function Computers() {
       <View style={{ padding: space.lg, gap: space.sm }}>
         {full ? <AppText size="small" tone="muted" style={{ textAlign: 'center' }}>{t('computers.full', { max: PAIRED_COMPUTERS_MAX })}</AppText> : null}
         <Button label={t('computers.add')} icon="plus" disabled={full} onPress={() => router.push('/pair')} />
+        {file.computers.some(isCloudCopy) ? null : <Button variant="secondary" label={t('account.cloud')} icon="cloud" disabled={full} onPress={() => router.push('/start')} />}
       </View>
     </Screen>
   );

@@ -105,5 +105,7 @@ module.exports = {
     eas: { projectId: process.env.EAS_PROJECT_ID },
     accent: MARK_TILE,
     accentLight: MARK_TILE,
+    // a development build's own backend (src/platform/cloud.ts); a release is always Labib's
+    ...(process.env.LABIB_API_URL ? { apiUrl: process.env.LABIB_API_URL } : {}),
   },
 };

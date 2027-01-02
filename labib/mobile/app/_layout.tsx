@@ -12,6 +12,7 @@ import { Appearance, AppState, I18nManager, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { pushTarget } from '../src/core/push';
 import { boot, model, setForeground, showsNotice, switchComputer } from '../src/platform/app';
+import { cloud, useCloud, watchCloud } from '../src/platform/cloud';
 import { installCipher } from '../src/platform/cipher';
 import { setupNotifications } from '../src/platform/push';
 import { appearanceOverride } from '../src/core/theme';
@@ -39,6 +40,7 @@ const FONTS = {
 export default function RootLayout() {
   const [fontsReady, fontError] = useFonts(FONTS);
   const booted = useApp((m) => m.booted);
+  const accountRead = useCloud((s) => s.booted);
   const { rtl } = useWords();
   const router = useRouter();
   const theme = useTheme();
@@ -46,8 +48,10 @@ export default function RootLayout() {
 
   useEffect(() => {
     void boot(Localization.getLocales().map((l) => l.languageTag));
+    void cloud.boot();
     const sub = AppState.addEventListener('change', (s) => setForeground(s === 'active'));
-    return () => sub.remove();
+    const stop = watchCloud();
+    return () => { sub.remove(); stop(); };
   }, []);
 
   // Arabic mirrors the system's own parts too (the back swipe, the screens' slide) from the next launch on; the app's
@@ -82,7 +86,8 @@ export default function RootLayout() {
     return () => sub.remove();
   }, [booted, router]);
 
-  const ready = booted && (fontsReady || !!fontError);
+  // (the account too: a link from the browser may be what opened the app, and is about a payment kept there)
+  const ready = booted && accountRead && (fontsReady || !!fontError);
   useEffect(() => { if (ready) void SplashScreen.hideAsync(); }, [ready]);
   if (!ready) return null;
 
