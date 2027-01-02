@@ -289,7 +289,7 @@ export class Gateway {
   private handlers: Handlers;
   /** the channel's own sockets (SECURE_PATH): one phone stream each, run by ConnectService; their peer and liveness */
   private secureWss: WebSocketServer;
-  private secure = new Map<WebSocket, { ip: string; alive: boolean }>();
+  private secure = new Map<WebSocket, { ip: string; alive: boolean; read: number /* LABIB */ }>();
   /** channel sockets per address (`addressKey`), from the upgrade on, and the new ones each address opened lately */
   private secureByAddress = new Map<string, number>();
   private secureTries = new Map<string, { n: number; until: number }>();
@@ -789,7 +789,7 @@ export class Gateway {
     }
     const ip = this.cloud ? peerAddress : peer.ip ?? normalizeIp(req.socket.remoteAddress);
     this.secureWss.handleUpgrade(req, socket, head, (ws) => {
-      const entry = { ip, alive: true };
+      const entry = { ip, alive: true, read: 0 };
       this.secure.set(ws, entry);
       ws.on('pong', () => { entry.alive = true; });
       ws.on('close', () => { this.secure.delete(ws); release(); });
@@ -1172,6 +1172,9 @@ export class Gateway {
     }
     // the gateway sockets the channel replays answer pings themselves: the phone's own channel socket is what says it's gone
     for (const [ws, s] of this.secure) {
+      // LABIB: bytes came since the last beat (a long upload on a slow link, the pong behind it): it is there, as on the relay
+      const read = (ws as unknown as { _socket?: { bytesRead?: number } })._socket?.bytesRead ?? s.read;
+      if (read !== s.read) { s.read = read; s.alive = true; }
       if (!s.alive) { ws.terminate(); continue; }
       s.alive = false;
       try { ws.ping(); } catch { /* ignore */ }

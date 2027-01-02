@@ -58,6 +58,13 @@ type Handler<E extends EventName> = (payload: EventPayload<E>, seq: number) => v
 type Frame = { type: string; [k: string]: unknown };
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> | undefined; background?: boolean };
 
+/**
+ * LABIB: a connection whose hello isn't in when `connectTimeoutMs` runs out is kept while the computer was heard from
+ * this recently, but never longer than HELLO_MAX_MS in all
+ */
+const HELLO_QUIET_MS = 10_000;
+const HELLO_MAX_MS = 10 * 60_000;
+
 export class GatewayClient {
   state: ConnectionState = 'idle';
   snapshot: Snapshot | null = null;
@@ -109,6 +116,11 @@ export class GatewayClient {
   /** no socket right now: waiting out the backoff before the next attempt */
   get waitingToRetry(): boolean { return !this.ws && this.reconnectTimer !== null; }
   get token(): string { return this.opts.token; }
+  /**
+   * LABIB: connecting, and the computer's answer is on its way right now: trying again would only start it from zero
+   * (the phone looks for a route again while it isn't connected).
+   */
+  get arriving(): boolean { return !!this.ws && this.helloTimer !== null && this.quietLeft(this.ws) > 0; }
 
   wsUrl(): string {
     const room = connectIdOfUrl(this.baseUrl);
@@ -268,13 +280,18 @@ export class GatewayClient {
     this.ws = ws;
     this.clearHelloTimer();
     if (this.opts.connectTimeoutMs > 0) {
-      this.helloTimer = setTimeout(() => {
+      const startedAt = Date.now();
+      const giveUp = () => {
         this.helloTimer = null;
         if (this.ws !== ws || this.state === 'connected') return;
+        // LABIB: a big account's hello on a slow link takes longer than the limit: not given up on while it still comes
+        const more = Math.min(this.quietLeft(ws), startedAt + HELLO_MAX_MS - Date.now());
+        if (more > 0) { this.helloTimer = setTimeout(giveUp, more); return; }
         this.ws = null;
         try { ws.close(); } catch { /* ignore */ }
         this.scheduleReconnect('connect timeout');
-      }, this.opts.connectTimeoutMs);
+      };
+      this.helloTimer = setTimeout(giveUp, this.opts.connectTimeoutMs);
     }
     ws.onopen = () => {
       ws.send(JSON.stringify({
@@ -301,6 +318,11 @@ export class GatewayClient {
       }
       this.scheduleReconnect(ev.reason || `closed (${ev.code})`);
     };
+  }
+
+  /** LABIB: how much longer `ws` may say nothing before it counts as quiet (0 or less: it is, as always where nothing can be seen) */
+  private quietLeft(ws: WebSocketLike): number {
+    return (ws.heardAt ?? 0) + Math.min(HELLO_QUIET_MS, this.opts.connectTimeoutMs) - Date.now();
   }
 
   private clearHelloTimer() {

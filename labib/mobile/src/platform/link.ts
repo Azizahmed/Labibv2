@@ -157,10 +157,12 @@ export class ComputerLink {
   private async reroute(): Promise<void> {
     const client = this.client;
     if (!client || this.stopped || isUp(client) || this.reroutePending) return;
+    // the computer's answer is on its way (a big account on a slow link): starting over would begin it from zero
+    if (client.arriving) { this.scheduleReroute(); return; }
     this.reroutePending = true;
     try {
       const route = await findRoute(this.computer, { prefer: this.route?.host ?? this.computer.lastHost, deps: this.deps });
-      if (this.stopped || client !== this.client || isUp(client)) return;
+      if (this.stopped || client !== this.client || isUp(client) || client.arriving) return;
       // a cloud computer always has an address: that its line stayed down this long says it doesn't answer
       if (route.kind === 'cloud') this.on.onLost?.();
       if (this.stopped) return;
@@ -187,7 +189,7 @@ export class ComputerLink {
     if (!client || this.stopped) return;
     if (front && !isUp(client) && client.state !== 'unauthorized') {
       // back from the background: a socket the OS suspended is dead; don't wait out the backoff
-      void this.reroute().finally(() => { if (!isUp(client)) client.reconnectNow(); });
+      void this.reroute().finally(() => { if (!isUp(client) && !client.arriving) client.reconnectNow(); });
     }
     this.sendPresence(front);
   }
@@ -229,7 +231,7 @@ export class ComputerLink {
   /** Try the connection again now (the person asked). */
   retryNow(): void {
     if (!this.client) { void this.start(); return; }
-    void this.reroute().finally(() => { if (this.client && !isUp(this.client)) this.client.reconnectNow(); });
+    void this.reroute().finally(() => { if (this.client && !isUp(this.client) && !this.client.arriving) this.client.reconnectNow(); });
   }
 
   private later(fn: () => void, ms: number): void {
