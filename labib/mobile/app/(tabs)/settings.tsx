@@ -14,7 +14,7 @@ import { cloudAddress } from '../../src/core/route';
 import { teamWorkspaces } from '../../src/core/members';
 import type { LangSetting } from '../../src/core/i18n';
 import type { ThemeSetting } from '../../src/core/theme';
-import { cloudErrorKey } from '../../src/core/cloudStart';
+import { cloudErrorKey, teamsToInvite } from '../../src/core/cloudStart';
 import { cloud, openAccountPage, useCloud } from '../../src/platform/cloud';
 import { setLanguage, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
 import { useApp, useWords } from '../../src/ui/hooks';
@@ -52,6 +52,7 @@ export default function Settings() {
   const [query, setQuery] = useState('');
   const signedIn = useCloud((s) => s.signedIn);
   const email = useCloud((s) => s.view?.account?.email);
+  const cloudView = useCloud((s) => s.view);
   const [accountBusy, setAccountBusy] = useState(false);
 
   const computer = activeComputer(computers);
@@ -110,8 +111,9 @@ export default function Settings() {
   const showSignIn = !signedIn && match(t('settings.account'), t('account.signIn'), t('account.signIn.hint'));
   const showPlan = signedIn && match(t('settings.account'), t('account.plan'), t('account.plan.hint'), email);
   const showCloud = signedIn && !computers.computers.some(isCloudCopy) && match(t('settings.account'), t('account.cloud'));
+  const invitable = signedIn ? teamsToInvite(cloudView).filter((x) => match(t('settings.account'), t('invite.row', { team: x.name }))) : [];
   const showSignOut = signedIn && match(t('settings.account'), t('start.signOut'));
-  const showAccount = showSignIn || showPlan || showCloud || showSignOut || showDelete;
+  const showAccount = showSignIn || invitable.length > 0 || showPlan || showCloud || showSignOut || showDelete;
   const showVersion = match(t('settings.about'), t('settings.version'));
   const showUpdate = match(t('settings.about'), t('settings.update'), t('settings.update.hint'));
 
@@ -226,8 +228,9 @@ export default function Settings() {
         {showAccount ? (
           <Section title={t('settings.account')} {...(email ? { footer: t('start.as', { email: ltr(email) }) } : {})}>
             {showSignIn ? <Row bareIcon icon="cloud" label={t('account.signIn')} value={t('account.signIn.hint')} onPress={() => router.push({ pathname: '/start', params: { path: 'existing' } })} last={!showDelete} trailing={chevron} /> : null}
-            {showCloud ? <Row bareIcon icon="cloud" label={t('account.cloud')} onPress={() => router.push('/start')} last={!showPlan && !showSignOut && !showDelete} trailing={chevron} /> : null}
-            {showPlan ? <Row bareIcon icon="star" label={t('account.plan')} value={t('account.plan.hint')} onPress={() => account(openAccountPage)} last={!showSignOut && !showDelete} trailing={chevron} /> : null}
+            {showCloud ? <Row bareIcon icon="cloud" label={t('account.cloud')} onPress={() => router.push('/start')} last={!showPlan && !invitable.length && !showSignOut && !showDelete} trailing={chevron} /> : null}
+            {showPlan ? <Row bareIcon icon="star" label={t('account.plan')} value={t('account.plan.hint')} onPress={() => account(openAccountPage)} last={!invitable.length && !showSignOut && !showDelete} trailing={chevron} /> : null}
+            {invitable.map((x, i) => <Row key={x.id} bareIcon icon="groups" label={t('invite.row', { team: x.name })} onPress={() => router.push({ pathname: '/team-invite', params: { team: x.id } })} last={i === invitable.length - 1 && !showSignOut && !showDelete} trailing={chevron} />)}
             {showSignOut ? <Row bareIcon icon="external" label={t('start.signOut')} onPress={confirmSignOut} last={!showDelete} /> : null}
             {showDelete ? <Row bareIcon danger icon="trash" label={t('settings.deleteAccount')} value={t('settings.deleteAccount.hint')} onPress={() => { void Linking.openURL(deleteAccountPage(lang)); }} last trailing={chevron} /> : null}
           </Section>

@@ -5,7 +5,7 @@
  */
 import { ACCOUNT_PAGES_AR, ACCOUNT_PAGES_EN } from './strings';
 
-export { displayWords, labibPaywallView, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, type LabibPaywallCell, type LabibPaywallView } from './paywallWords';
+export { displayWords, labibPaywallView, paywallIntervalWords, paywallKindLine, paywallKindWords, paywallPeopleWords, paywallSpecWords, teamStartSteps, type LabibPaywallCell, type LabibPaywallView } from './paywallWords';
 export { planWords } from './cloudWords';
 export { dateWords, iso, keepDaysWords } from './words';
 export { webScreen, type WebScreen } from './webScreen';

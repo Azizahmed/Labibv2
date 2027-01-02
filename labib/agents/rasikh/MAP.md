@@ -276,7 +276,8 @@ Each package is private ESM, run as source, and tested with `pnpm --filter @labi
 
 - **Platform:** Expo SDK 58 with expo-router. The package is `sa.labib.app` and the link scheme is `labib://`.
 - **What it does:** it is a screen onto a computer. It pairs by QR or with `labib://pair`, then shows chats, rooms, approvals, the team, the Marketplace and calls over the end-to-end channel.
-- **First run with an account:** `app/welcome.tsx` offers two ways in, and `app/start.tsx` does the rest: sign in, plans, payment page, setting up, opening. What it shows is worked out in `src/core/cloudStart.ts` (the web version's rules, `@labib/ui` `webScreen`); `src/core/cloudAccount.ts` talks to the backend. The browser comes back through `labib://cloud/...` (`app/cloud/`).
+- **First run with an account:** `app/welcome.tsx` offers two ways in, and `app/start.tsx` does the rest: sign in, plans, payment page, setting up, opening. What it shows is worked out in `src/core/cloudStart.ts` (the web version's rules, `@labib/ui` `webScreen`); `src/core/cloudAccount.ts` talks to the backend. The browser comes back through `labib://cloud/...` (`app/cloud/`). A team just bought opens `app/team-invite.tsx` once, which Settings › Account also leads to.
+- **Plans, on every screen:** the switch says Individuals | Businesses (أفراد | أعمال) with one line that changes with it, from `@labib/ui` `paywallKindWords`/`paywallKindLine` (the site has the same words in `lib/strings.ts`). Business plans mark the smallest one that takes everybody (`labibPaywallView`), show how a team starts (`teamStartSteps`), and the site's buttons open `/app/?plans=business&people=N` (`features/cloud/siteChoice.ts`).
 - **Strings:**
   - The interface text is in `src/core/strings.ts`, `startStrings.ts`, `teamStrings.ts` and `voiceStrings.ts`.
   - `locales/*.json` holds only the iOS permission strings.

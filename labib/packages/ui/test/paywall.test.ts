@@ -174,9 +174,9 @@ describe('the free trial is Starter’s alone', () => {
       ['ultra', 'Subscribe', 'Billed monthly', 'Subscribe to Ultra'],
     ]);
     expect(buttons('work')).toEqual([
-      ['team', 'Subscribe', 'Billed monthly', 'Subscribe to Team for 3 people'],
-      ['business', 'Subscribe', 'Billed monthly', 'Subscribe to Business for 3 people'],
-      ['scale', 'Subscribe', 'Billed monthly', 'Subscribe to Scale for 3 people'],
+      ['team', 'Start the team', '3 people · Billed monthly', 'Start the team on Team for 3 people'],
+      ['business', 'Start the team', '3 people · Billed monthly', 'Start the team on Business for 3 people'],
+      ['scale', 'Start the team', '3 people · Billed monthly', 'Start the team on Scale for 3 people'],
     ]);
     // the team cards hold no trial at all
     expect(labibPaywallView(TRIAL_CATALOG, { mode: 'buy', kind: 'work', interval: 'monthly', members: 3, trialDays: 3 }).trialDays).toBe(0);
@@ -190,7 +190,7 @@ describe('the free trial is Starter’s alone', () => {
       ['max', 'اشتراك', 'يُدفع شهريا', 'الاشتراك في متقدم'],
       ['ultra', 'اشتراك', 'يُدفع شهريا', 'الاشتراك في قصوى'],
     ]);
-    expect(buttons('work').map((b) => [b[1], b[2]])).toEqual([['اشتراك', 'يُدفع شهريا'], ['اشتراك', 'يُدفع شهريا'], ['اشتراك', 'يُدفع شهريا']]);
+    expect(buttons('work').map((b) => [b[1], b[2]])).toEqual(Array(3).fill(['إنشاء الفريق', '3 أشخاص · يُدفع شهريا']));
   });
 
   it('someone who has had a plan sees no trial anywhere, and a backend from before the rule keeps its trial on every plan', async () => {
@@ -264,5 +264,23 @@ describe('the pre-launch offer on Starter', () => {
     expect(subscriptionOfferWords(offer(2))).toEqual({ struck: 'SAR 89 / month', line: 'Pre-launch offer: 2 more months at this price, then SAR 89 a month' });
     expect(subscriptionOfferWords(offer(1))!.line).toBe('Pre-launch offer: one more month at this price, then SAR 89 a month');
     expect(subscriptionOfferWords(offer())!.line).toBe('Pre-launch offer: this price for as long as you stay on this plan');
+  });
+});
+
+describe('a team about to start', () => {
+  const at = (members: number) => labibPaywallView(CATALOG, { mode: 'buy', kind: 'work', interval: 'monthly', members }).cells;
+  it('marks the smallest plan that takes everybody, never a larger one', () => {
+    const marked = (members: number) => at(members).filter((c) => c.highlight || c.badge || c.button.primary).map((c) => [c.id, c.badge?.text]);
+    expect(marked(2)).toEqual([['team', 'تناسب فريقك']]);
+    expect(marked(5)).toEqual([['team', 'تناسب فريقك']]);
+    expect(marked(6)).toEqual([['business', 'تناسب فريقك']]);
+    expect(marked(30)).toEqual([['scale', 'تناسب فريقك']]);
+  });
+  it('a plan too small keeps saying how many it takes', () => {
+    expect(at(6)[0]).toMatchObject({ id: 'team', off: true, button: { label: 'حتى 5 أعضاء', disabled: true } });
+  });
+  it('a team changing its plan is not starting one', () => {
+    const cells = labibPaywallView(CATALOG, { mode: 'team', kind: 'work', interval: 'monthly', members: 5, current: { plan: 'team', interval: 'monthly', seats: 5 } }).cells;
+    expect(cells.map((c) => c.button.label)).not.toContain('إنشاء الفريق');
   });
 });

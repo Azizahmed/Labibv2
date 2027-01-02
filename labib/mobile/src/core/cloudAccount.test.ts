@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { CloudAccount, type WordStore } from './cloudAccount';
-import { checkoutFromParams, signedInFromParams, startScreen } from './cloudStart';
+import { asksToInvite, checkoutFromParams, inviteErrorKey, inviteProblem, signedInFromParams, startScreen, teamsToInvite } from './cloudStart';
 import type { PairInfo } from './pairing';
 
 interface Server {
@@ -117,8 +117,25 @@ describe('a new person, on this phone alone', () => {
     const s = screen(a);
     expect(s).toMatchObject({ kind: 'open', team: expect.any(String) });
     expect(a.store.get().view?.teams?.[0]?.team.name).toBe('شركة النخلة');
-    await a.connect((s as { team: string }).team);
+    const id = (s as { team: string }).team;
+    await a.connect(id);
     expect(pairs).toHaveLength(1);
+
+    // and the people are invited from here, until the places are taken
+    const mine = () => teamsToInvite(a.store.get().view).find((t) => t.id === id)!;
+    expect(asksToInvite(mine())).toBe(true);
+    expect(inviteProblem(mine(), 'noura')).toBe('invite.badEmail');
+    expect(inviteProblem(mine(), 'Boss@example.com')).toBe('invite.already');
+    await a.invite(id, ' Noura@example.com ');
+    expect(mine().people.map((p) => [p.email, p.status])).toEqual([['boss@example.com', 'active'], ['noura@example.com', 'invited']]);
+    expect(asksToInvite(mine())).toBe(false);
+    expect(inviteProblem(mine(), 'noura@example.com')).toBe('invite.already');
+    await a.invite(id, 'omar@example.com');
+    expect(inviteProblem(mine(), 'third@example.com')).toBe('invite.full');
+    const refused = await a.invite(id, 'third@example.com').catch((e: unknown) => e);
+    expect(inviteErrorKey(refused)).toBe('invite.full');
+    await a.refresh();
+    expect(mine().used).toBe(3);
   }, 30_000);
 });
 

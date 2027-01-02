@@ -409,6 +409,13 @@
   .seg label:has(:focus-visible) { outline: 2px solid var(--deep); outline-offset: 1px; }
   .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
   .seg small { margin-inline-start: 8px; color: var(--deep); font-size: 13.5px; font-weight: 400; }
+  .who-line { order: 3; flex-basis: 100%; margin: 0; color: var(--ink-2); font-size: 17px; }
+  .seg.who label { padding: 10px 30px; font-size: 17px; }
+  .team-how { margin-top: 32px; }
+  .team-how h3 { margin: 0 0 16px; font-size: 20px; }
+  .team-how ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 28px; margin: 0; padding: 0; list-style: none; }
+  .team-how li { display: flex; gap: 12px; align-items: flex-start; }
+  .team-how li b { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); }
   .team-tools { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
   .team-tools.after { margin: 24px 0 0; }
   .stepper { display: inline-flex; align-items: center; gap: 6px; padding: 4px; border-radius: 10px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
@@ -425,7 +432,8 @@
   .panes { display: flex; flex: 1; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; min-height: 128px; padding: 14px 14px 20px; background: var(--mud); }
   .panes .ff-img { width: var(--pane); height: var(--pane); border-radius: 4px 4px 0 0; box-shadow: 0 0 0 2px var(--plaster), 0 3px 0 2px var(--ground); }
   .plan { display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 14px; align-content: start; min-width: 0; padding: 26px 24px 28px; border-inline-start: 1px solid var(--line); }
-  .three .plan { grid-row: span 5; }
+  .three .plan:has(.fits) { background: var(--soft); }
+  .three .plan:has(.fits) .porch { background: var(--soft); }
   .plan:first-child { border-inline-start: 0; }
   .plan.pick { background: var(--soft); }
   .plan.pick .porch { background: var(--soft); }

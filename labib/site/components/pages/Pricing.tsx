@@ -8,7 +8,7 @@ import { Windows } from '../Crest';
 import { Sadu } from '../Sadu';
 import { StarterPrice } from '../StarterPrice';
 import { CompanySoon, CompanyStart } from '../CompanyPlans';
-import { PeopleStepper, TeamPrice, TeamSize } from '../TeamSize';
+import { PeopleStepper, TeamFits, TeamPrice, TeamSize, TeamStart } from '../TeamSize';
 import { Support, Words } from '../Words';
 import { Closing } from './Home';
 import { readCrowd, readTeam } from '@/lib/catalogue';
@@ -38,7 +38,7 @@ function Card({ lang, plan, faces, price, children }: { lang: Lang; plan: CloudP
   return (
     <li className={pick ? 'plan pick' : 'plan'}>
       <Windows id={plan.id} count={plan.agents} faces={faces} />
-      <h3>{t(lang, `plan.${plan.id}`)}{pick ? <span className="chip">{t(lang, 'plan.recommended')}</span> : null}{'maxMembers' in plan ? <> <CompanySoon lang={lang} /></> : null}</h3>
+      <h3>{t(lang, `plan.${plan.id}`)}{pick ? <span className="chip">{t(lang, 'plan.recommended')}</span> : null}{'maxMembers' in plan ? <> <CompanySoon lang={lang} /> <TeamFits lang={lang} plan={plan} /></> : null}</h3>
       {price}
       <p className="blurb">{t(lang, `plan.${plan.id}.blurb`)}</p>
       {children}
@@ -98,10 +98,12 @@ function Plans({ lang }: { lang: Lang }) {
   return (
     <section id="plans" aria-labelledby="plans-title">
       <div className="wrap">
-        <div className="head" style={{ marginBottom: 28 }}><h2 id="plans-title">{t(lang, 'pricing.choose')}</h2></div>
+        <div className="head" style={{ marginBottom: 24 }}><h2 id="plans-title">{t(lang, 'pricing.choose')}</h2></div>
         <div className="controls">
-          <fieldset className="seg"><legend className="sr">{t(lang, 'pricing.for')}</legend>{pick('for', 'me', t(lang, 'pricing.me'), true)}{pick('for', 'team', t(lang, 'pricing.team'))}</fieldset>
+          <fieldset className="seg who"><legend className="sr">{t(lang, 'pricing.for')}</legend>{pick('for', 'me', t(lang, 'pricing.me'), true)}{pick('for', 'team', t(lang, 'pricing.team'))}</fieldset>
           <fieldset className="seg"><legend className="sr">{t(lang, 'pricing.billing')}</legend>{pick('billing', 'monthly', t(lang, 'pricing.monthly'), true)}{pick('billing', 'yearly', <>{t(lang, 'pricing.yearly')} <small>{t(lang, 'pricing.yearly.gift')}</small></>)}</fieldset>
+          <p className="who-line for-me">{t(lang, 'pricing.me.line')}</p>
+          <p className="who-line for-team">{t(lang, 'pricing.team.line')}</p>
         </div>
         <ul className="plans for-me">
           {PERSONAL.map((p) => (
@@ -118,8 +120,8 @@ function Plans({ lang }: { lang: Lang }) {
         </ul>
         <div className="for-team">
           <TeamSize>
-            <div className="team-tools"><p>{t(lang, 'pricing.team.sub')}</p><PeopleStepper lang={lang} /></div>
-            <ul className="plans three">{WORK.map((p) => <Card key={p.id} lang={lang} plan={p} faces={faces} price={<TeamPrice lang={lang} plan={p} />} />)}</ul>
+            <div className="team-tools"><p><b>{t(lang, 'pricing.team.people')}</b></p><PeopleStepper lang={lang} /></div>
+            <ul className="plans three">{WORK.map((p) => <Card key={p.id} lang={lang} plan={p} faces={faces} price={<TeamPrice lang={lang} plan={p} />}>{/* its row stays while there is no button */}<div><TeamStart lang={lang} plan={p} /></div></Card>)}</ul>
           </TeamSize>
           <CompanyStart lang={lang} />
         </div>

@@ -4,6 +4,7 @@ import { paintSavedScheme } from '../lib/scheme'; // LABIB
 import { createWebNative } from './webNative';
 import { handImessageBack } from './imessageReturn'; // LABIB
 import { handAppsBack } from './appsReturn'; // LABIB
+import { takeSiteChoice } from '../features/cloud/siteChoice'; // LABIB
 
 // Safari has no idle callbacks (the window uses them for work that can wait, after the first paint): a short timer
 // stands in
@@ -28,5 +29,6 @@ window.addEventListener('vite:preloadError', () => {
 paintSavedScheme(); // LABIB: the page's first paint is light; a dark chosen here before shows now, not once the app has loaded
 handImessageBack(); // LABIB: Photon's sign-in comes back to its own address
 handAppsBack(); // LABIB: and Jadawel's to its own
+takeSiteChoice(location.search); // LABIB: the plans the website's pricing page was showing
 window.appubot = createWebNative(import.meta.env.VITE_APPUBOT_VERSION ?? '0.0.0');
 void import('../main');

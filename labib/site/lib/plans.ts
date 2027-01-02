@@ -55,6 +55,10 @@ export const BEFORE: Record<CloudPlan['id'] | WorkPlan['id'], 'free' | CloudPlan
 /** the largest team a plan takes; a bigger one writes to us */
 export const MAX_TEAM = Math.max(...WORK.map((p) => p.maxMembers));
 
+/** the smallest team, and the one the page opens with (the server's `minMembers` and the app's `CLOUD_TEAM_MEMBERS.default`) */
+export const MIN_TEAM = 2;
+export const TEAM_START = 5;
+
 export const yearly = (monthly: number): number => monthly * YEARLY_MONTHS;
 /** a Work plan's monthly price for a team of `people` */
 export const teamMonthly = (plan: WorkPlan, people: number): number => plan.monthly + MEMBER_MONTHLY_SAR * Math.max(0, people - 1);

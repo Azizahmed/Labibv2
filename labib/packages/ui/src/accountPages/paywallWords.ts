@@ -33,8 +33,12 @@ export function displayWords(display: string): string {
   return sar ? moneyWords(Math.round(Number(sar[1]!.replace(/,/g, '')) * 100), 'SAR') : iso(display);
 }
 
-/** the Personal | Work switch */
+/** the Individuals | Businesses switch, the same two words on every screen of Labib and its site (the owner, 2027-01-02) */
 export const paywallKindWords = (k: PaywallKind): string => t(`labib.pw.kind.${k}`);
+/** the line under the switch: who the plans below are for, changing with it */
+export const paywallKindLine = (k: PaywallKind): string => t(`labib.pw.kind.${k}Line`);
+/** how a team starts, step by step, said before the business plans' prices */
+export const teamStartSteps = (): string[] => [1, 2, 3].map((n) => t(`labib.pw.how.${n}`));
 /** the Monthly | Yearly switch */
 export const paywallIntervalWords = (i: CloudInterval): string => t(i === 'yearly' ? 'labib.acct.yearly' : 'labib.acct.monthly');
 /** the plan each paid plan builds on ("Everything in Starter, plus"); the first Work plan builds on none */
@@ -281,11 +285,36 @@ export function labibPaywallView(catalog: CloudCatalog | null | undefined, o: Pa
   const v = paywallViewWords(trialByPlan(catalog, o));
   // someone changing a plan is not joining: the offer is a newcomer's
   if (o.current) return v;
+  if (v.kind === 'work') return newTeamView(v);
   return {
     ...v,
     cells: v.cells.map((c): LabibPaywallCell => {
       const offer = c.off ? null : planOfferWords(catalog, c.id, v.interval);
       return offer ? { ...c, price: offer.price, ...(offer.per ? { per: offer.per } : {}), struck: offer.struck, badge: { text: offer.badge, tone: 'accent' }, offer } : c;
+    }),
+  };
+}
+
+/**
+ * A team that is about to start: the plan marked is the smallest one that takes everybody (chat-core marks the largest
+ * "Best value", which costs a team of five the most), the line under a price says how many people it is for, and the
+ * button says what it does.
+ */
+function newTeamView(v: PaywallView): PaywallView {
+  const fits = v.cells.find((c) => !c.off)?.id;
+  return {
+    ...v,
+    cells: v.cells.map((c): PaywallCell => {
+      const { badge: _badge, ...card } = c;
+      const on = c.id === fits;
+      return {
+        ...card, highlight: on, ...(on ? { badge: { text: t('labib.pw.fits'), tone: 'accent' as const } } : {}),
+        ...(c.off ? {} : { sub: t('labib.pw.forTeam', { people: paywallPeopleWords(v.members), sub: c.sub }) }),
+        button: {
+          ...c.button, primary: on && !c.button.disabled,
+          ...(c.off ? {} : { label: t('labib.pw.startTeam'), aria: t('labib.pw.ariaFor', { label: t('labib.pw.startTeamOn', { name: isAr() ? iso(c.name) : c.name }), members: paywallPeopleWords(v.members) }) }),
+        },
+      };
     }),
   };
 }

@@ -18,6 +18,7 @@ import { t as tr } from '@appubot/chat-core'; // as `tr`: these functions keep a
 import { iso } from '@labib/ui/accountPages';
 import { repairLineWords } from '@labib/ui/serverWords'; // LABIB
 import { emailActions } from './emailAsk'; // LABIB
+import { CHOICE_KEY } from './siteChoice'; // LABIB
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
 
 export type CloudMethod = keyof typeof CloudGatewayMethods;
@@ -424,7 +425,6 @@ export const paywallStart: PaywallStart = {};
  * LABIB: what was picked on the plan cards, kept for this tab: the payment page is another site, and coming back from a
  * refused card the cards showed a person's plan again, with the company's size gone (the hands-on review, #13).
  */
-const CHOICE_KEY = 'labib:plan-choice';
 function keepChoice(c: PaywallStart): void {
   try { sessionStorage.setItem(CHOICE_KEY, JSON.stringify(c)); } catch { /* not kept: picked again */ }
 }
