@@ -8,7 +8,7 @@
  * `CloudDeps`, so the whole flow runs in tests.
  */
 import { CloudApi, CloudApiError, startPkce, type PkceCrypto } from '@appubot/client';
-import type { CloudAccountView, CloudCatalog, CloudOverview, DeviceIdentity } from '@appubot/protocol';
+import type { CloudAccountView, CloudCatalog, CloudOverview, CloudTeam, DeviceIdentity } from '@appubot/protocol';
 import { codedError } from './conn';
 import { pairInfoOf, payingAfter, payingIsOver, pathOf, type Paying, type PlanPick, type StartPath } from './cloudStart';
 import type { Lang } from './i18n';
@@ -215,6 +215,15 @@ export class CloudAccount {
   async acceptInvite(inviteId: string): Promise<void> {
     await this.api.acceptInvite({ inviteId });
     await this.refresh();
+  }
+
+  /** Someone asked onto a team this person runs. Answers the team as it is then. */
+  async invite(team: string, email: string): Promise<CloudTeam> {
+    const session = this.session;
+    const now = await this.api.invite(team, email.trim().toLowerCase());
+    const { view } = this.store.get();
+    if (session === this.session && view?.teams) this.patch({ view: { ...view, teams: view.teams.map((t) => (t.team.id === team ? { ...t, team: now } : t)) } });
+    return now;
   }
 
   /* ---------- paying ---------- */

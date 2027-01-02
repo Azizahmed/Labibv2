@@ -81,7 +81,7 @@ export function Or({ label }: { label: string }) {
  * Six boxes drawn under one ordinary input over them, so paste, the keyboard's own suggestion of a code and a screen
  * reader work as in any field. The digits run left to right in either language.
  */
-export function CodeField({ label, value, bad, onChange }: { label: string; value: string; bad?: boolean; onChange: (digits: string) => void }) {
+export function CodeField({ label, value, bad, autoFocus, onChange }: { label: string; value: string; bad?: boolean; /** open the keyboard as soon as the boxes show */ autoFocus?: boolean; onChange: (digits: string) => void }) {
   const { c } = useTheme();
   const s = useStyles();
   const [on, setOn] = useState(false);
@@ -97,7 +97,7 @@ export function CodeField({ label, value, bad, onChange }: { label: string; valu
         ))}
         <TextInput
           value={value} onChangeText={(v) => onChange(codeDigits(v))} onFocus={() => setOn(true)} onBlur={() => setOn(false)}
-          keyboardType="number-pad" autoComplete="one-time-code" maxLength={12} caretHidden selectionColor="transparent" underlineColorAndroid="transparent"
+          keyboardType="number-pad" autoFocus={autoFocus} autoComplete="one-time-code" maxLength={12} caretHidden selectionColor="transparent" underlineColorAndroid="transparent"
           accessibilityLabel={label} style={s.typed}
         />
       </View>

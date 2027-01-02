@@ -7,7 +7,7 @@
  */
 import { canWork, cloudPhase, workingClouds } from '@appubot/chat-core';
 import { webScreen, type WebScreen } from '@labib/ui/planPages';
-import type { CloudAccountView, CloudInterval, CloudPairResponse } from '@appubot/protocol';
+import type { CloudAccountView, CloudInterval, CloudPairResponse, CloudTeam } from '@appubot/protocol';
 import type { Computer } from './computers';
 import type { MessageKey } from './i18n';
 import type { PairInfo } from './pairing';
@@ -168,3 +168,30 @@ export function cloudErrorKey(e: unknown): MessageKey {
 
 /** An address that can be written to: the backend has the last word. */
 export const isEmail = (s: string): boolean => s.length <= 254 && /^[^\s@,]+@[^\s@,]+\.[^\s@,]{2,}$/.test(s);
+
+/* ---------- a team's people ---------- */
+
+/** the teams this person may invite people to now */
+export const teamsToInvite = (view: CloudAccountView | null): CloudTeam[] =>
+  (view?.teams ?? []).map((t) => t.team).filter((t) => t.canManage && !!t.plan && t.status !== 'ended');
+
+/** a team with room that nobody was invited to yet (the desktop's own rule, webRules.ts `asksToInvite`): the invitations come up once it opens */
+export const asksToInvite = (t: CloudTeam): boolean => t.canManage && t.used <= 1 && seatsOf(t) > 1;
+export const seatsOf = (t: CloudTeam): number => t.seats ?? t.subscription?.seats ?? t.maxMembers;
+
+/** why this address can't be invited, before the backend is asked; null: it can */
+export function inviteProblem(t: CloudTeam, email: string): MessageKey | null {
+  const e = email.trim().toLowerCase();
+  if (!isEmail(e)) return 'invite.badEmail';
+  if (t.people.some((p) => p.email.toLowerCase() === e)) return 'invite.already';
+  return t.used >= seatsOf(t) ? 'invite.full' : null;
+}
+
+/** what the backend refused an invitation for */
+export function inviteErrorKey(e: unknown): MessageKey {
+  const code = (e as { code?: string } | null)?.code;
+  if (code === 'seat_limit' || code === 'plan_limit') return 'invite.full';
+  if (code === 'conflict') return 'invite.already';
+  const key = cloudErrorKey(e);
+  return key === 'start.err.generic' || key === 'start.err.invite' ? 'invite.failed' : key;
+}

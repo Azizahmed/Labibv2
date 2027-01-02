@@ -62,7 +62,7 @@ export function SignIn({ path, step, onStep, first }: { path: StartPath; step: '
       <>
         <FrontHead title={t('start.code.title')} line={t('start.code.sent', { email: ltr(email.trim()) })} />
         <Problem k={problem} />
-        <CodeField label={t('start.code.label')} value={code} bad={problem === 'start.err.code'} onChange={(v) => { setCode(v); setProblem(null); if (v.length === 6 && !busy) enter(v); }} />
+        <CodeField autoFocus label={t('start.code.label')} value={code} bad={problem === 'start.err.code'} onChange={(v) => { setCode(v); setProblem(null); if (v.length === 6 && !busy) enter(v); }} />
         <FrontButton label={t('start.code.go')} busy={busy === 'code'} disabled={code.length !== 6} onPress={() => enter(code)} />
         <AppText size="small" tone="muted">{t('start.code.spam')}</AppText>
         <View style={{ gap: space.xs }}>

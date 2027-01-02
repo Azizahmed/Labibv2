@@ -109,8 +109,8 @@ describe('account pages in Arabic', async () => {
     expect(own).toContain('فريق');
     expect(own).not.toMatch(/\b(Pro|Team)\b/);
     const cards = words(render('no-plan', BillingSection, { ...mockCloudView('no-plan'), teams: [] }));
-    for (const n of ['أساسي', 'احترافي', 'متقدم', 'قصوى', 'مجاني', 'كل ما في «متقدم»، ومعه', 'حتى وكيلين في الوقت نفسه', 'حتى 11 وكيلا في الوقت نفسه']) expect(cards).toContain(n);
-    for (const gone of ['vCPU', 'ذاكرة', 'بلا حد', 'أعمال']) expect(cards).not.toContain(gone);
+    for (const n of ['أفراد', 'أعمال', 'أساسي', 'احترافي', 'متقدم', 'قصوى', 'مجاني', 'كل ما في «متقدم»، ومعه', 'حتى وكيلين في الوقت نفسه', 'حتى 11 وكيلا في الوقت نفسه']) expect(cards).toContain(n);
+    for (const gone of ['vCPU', 'ذاكرة', 'بلا حد']) expect(cards).not.toContain(gone);
     expect(words(render('team-admin', TeamSection))).toContain('فريق');
   });
 

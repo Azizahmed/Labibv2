@@ -6,8 +6,8 @@ import {
 // LABIB: the plan cards in the interface's language; chat-core's English is shared with the phone and the site, so
 // Arabic is said by @labib/ui (English comes back exactly as chat-core wrote it)
 import {
-  customCardWords, freeCardWords, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, labibPaywallView,
-  paywallWhereWords, planWords, type PlanOfferWords,
+  customCardWords, freeCardWords, paywallIntervalWords, paywallKindLine, paywallKindWords, paywallPeopleWords, paywallSpecWords, labibPaywallView,
+  paywallWhereWords, planWords, teamStartSteps, type PlanOfferWords,
 } from '@labib/ui/accountPages';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
@@ -16,7 +16,6 @@ import { Segmented as SegmentedBar } from '@labib/ui/segmented'; // LABIB: the a
 import { emailSupport } from '../support/support'; // LABIB: support is email only (no Crisp chat), its label through t()
 import { keptChoice, paywallStart } from './cloudAccount';
 import { Input } from '../../components/ui/Input'; // LABIB
-import { cn } from '../../components/ui/cn'; // LABIB
 // LABIB: the home: what this computer holds has to fit the plan it goes to (docs/HOME-DESIGN.md)
 import { localGateway } from '../../lib/gateway';
 import { IS_WEB } from '../../lib/platform';
@@ -157,17 +156,28 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
     onPick(c, v.interval, v.members);
   };
   const bounds = view.catalog?.work?.members ?? CLOUD_TEAM_MEMBERS;
+  // LABIB: counting people never changes Individuals to Businesses or back: only the switch does
+  const least = Math.max(v.stepper.min, bounds.min);
   const setPeople = (n: number) => {
     const next = stepPeople(mode, v.kind, n, bounds);
     if (next.kind !== v.kind) choice.setKind(next.kind);
     if (next.members !== undefined) choice.setMembers(next.members);
   };
 
+  const stepper = (
+    // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
+    <div className="pw-members" role="group" aria-label={t('labib.pw.people')}>
+      <button type="button" aria-label={t('labib.pw.fewer')} disabled={v.people <= least} onClick={() => setPeople(v.people - 1)}><Icon name="minus" /></button>
+      <output aria-live="off">{paywallPeopleWords(v.people)}</output>
+      <button type="button" aria-label={t('labib.pw.more')} disabled={v.people >= v.stepper.max} onClick={() => setPeople(v.people + 1)}><Icon name="plus" /></button>
+    </div>
+  );
+
   return (
     <div className="pw" data-row={IS_WEB ? undefined : ''}> {/* LABIB: the desktop keeps one row at any width; a phone's browser stacks the cards */}
       <style>{STYLE}</style>
-      {/* LABIB: who it is for is asked first, in two plain cards, in place of a small Personal | Work switch */}
-      {v.showKinds ? <WhoFor value={v.kind} onChange={choice.setKind} soon={!!view.catalog?.work?.soon} /> : null}
+      {/* LABIB: Individuals | Businesses first, and everything under it follows (the owner, 2027-01-02) */}
+      {v.showKinds ? <WhoFor value={v.kind} onChange={choice.setKind} /> : null}
       {soon ? (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 squircle rounded-card bg-surface-2 px-4 py-3.5 text-start">
           <div className="min-w-0 flex-1 basis-[280px]">
@@ -177,27 +187,39 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
           <button type="button" className="pw-btn" style={{ width: 'auto', paddingInline: 16 }} onClick={emailSupport}>{t('labib.support.email')}</button>
         </div>
       ) : company ? (
-        <label className="mb-5 block max-w-[420px] text-start">
-          <span className="text-ui font-medium text-fg">{t('labib.pw.company')}</span>
-          <Input
-            ref={nameBox} className="mt-1.5" value={choice.company} maxLength={60} autoComplete="organization" dir="auto"
-            aria-invalid={nameless || undefined} aria-describedby="labib-company-hint"
-            onChange={(e) => { choice.setCompany(e.target.value); setNameless(false); }}
-          />
-          <span id="labib-company-hint" role={nameless ? 'alert' : undefined} className={nameless ? 'mt-1.5 block text-ui text-danger' : 'mt-1.5 block text-ui text-muted'}>{t(nameless ? 'labib.pw.companyMissing' : 'labib.pw.companyHint')}</span>
-        </label>
+        <div className="mb-6 grid gap-x-8 gap-y-5 squircle rounded-card bg-surface-2 px-5 py-5 text-start md:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            <label className="block">
+              <span className="text-ui font-medium text-fg">{t('labib.pw.company')}</span>
+              <Input
+                ref={nameBox} className="mt-1.5 bg-surface dark:bg-surface-3" value={choice.company} maxLength={60} autoComplete="organization" dir="auto"
+                aria-invalid={nameless || undefined} aria-describedby="labib-company-hint"
+                onChange={(e) => { choice.setCompany(e.target.value); setNameless(false); }}
+              />
+              <span id="labib-company-hint" role={nameless ? 'alert' : undefined} className={nameless ? 'mt-1.5 block text-ui text-danger' : 'mt-1.5 block text-ui text-muted'}>{t(nameless ? 'labib.pw.companyMissing' : 'labib.pw.companyHint')}</span>
+            </label>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-ui font-medium text-fg">{t('labib.pw.peopleCount')}</span>
+              {stepper}
+            </div>
+          </div>
+          <div>
+            <p className="text-ui font-medium text-fg">{t('labib.pw.how')}</p>
+            <ol className="mt-2.5 flex flex-col gap-2.5">
+              {teamStartSteps().map((line, i) => (
+                <li key={line} className="flex items-start gap-3 text-ui leading-relaxed text-fg-2">
+                  <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-surface dark:bg-surface-3 text-ui font-medium text-fg">{i + 1}</span>
+                  <span className="min-w-0 flex-1">{line}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
       ) : null}
       <div className="pw-controls">
         <span />
         <div className="pw-controls-end">
-          {v.showStepper ? (
-            // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-            <div className="pw-members" role="group" aria-label={t('labib.pw.people')}>
-              <button type="button" aria-label={t('labib.pw.fewer')} disabled={v.people <= v.stepper.min} onClick={() => setPeople(v.people - 1)}><Icon name="minus" /></button>
-              <output aria-live="off">{paywallPeopleWords(v.people)}</output>
-              <button type="button" aria-label={t('labib.pw.more')} disabled={v.people >= v.stepper.max} onClick={() => setPeople(v.people + 1)}><Icon name="plus" /></button>
-            </div>
-          ) : null}
+          {v.showStepper && v.kind === 'work' && !company ? stepper : null}
           {v.intervals.length > 1 ? (
             <Segmented
               label={t('labib.pw.billing')}
@@ -272,25 +294,15 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
   return <SegmentedBar label={label} value={value} onChange={onChange} items={options.map((o) => ({ id: o.value, label: o.label, extra: o.extra }))} />;
 }
 
-/** LABIB: "For me" or "For my company", asked before any price (the hands-on review of 2027-01-01, #13) */
-function WhoFor({ value, onChange, soon }: { value: PaywallKind; onChange: (k: PaywallKind) => void; soon: boolean }) {
-  const kinds = ['personal', 'work'] as const;
+/** LABIB: Individuals or Businesses, asked before any price, with a line that says who the plans below are for */
+function WhoFor({ value, onChange }: { value: PaywallKind; onChange: (k: PaywallKind) => void }) {
   return (
-    <fieldset className="mb-5 grid grid-cols-1 gap-3 text-start sm:grid-cols-2">
-      <legend className="sr-only">{t('labib.pw.plansFor')}</legend>
-      {kinds.map((k) => (
-        <label
-          key={k}
-          className={cn('flex cursor-pointer items-start gap-3 squircle rounded-card border px-4 py-3.5 hover:bg-surface-2 focus-within:shadow-[0_0_0_2px_var(--ab-ring)]', value === k ? 'border-[var(--ab-primary)] bg-surface-2' : 'border-[var(--ab-hairline)] bg-surface')}
-        >
-          <input type="radio" name="labib-plan-for" value={k} checked={value === k} onChange={() => onChange(k)} className="mt-1 size-4 shrink-0 accent-[var(--ab-primary)]" />
-          <span className="min-w-0">
-            <span className="flex flex-wrap items-center gap-2 text-copy font-medium text-fg">{paywallKindWords(k)}{k === 'work' && soon ? <span className="pw-badge">{t('labib.pw.soon')}</span> : null}</span>
-            <span className="mt-0.5 block text-ui leading-relaxed text-muted">{t(`labib.pw.kind.${k}Line`)}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
+    <div className="mb-6 flex flex-col items-center gap-3 text-center">
+      <div className="w-full max-w-[420px]">
+        <SegmentedBar size="lg" fill label={t('labib.pw.plansFor')} value={value} onChange={onChange} items={(['personal', 'work'] as const).map((k) => ({ id: k, label: paywallKindWords(k) }))} />
+      </div>
+      <p aria-live="polite" className="max-w-[560px] text-copy leading-relaxed text-fg-2">{paywallKindLine(value)}</p>
+    </div>
   );
 }
 
@@ -378,7 +390,7 @@ function CustomCell() {
       cta={(
         <div className="pw-cta-stack">
           {/* LABIB: one way to reach Labib's team: email, in place of Crisp's chat */}
-          <button type="button" className="pw-btn" data-primary onClick={emailSupport}>{t('labib.support.email')}</button>
+          <button type="button" className="pw-btn" onClick={emailSupport}>{t('labib.support.email')}</button>
         </div>
       )}
       rows={CUSTOM_CARD.rows}

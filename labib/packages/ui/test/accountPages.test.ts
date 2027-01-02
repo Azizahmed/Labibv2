@@ -32,7 +32,7 @@ describe('account pages’ words', () => {
     setLocale('en');
     expect(moneyWords(39_800, 'SAR')).toBe('SAR 398');
     expect(perWords(price)).toBe('SAR 499 / month');
-    expect(displayWords('499 SAR')).toBe('499 SAR'); // English is never rewritten
+    expect(displayWords('499 SAR')).toBe('SAR 499'); // as the catalog writes every other price
     // what a plan gives is Labib's own wording: agents at the same time and storage, never the machine's CPU or memory
     expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['Up to 5 agents at the same time', '5 hours of voice a month', '200 photos a month', 'Enough capacity for busy websites all day', '20 GB of storage']);
     expect(planSizeWords('pro', 20)).toBe('Up to 5 agents at the same time · 20 GB of storage');

@@ -7,7 +7,7 @@ import { dateWords } from '@labib/ui/planPages';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, View } from 'react-native';
-import { cloudErrorKey, lookAgainMs, pairedWith, pathOf, startScreen, stepsDone } from '../src/core/cloudStart';
+import { asksToInvite, cloudErrorKey, lookAgainMs, pairedWith, pathOf, startScreen, stepsDone } from '../src/core/cloudStart';
 import { activeComputer } from '../src/core/computers';
 import { en, type MessageKey } from '../src/core/strings';
 import { hasComputer, model, switchComputer } from '../src/platform/app';
@@ -92,6 +92,9 @@ export default function Start() {
           if (over) return;
           haptics.success();
           home();
+          // a team just bought, with nobody else on it yet: inviting them is the next step
+          const mine = team ? cloud.store.get().view?.teams?.find((x) => x.team.id === team)?.team : undefined;
+          if (mine && asksToInvite(mine)) router.push({ pathname: '/team-invite', params: { team: mine.id, first: '1' } });
           return;
         } catch (e) {
           if (over) return;
@@ -217,9 +220,9 @@ export default function Start() {
       const stopped = screen.kind === 'stopped' ? screen : null;
       const plans = screen.kind === 'plans' ? screen : null;
       const line = stopped ? [t(stopped.why === 'hold' ? 'start.plans.hold' : 'start.plans.ended'), stopped.until ? t('start.plans.kept', { date: dateWords(stopped.until) }) : ''].filter(Boolean).join(' ')
-        : t(plans?.onComputer ? 'start.plans.moves' : path === 'existing' && !paying ? 'start.plans.none' : 'start.plans.line');
+        : plans?.onComputer ? t('start.plans.moves') : path === 'existing' && !paying ? t('start.plans.none') : undefined;
       const note = paying?.back === 'failure' ? <Problem k="start.pay.failed" /> : paying?.back === 'refunded' ? <Note>{t('start.pay.refunded')}</Note> : paying && !paying.back ? <Note>{t('start.pay.open')}</Note> : null;
-      return <Plans view={view!} pick={pick} title={t('start.plans')} line={line} note={note} soldOut={!!plans?.soldOut} offerFree={!paired && !plans?.onComputer && !stopped} {...(stopped ? { top: { eyes: 'down' as const } } : {})} onBack={back} foot={who} />;
+      return <Plans view={view!} pick={pick} title={t('start.plans')} {...(line ? { line } : {})} note={note} soldOut={!!plans?.soldOut} offerFree={!paired && !plans?.onComputer && !stopped} {...(stopped ? { top: { eyes: 'down' as const } } : {})} onBack={back} foot={who} />;
     }
   }
 }
