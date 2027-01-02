@@ -10,7 +10,6 @@ import { Icon, cn } from '../../components/ui';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { useStore } from '../../lib/store';
 import { DisclosureChevron, DisclosureRegion } from './Disclosure';
-import { LiveElapsed } from './LiveTimer';
 import { groupSummaryWords, sentenceWords, toolMetaWords } from '@labib/ui/appWords'; // LABIB: in the interface's language
 import { t, tn, useLocale } from '../../lib/i18n';
 import { ChatMarkdown } from './Markdown';
@@ -59,14 +58,15 @@ function Sentence({ part, running }: { part: ToolCallPart; running: boolean }) {
   );
 }
 
-/** " · 12s elapsed" (live), " · Failed · exit 1", " · Cancelled · 4s elapsed". */
-function MetaTail({ meta }: { meta: ToolMeta | null }) {
+/**
+ * A call that didn't simply finish: " · Failed · exit 1", " · Cancelled". LABIB: no time at work (the owner, 2027-01-02),
+ * so a running call has no tail, and a cut-off one doesn't say how long it ran (appWords `toolMetaWords`).
+ */
+type EndedMeta = Extract<ToolMeta, { text: string }>;
+const endedMeta = (meta: ToolMeta | null): EndedMeta | null => (meta && meta.tone !== 'running' ? meta : null);
+
+function MetaTail({ meta }: { meta: EndedMeta | null }) {
   if (!meta) return null;
-  // LABIB: in the interface's language ("12s elapsed" / «مضت 12 ث»), the live clock where the words put it
-  if (meta.tone === 'running') {
-    const [before, after = ''] = t('labib.app.work.elapsed', { time: '\u0000' }).split('\u0000');
-    return <span> · {before}<LiveElapsed since={meta.since} />{after}</span>;
-  }
   return <span className={meta.tone === 'failed' ? 'text-danger' : undefined}> · {toolMetaWords(meta.text)}</span>;
 }
 
@@ -87,10 +87,10 @@ function DetailsDisclosure({ summary, after, children, rowClassName = ROW, detai
   );
 }
 
-interface RowProps { part: ToolCallPart; settled: boolean; interrupted?: boolean; endedAt?: number }
+interface RowProps { part: ToolCallPart; settled: boolean; interrupted?: boolean }
 
 /** "Edited a.ts +3 -1", one row per file the call changed. */
-function EditRows({ part, files, meta }: { part: ToolCallPart; files: ReturnType<typeof editedFiles>; meta: ToolMeta | null }) {
+function EditRows({ part, files, meta }: { part: ToolCallPart; files: ReturnType<typeof editedFiles>; meta: EndedMeta | null }) {
   return (
     <div className="space-y-0.5">
       {files.map((f, i) => {
@@ -114,10 +114,10 @@ function EditRows({ part, files, meta }: { part: ToolCallPart; files: ReturnType
   );
 }
 
-export const ToolRow = memo(function ToolRow({ part, settled, interrupted, endedAt }: RowProps) {
+export const ToolRow = memo(function ToolRow({ part, settled, interrupted }: RowProps) {
   useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const running = isRunning(part, settled);
-  const meta = toolMeta(part, { settled, interrupted, endedAt });
+  const meta = endedMeta(toolMeta(part, { settled, interrupted }));
   const awaiting = useStore((s) => running && s.pendingPermissions.some((p) => p.toolCallId === part.toolCallId));
   const files = part.kind === 'edit' ? editedFiles(part) : [];
   if (files.length) return <div className="py-0.5"><EditRows part={part} files={files} meta={meta} /></div>;
@@ -154,8 +154,8 @@ export const ToolRow = memo(function ToolRow({ part, settled, interrupted, ended
  * A run of 2+ calls as one line. Settled: "Read 2 files, ran 3 commands, 1 failed". Live (the run is the turn's
  * tail or still running): the newest call's own sentence, revealing the earlier calls when opened.
  */
-export function ToolGroupRow({ tools, settled, liveTail, interrupted, endedAt, folded }: {
-  tools: ToolCallPart[]; settled: boolean; liveTail: boolean; interrupted?: boolean; endedAt?: number; folded?: boolean;
+export function ToolGroupRow({ tools, settled, liveTail, interrupted, folded }: {
+  tools: ToolCallPart[]; settled: boolean; liveTail: boolean; interrupted?: boolean; folded?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const summary = summarizeGroup(tools, settled);
@@ -180,7 +180,7 @@ export function ToolGroupRow({ tools, settled, liveTail, interrupted, endedAt, f
         <DisclosureChevron open={open} className="text-muted/70" />
       </button>
       <DisclosureRegion open={open} className={folded ? 'space-y-0.5 pt-0.5' : 'space-y-px pt-0.5'}>
-        {children.map((t) => <ToolRow key={t.toolCallId} part={t} settled={settled} interrupted={interrupted} endedAt={endedAt} />)}
+        {children.map((t) => <ToolRow key={t.toolCallId} part={t} settled={settled} interrupted={interrupted} />)}
       </DisclosureRegion>
     </div>
   );

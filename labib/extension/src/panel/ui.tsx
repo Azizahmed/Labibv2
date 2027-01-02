@@ -1,9 +1,9 @@
 /** The panel's small parts. */
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { APP, markParts, type MarkEyes } from '@labib/brand';
-import { LabibAvatar, avatarForBot } from '@labib/avatar';
-import type { Bot, Group } from '@appubot/protocol';
-import { firstStrongDir, groupTileLayout } from '@appubot/chat-core';
+import { LabibAvatar, avatarForBot, type TurnPhase } from '@labib/avatar';
+import type { Bot, Group, Part } from '@appubot/protocol';
+import { botWorkMood, firstStrongDir, groupTileLayout } from '@appubot/chat-core';
 import type { Lang } from '../shared/types';
 import { digitsOf } from '../shared/code';
 import { useT } from './client';
@@ -78,8 +78,14 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return <dialog ref={ref} className="sheet" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}><div className="sheet-in"><header><h2>{title}</h2><IconButton name="close" label={t('close')} onClick={onClose} /></header>{children}</div></dialog>;
 }
 
-export function Face({ bot, size, waiting, working }: { bot: Bot | undefined; size: number; waiting?: boolean; working?: boolean }) {
-  return <span className="face" style={{ width: size, height: size }}><LabibAvatar style={bot ? avatarForBot(bot) : null} size={size} activity={{ ...(waiting ? { waiting } : {}), ...(working ? { turn: 'thinking' as const } : {}) }} /></span>;
+/** what an answer being written is doing: thinking, using a tool or an app, or writing its words */
+export function doingOf(parts: readonly Part[] | undefined): TurnPhase {
+  const mood = botWorkMood(parts);
+  return mood === 'tool' ? 'working' : mood === 'typing' ? 'writing' : 'thinking';
+}
+/** `working`: it is at work, or what it is doing where that is known (`doingOf`) */
+export function Face({ bot, size, waiting, working }: { bot: Bot | undefined; size: number; waiting?: boolean; working?: boolean | TurnPhase }) {
+  return <span className="face" style={{ width: size, height: size }}><LabibAvatar style={bot ? avatarForBot(bot) : null} size={size} activity={{ ...(waiting ? { waiting } : {}), ...(working ? { turn: working === true ? 'working' as const : working } : {}) }} /></span>;
 }
 export function GroupFace({ group, bots, size }: { group: Group; bots: readonly Bot[]; size: number }) {
   const members = group.botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b).slice(0, 4);

@@ -62,18 +62,12 @@ export const MORE_WORDS_EN: Table = {
   // the work under a reply (features/chat/WorkTrail.tsx, ToolRow.tsx; chat-core turn.ts, toolText.ts)
   'labib.app.work.show': 'Show the work',
   'labib.app.work.hide': 'Hide the work',
-  'labib.app.work.workedFor': 'Worked for {time}',
   'labib.app.work.details': 'Details',
-  'labib.app.work.stoppedAfter': 'Stopped after {time}',
   'labib.app.work.stopped': 'Stopped',
-  'labib.app.work.interruptedAfter': 'Interrupted after {time}',
   'labib.app.work.interrupted': 'Interrupted',
-  'labib.app.work.elapsed': '{time} elapsed',
   'labib.app.work.failed': 'Failed',
   'labib.app.work.failedExit': 'Failed · exit {code}',
   'labib.app.work.cancelled': 'Cancelled',
-  'labib.app.work.cancelledAfter': 'Cancelled · {time} elapsed',
-  'labib.app.work.underSecond': 'under a second',
 
   // how long ago (the Skills panel, Storage)
   'labib.app.ago.now': 'just now',
@@ -316,18 +310,12 @@ export const MORE_WORDS_AR: Table = {
 
   'labib.app.work.show': 'عرض العمل',
   'labib.app.work.hide': 'إخفاء العمل',
-  'labib.app.work.workedFor': 'عمل لمدة {time}',
   'labib.app.work.details': 'التفاصيل',
-  'labib.app.work.stoppedAfter': 'توقّف بعد {time}',
   'labib.app.work.stopped': 'توقّف',
-  'labib.app.work.interruptedAfter': 'انقطع بعد {time}',
   'labib.app.work.interrupted': 'انقطع',
-  'labib.app.work.elapsed': 'مضت {time}',
   'labib.app.work.failed': 'فشل',
   'labib.app.work.failedExit': 'فشل · رمز الخروج {code}',
   'labib.app.work.cancelled': 'أُلغي',
-  'labib.app.work.cancelledAfter': 'أُلغي · مضت {time}',
-  'labib.app.work.underSecond': 'أقل من ثانية',
 
   'labib.app.ago.now': 'الآن',
   'labib.app.ago.m': 'منذ {n} د',

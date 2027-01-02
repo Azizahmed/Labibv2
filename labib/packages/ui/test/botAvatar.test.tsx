@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { avatarForBot, isPortrait, portraitFor, portraitStyle, shapeStyle, styleSvg } from '@labib/avatar';
+import { PORTRAITS, avatarForBot, isPortrait, portraitFor, portraitStyle, shapeStyle, styleSvg } from '@labib/avatar';
 import { BotAvatar, activityOf, faceOf, type BotFace } from '../src/BotAvatar';
 
 const html = (props: Parameters<typeof BotAvatar>[0]) => renderToStaticMarkup(createElement(BotAvatar, props));
@@ -48,24 +48,42 @@ describe('which face a bot wears', () => {
 });
 
 describe('what the face does', () => {
-  it('maps AppuBot\'s moods to the face\'s activity', () => {
-    expect(activityOf('working')).toEqual({ turn: 'thinking' });
+  it('maps the bot\'s moods to the face\'s activity', () => {
+    expect(activityOf('listening')).toEqual({ turn: 'thinking' });
+    expect(activityOf('thinking')).toEqual({ turn: 'thinking' });
+    expect(activityOf('tool')).toEqual({ turn: 'working' });
+    expect(activityOf('working')).toEqual({ turn: 'working' });
+    expect(activityOf('typing')).toEqual({ turn: 'writing' });
     expect(activityOf('needs-you')).toEqual({ waiting: true });
     expect(activityOf('rest')).toEqual({});
+    expect(activityOf('happy')).toEqual({});
   });
 
-  it('thinks while the bot works, waits while it needs you, and is idle at rest', () => {
-    expect(html({ bot: bot(), mood: 'working' })).toContain('data-state="thinking"');
-    expect(html({ bot: bot(), mood: 'needs-you' })).toContain('data-state="notification"');
-    expect(html({ bot: bot(), mood: 'rest' })).toContain('data-state="idle"');
+  it('shows inside the face what the bot is doing: thinking, working, writing, waiting, or nothing', () => {
+    const state = (mood: Parameters<typeof BotAvatar>[0]['mood']) => /data-state="(\w+)"/.exec(html({ bot: bot(), mood }))![1];
+    expect((['listening', 'thinking', 'tool', 'working', 'typing', 'needs-you', 'rest'] as const).map(state))
+      .toEqual(['thinking', 'thinking', 'working', 'working', 'writing', 'notification', 'idle']);
     // the presence badge sets the mood too
-    expect(html({ bot: bot(), presence: 'working' })).toContain('data-state="thinking"');
+    expect(html({ bot: bot(), presence: 'working' })).toContain('data-state="working"');
     expect(html({ bot: bot(), presence: 'needs-you' })).toContain('data-state="notification"');
+  });
+
+  it('draws each state its own mark, on every one of the characters and in both themes\' colours', () => {
+    const marks = { thinking: 'ff-thinking', working: 'ff-cog', typing: 'ff-ink', 'needs-you': 'ff-ping' } as const;
+    for (const character of PORTRAITS) {
+      for (const [mood, mark] of Object.entries(marks)) {
+        const out = html({ bot: bot({ avatarStyle: portraitStyle(character) }), mood: mood as keyof typeof marks });
+        expect([...out.matchAll(/class="(ff-(?:thinking|cog|ink|ping))"/g)].map((m) => m[1]), `${character} ${mood}`).toEqual([mark]);
+        // its own white or blue ground, so it reads on any background and on either theme
+        expect(out).toMatch(/fill="#(?:ffffff|2f8cff)"/);
+      }
+    }
   });
 
   it('moves all the time only while it works or waits, and `still` stops it', () => {
     expect(html({ bot: bot(), mood: 'working' })).toContain('data-animate="always"');
     expect(html({ bot: bot(), mood: 'needs-you' })).toContain('data-animate="always"');
+    expect(html({ bot: bot(), mood: 'typing' })).toContain('data-animate="always"');
     expect(html({ bot: bot() })).not.toContain('data-animate');
     expect(html({ bot: bot(), mood: 'working', still: true })).not.toContain('data-animate');
   });
@@ -89,5 +107,17 @@ describe('what the face does', () => {
     const two = renderToStaticMarkup(createElement('div', null, createElement(BotAvatar, { bot: bot() }), createElement(BotAvatar, { bot: bot() })));
     const ids = [...two.matchAll(/<filter id="([^"]+)"/g)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('a leader at work', () => {
+  const star = (props: Partial<Parameters<typeof BotAvatar>[0]>) => /class="lb-bot-star" style="([^"]*)"/.exec(html({ bot: bot({ chief: true }), size: 26, ...props }))?.[1] ?? '';
+  it('keeps its star out of the corner where the face shows what it does', () => {
+    expect(star({})).toContain('right:-2px');
+    for (const mood of ['listening', 'thinking', 'tool', 'working', 'typing', 'needs-you'] as const) {
+      expect(star({ mood }), mood).toContain('left:-2px');
+      expect(star({ mood }), mood).not.toContain('right:');
+    }
+    expect(star({ mood: 'happy' })).toContain('right:-2px');
   });
 });

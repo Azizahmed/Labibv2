@@ -118,17 +118,17 @@ export const LAST_WORDS_EN: Table = {
   'labib.app.file.play': 'Play {name}',
   'labib.app.file.kind': 'File',
 
-  // a goal over the composer (features/chat/GoalBar.tsx; chat-core goals.ts `goalStatusLine`)
+  // a goal over the composer (features/chat/GoalBar.tsx)
   'labib.app.goal.pause': 'Pause',
   'labib.app.goal.stop': 'Stop',
   'labib.app.goal.drop': 'Drop it',
   'labib.app.goal.resume': 'Resume',
   'labib.app.goal.dismiss': 'Dismiss',
   'labib.app.goal.changeFailed': 'Couldn’t change the goal',
-  'labib.app.goal.turnOf': 'Turn {n} of {max} · {time}',
-  'labib.app.goal.messagesOf': '{n} of {max} messages · {time}',
+  'labib.app.goal.turnOf': 'Turn {n} of {max}',
+  'labib.app.goal.messagesOf': '{n} of {max} messages',
   'labib.app.goal.pausedAfter': 'Paused after {turns}',
-  'labib.app.goal.doneIn': 'Done in {turns} · {time}',
+  'labib.app.goal.doneIn': 'Done in {turns}',
   'labib.app.goal.stopped': 'Stopped',
 
   // an agent's update notice (features/providers/agentUpdates.ts; chat-core agentUpdates.ts `agentUpdateNotice`)
@@ -648,10 +648,10 @@ export const LAST_WORDS_AR: Table = {
   'labib.app.goal.resume': 'استئناف',
   'labib.app.goal.dismiss': 'إخفاء',
   'labib.app.goal.changeFailed': 'تعذّر تغيير الهدف',
-  'labib.app.goal.turnOf': 'الدورة {n} من {max} · {time}',
-  'labib.app.goal.messagesOf': 'الرسائل {n} من {max} · {time}',
+  'labib.app.goal.turnOf': 'الدورة {n} من {max}',
+  'labib.app.goal.messagesOf': 'الرسائل {n} من {max}',
   'labib.app.goal.pausedAfter': 'متوقف مؤقتا بعد {turns}',
-  'labib.app.goal.doneIn': 'أُنجز في {turns} · {time}',
+  'labib.app.goal.doneIn': 'أُنجز في {turns}',
   'labib.app.goal.stopped': 'متوقف',
 
   'labib.app.agentUpdate.offer': 'يتوفر تحديث لـ {name}',

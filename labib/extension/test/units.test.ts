@@ -10,6 +10,7 @@ import { FIRST_WAIT_MS, LONGEST_WAIT_MS, XQueue, waitAfter, xPrompt } from '../s
 import type { XItem } from '../src/background/storage';
 import { boxOf, replyIn } from '../src/content/xPage';
 import { base64, toPcm16 } from '../src/panel/dictate';
+import { doingOf } from '../src/panel/ui';
 import { KEYS, say } from '../src/shared/strings';
 import { isWebPage } from '../src/shared/hosts';
 import { tick } from './fakeChrome';
@@ -184,5 +185,15 @@ describe('keys', () => {
     expect(act({ role: 'button', name: 'Pay now' }, 'ArrowDown')).toBeNull(); expect(act({ role: 'textbox', name: 'Search' }, 'Enter')).toBeNull();
     expect(act({ tag: 'input', role: 'textbox', name: 'Quantity', submits: true, sends: 'Buy now' }, 'Enter')).toBe('payment');
     expect(act({ tag: 'input', role: 'textbox', name: 'Code', secret: 'code' }, '4')).toBe('code'); expect(act({ role: 'textbox', name: 'Pay now' }, 'Space')).toBeNull();
+  });
+});
+
+describe('what the face shows while an answer is written', () => {
+  it('thinks, works with a tool, then writes', () => {
+    const tool = { type: 'tool_call', toolCallId: 't', title: 'Search', status: 'in_progress', startedAt: 1 } as never;
+    expect(doingOf(undefined)).toBe('thinking');
+    expect(doingOf([{ type: 'thought', text: 'hm' } as never])).toBe('thinking');
+    expect(doingOf([tool])).toBe('working');
+    expect(doingOf([tool, { type: 'text', text: 'Here' }])).toBe('writing');
   });
 });

@@ -3,14 +3,15 @@
  * stored. Ported from crates/labib-avatar/src/live.rs.
  *
  * The kit's order (`agent-face.tsx` `faceState`, `service.py` `avatar_state`): what the agent is doing now
- * (writing, then thinking), then something unread, then asleep, a run waiting on somebody, a failed run, idle. One
- * change for Labib: a request waiting for the person comes first, because in Labib it holds up a turn that is
- * still running, and the person is the one who must act.
+ * (writing, then thinking), then something unread, then asleep, a run waiting on somebody, a failed run, idle. Two
+ * changes for Labib: a request waiting for the person comes first, because in Labib it holds up a turn that is
+ * still running, and the person is the one who must act; and a tool or an app in use shows as `working`, not as
+ * thinking.
  */
 import type { AvatarState } from './catalog';
 
-/** What a turn is doing: running with no reply text coming in (reasoning, or a tool running), or text streaming in. */
-export type TurnPhase = 'thinking' | 'writing';
+/** What a turn is doing: reasoning (or nothing to show yet), using a tool or an app, or its reply text streaming in. */
+export type TurnPhase = 'thinking' | 'working' | 'writing';
 
 /** What Labib knows about an agent, for its face. Every field is optional: absent means no. */
 export interface Activity {
@@ -41,8 +42,7 @@ export const LIVE_IDLE: Live = { state: 'idle', animate: false };
 /** The face for `activity`. */
 export function live(activity: Activity): Live {
   if (activity.waiting) return { state: 'notification', animate: true };
-  if (activity.turn === 'writing') return { state: 'writing', animate: true };
-  if (activity.turn === 'thinking') return { state: 'thinking', animate: true };
+  if (activity.turn) return { state: activity.turn, animate: true };
   if (activity.unread) return { state: 'notification', animate: false };
   if (activity.asleep) return { state: 'asleep', animate: false };
   if (activity.failed) return { state: 'failed', animate: false };

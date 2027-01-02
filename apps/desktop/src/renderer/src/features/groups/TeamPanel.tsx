@@ -24,7 +24,7 @@ import { useNow } from '../../lib/hooks';
 import { t } from '../../lib/i18n';
 import { updateBot } from '../../lib/actions';
 import { getState, ui, useStore } from '../../lib/store';
-import { deleteGroup, newGroupChat, openGroupChat, updateGroup } from './groups';
+import { deleteGroup, newGroupChat, openGroupChat, updateGroup, useMemberMood } from './groups';
 
 export type TeamTab = 'threads' | 'members' | 'computer';
 const NAME_MAX = 80; // groups.update's own limit
@@ -115,6 +115,12 @@ function TeamThreads({ group }: { group: Group }) {
   );
 }
 
+/** LABIB: a member's face in the list: at work, what it is doing in the room; needing you, that. */
+function MemberFace({ group, bot, chief }: { group: Group; bot: Bot; chief: boolean }) {
+  const mood = useMemberMood(group.id, bot.id) ?? (group.working.includes(bot.id) ? 'working' : 'rest');
+  return <BotAvatar bot={bot} size={32} chief={chief} still={mood === 'rest'} mood={mood} />;
+}
+
 export function TeamMembers({ group, members }: { group: Group; members: Bot[] }) {
   // LABIB: the team's leader wears the gold star in it, and Labib, who leads every team, always does; a switch beside
   // each member makes it the leader or takes that off (feedback 2026-12-20 #6)
@@ -133,7 +139,7 @@ export function TeamMembers({ group, members }: { group: Group; members: Bot[] }
                 aria-label={t('labib.ft.team.openMember', { name: iso(b.name) })}
                 className={cn('squircle flex min-w-0 flex-1 items-center gap-3 rounded-row px-2.5 py-2 text-start outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--ab-ring)]', ROW_HOVER)}
               >
-                <BotAvatar bot={b} size={32} chief={b.id === labibId || b.id === lead?.id} still={!group.working.includes(b.id)} mood={group.working.includes(b.id) ? 'working' : 'rest'} />
+                <MemberFace group={group} bot={b} chief={b.id === labibId || b.id === lead?.id} />
                 <span className="flex min-w-0 flex-1 flex-col gap-px">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span dir="auto" className="min-w-0 truncate text-copy font-medium text-fg">{b.name}</span>

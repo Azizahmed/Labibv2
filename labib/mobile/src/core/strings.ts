@@ -628,7 +628,7 @@ export const ar: Record<string, string> = {
   'bots.status.needsYou': 'يحتاج إليك',
   'bots.status.unread': 'رد جديد',
 
-  'state.thinking': 'يفكر',
+  'state.thinking': 'يفكّر',
   'state.working': 'يعمل',
   'state.writing': 'يكتب',
   'state.waiting': 'ينتظرك',

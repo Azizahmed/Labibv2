@@ -1,6 +1,6 @@
 /**
- * A status line for work in progress: an icon, a label that shimmers while it is going, what it is doing right now
- * beside it, and how long it has been. When the label or the detail changes the old words lift away into a blur
+ * A status line for work in progress: an icon, a label that shimmers while it is going, and what it is doing right now
+ * beside it. When the label or the detail changes the old words lift away into a blur
  * and the new ones rise in, and the row's width follows on a spring instead of jumping.
  *
  * From Rare UI (rareui.com), `components/ui/ai-status.tsx`.
@@ -8,19 +8,19 @@
  *
  * Changed for AppuBot: a ResizeObserver measures the row (upstream uses react-use-measure); an `icon` of the
  * caller's own is drawn as it is, at `iconSize`, and stays put across states (the chat passes the bot's avatar,
- * which has moods of its own; only the built-in state icons swap); `time` takes a ready-made node (the chat's live
- * timer) in place of the counter; the app's colours and type. Since 2026-11-27: a new label
+ * which has moods of its own; only the built-in state icons swap); the app's colours and type. LABIB: its timer and
+ * counter are gone (the owner, 2027-01-02: no seconds in the chat). Since 2026-11-27: a new label
  * swaps in 50ms with a plain fade and the row takes its width at once, and the shimmer is a bright band that crosses
  * the label in about 550ms every 1.1s, linear, from a dim grey to the text's own colour.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition, type Variants } from 'motion/react';
 import { cn } from '../ui/cn';
 
 export type AiStatusState = 'thinking' | 'researching' | 'analyzing' | 'writing' | 'done' | 'error';
 
 export type AiStatusStateConfig = {
-  label?: string | ((elapsed: string | undefined) => string);
+  label?: string;
   icon?: ReactNode;
   active?: boolean;
 };
@@ -30,8 +30,8 @@ const DEFAULT_STATES: Record<AiStatusState, AiStatusStateConfig> = {
   researching: { label: 'Researching', active: true },
   analyzing: { label: 'Analyzing', active: true },
   writing: { label: 'Writing', active: true },
-  done: { label: (elapsed) => (elapsed ? `Worked for ${elapsed}` : 'Done'), active: false },
-  error: { label: (elapsed) => (elapsed ? `Failed after ${elapsed}` : 'Failed'), active: false },
+  done: { label: 'Done', active: false },
+  error: { label: 'Failed', active: false },
 };
 
 const PEN_PATH = 'M3.78181 16.3092L3 21L7.69086 20.2182C8.50544 20.0825 9.25725 19.6956 9.84119 19.1116L20.4198 8.53288C21.1934 7.75922 21.1934 6.5049 20.4197 5.73126L18.2687 3.58024C17.495 2.80658 16.2406 2.80659 15.4669 3.58027L4.88841 14.159C4.30447 14.7429 3.91757 15.4947 3.78181 16.3092Z';
@@ -78,8 +78,6 @@ const LOOP = { repeat: Infinity, ease: 'easeInOut' } as const;
 
 const isBuiltIn = (state: string): state is AiStatusState => Object.hasOwn(DEFAULT_STATES, state);
 const titleCase = (state: string) => state.charAt(0).toUpperCase() + state.slice(1);
-const formatElapsed = (seconds: number) =>
-  seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
 
 /** an element's own width, kept current */
 function useWidth<T extends HTMLElement>() {
@@ -107,43 +105,18 @@ export type AiStatusProps = Omit<ComponentProps<'div'>, 'children'> & {
   iconSize?: number;
   detail?: string;
   favicon?: string | ReactNode;
-  timer?: boolean;
-  elapsed?: number;
-  /** a ready-made time (the chat's live timer), shown while active in place of the counter */
-  time?: ReactNode;
   shimmer?: boolean;
 };
 
 export function AiStatus({
-  state = 'thinking', states, label, icon, iconSize = 20, detail, favicon, timer = true, elapsed, time: ownTime, shimmer, className, ...props
+  state = 'thinking', states, label, icon, iconSize = 20, detail, favicon, shimmer, className, ...props
 }: AiStatusProps) {
   const reduced = !!useReducedMotion();
   const config: AiStatusStateConfig = { ...(isBuiltIn(state) ? DEFAULT_STATES[state] : undefined), ...states?.[state] };
   const active = config.active ?? true;
-  const [counted, setCounted] = useState(0);
-  const [wasActive, setWasActive] = useState(active);
-  // a status that mounts already finished, like a message from history, has no run to report a time for
-  const [hasRun, setHasRun] = useState(active);
-  const counting = timer && elapsed === undefined && ownTime === undefined;
-
-  // a new run starts from zero; switching between working states keeps counting
-  if (active !== wasActive) {
-    setWasActive(active);
-    if (active) { setCounted(0); setHasRun(true); }
-  }
-
-  useEffect(() => {
-    if (!active || !counting) return;
-    const start = Date.now();
-    const id = window.setInterval(() => setCounted(Math.floor((Date.now() - start) / 1000)), 1000);
-    return () => window.clearInterval(id);
-  }, [active, counting]);
-
   const [measureRef, width] = useWidth<HTMLDivElement>();
   const swap = reduced ? INSTANT : SWAP;
-  const seconds = elapsed ?? (hasRun ? counted : undefined);
-  const time = timer && ownTime === undefined && seconds !== undefined ? formatElapsed(Math.max(0, Math.floor(seconds))) : undefined;
-  const text = label ?? (typeof config.label === 'function' ? config.label(time) : (config.label ?? titleCase(state)));
+  const text = label ?? config.label ?? titleCase(state);
   const shimmering = shimmer ?? active;
 
   return (
@@ -172,7 +145,7 @@ export function AiStatus({
         )}
       </span>
 
-      {/* the row springs between widths, so the detail and timer glide instead of jumping */}
+      {/* the row springs between widths, so the detail glides instead of jumping */}
       <motion.div className="relative min-w-0 overflow-x-clip" initial={false} animate={{ width: width || 'auto' }} transition={INSTANT}>
         <div ref={measureRef} className="flex w-max items-center gap-1.5 whitespace-nowrap">
           <span className="relative grid">
@@ -212,9 +185,6 @@ export function AiStatus({
               </motion.span>
             )}
           </AnimatePresence>
-          {active && (ownTime ?? time) ? (
-            <span data-slot="ai-status-timer" aria-hidden className="font-medium text-muted/80 tabular-nums">{ownTime ?? time}</span>
-          ) : null}
         </div>
       </motion.div>
     </div>

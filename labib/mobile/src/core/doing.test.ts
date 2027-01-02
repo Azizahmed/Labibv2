@@ -86,7 +86,7 @@ describe('a team’s room', () => {
 
 describe('the face and the word beside it', () => {
   const states: [Doing, string, string, string][] = [
-    ['thinking', 'thinking', 'Thinking', 'يفكر'],
+    ['thinking', 'thinking', 'Thinking', 'يفكّر'],
     ['working', 'working', 'Working', 'يعمل'],
     ['writing', 'writing', 'Writing', 'يكتب'],
     ['waiting', 'notification', 'Waiting for you', 'ينتظرك'],

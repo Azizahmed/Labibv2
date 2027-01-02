@@ -4,8 +4,8 @@
  * offered: a style saved with it is worn as one of the twenty (style.ts `wornStyle`). It stays drawable for the Rust fixtures.
  *
  * What a face can be: six characters, twelve shapes (the kit's eleven and Labib's owl, which is drawn but no longer offered), sixteen expressions (and
- * `own`), thirteen colours (the kit's twelve and Labib's sage) and an eye size; eight states to show what the agent is doing, and five body transitions
- * for the studio.
+ * `own`), thirteen colours (the kit's twelve and Labib's sage) and an eye size; nine states to show what the agent is doing (the kit's eight and Labib's
+ * `working`), and five body transitions for the studio.
  *
  * A TypeScript port of crates/labib-avatar/src/catalog.rs, which ports the Fluffy Avatars kit's `catalog.ts`
  * (AgenticOS, Apache 2.0; see NOTICE). The lists, their order and their names are the kit's: a style saved by one
@@ -43,8 +43,11 @@ export type Expression = (typeof EXPRESSIONS)[number];
 export type Face = Exclude<Expression, 'own'>;
 export const FACES: readonly Face[] = EXPRESSIONS.slice(1) as Face[];
 
-/** What the agent is doing, drawn over the face. Never stored: see `live`. */
-export const AVATAR_STATES = ['idle', 'wink', 'wideEyes', 'thinking', 'writing', 'notification', 'asleep', 'failed'] as const;
+/**
+ * What the agent is doing, drawn over the face. Never stored: see `live`. LABIB: `working` (a tool or an app in use) is
+ * not one of the kit's: added last, so the kit's keep their places.
+ */
+export const AVATAR_STATES = ['idle', 'wink', 'wideEyes', 'thinking', 'writing', 'notification', 'asleep', 'failed', 'working'] as const;
 export type AvatarState = (typeof AVATAR_STATES)[number];
 
 /** How the studio's portrait moves when its body changes. A preview, like the state: not stored. */

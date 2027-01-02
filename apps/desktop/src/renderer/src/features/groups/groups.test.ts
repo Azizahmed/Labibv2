@@ -1,14 +1,14 @@
 // A room's reads and posts (groups.ts): a post the computer refuses goes back to the composer, a read that fails says
 // so, older messages come a page at a time, and a member's working time survives the room being drawn again.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Group, GroupMessage } from '@appubot/protocol';
+import type { GroupMessage } from '@appubot/protocol';
 
 const rpcMock = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/gateway', async (orig) => ({ ...(await orig<typeof import('../../lib/gateway')>()), rpc: rpcMock }));
 
 import { GatewayError } from '../../lib/gateway';
 import { getState, setState } from '../../lib/store';
-import { loadGroup, loadOlderGroup, memberWorkingSince, sendGroupMessage, trackGroupWork } from './groups';
+import { loadGroup, loadOlderGroup, sendGroupMessage } from './groups';
 
 const msg = (id: string, createdAt: number, extra: Partial<GroupMessage> = {}): GroupMessage =>
   ({ id, groupId: 'g1', from: { kind: 'bot', botId: 'b1', name: 'Ada' }, text: id, mentions: [], hop: 0, createdAt, ...extra }) as GroupMessage;
@@ -68,22 +68,5 @@ describe('reading a room', () => {
     rpcMock.mockResolvedValueOnce({ messages: [], hasMore: false });
     expect(await loadOlderGroup('g1', 'c2')).toBe(false);
     expect(rpcMock).toHaveBeenCalledWith('groups.history', { id: 'g1', chatId: 'c2', before: 50, limit: 100 });
-  });
-});
-
-describe('a member’s working time', () => {
-  const group = (working: string[]) => ({ id: 'g9', working }) as unknown as Group;
-
-  it('counts from when the work started, however often the row is drawn', () => {
-    trackGroupWork([group(['b1'])], 1000);
-    expect(memberWorkingSince('g9', 'b1')).toBe(1000);
-    expect(memberWorkingSince('g9', 'b1')).toBe(1000);
-  });
-
-  it('starts afresh once the member has stopped', () => {
-    trackGroupWork([group(['b2'])], 1000);
-    trackGroupWork([group([])], 2000);
-    trackGroupWork([group(['b2'])], 3000);
-    expect(memberWorkingSince('g9', 'b2')).toBe(3000);
   });
 });
