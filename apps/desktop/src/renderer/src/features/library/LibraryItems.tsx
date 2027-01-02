@@ -16,6 +16,7 @@ import { useStore } from '../../lib/store';
 import { t, useT } from '../../lib/i18n';
 import { galleryProps, openGalleryAt } from '../chat/imageGallery';
 import { downloadRemoteFile, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
+import { watchNear } from '../cloud/nearScreen'; // LABIB
 import { openInApp } from '../files/FileViewer';
 import { byDay, chatAttr, chatOf, dayHeading, goToChat, pictureSrc } from './library';
 import { columnsFor, masonry } from './layout';
@@ -103,22 +104,31 @@ function WhereLine({ where, className }: { where: Where; className: string }) {
   );
 }
 
-/** a picture kept in its message: read from the computer once it's drawn */
-function useKept(item: LibraryItem): string {
+/** a picture kept in its message: read from the computer once it's drawn (LABIB: and near the screen) */
+function useKept(item: LibraryItem, box: RefObject<Element | null>): string {
   const [src, setSrc] = useState('');
   useEffect(() => {
     if (item.file || item.kind !== 'image' || item.link) return;
     let alive = true;
-    void pictureSrc(item).then((s) => { if (alive) setSrc(s); });
-    return () => { alive = false; };
+    let asked = false;
+    const ask = (near: number): void => {
+      if (!near || asked) return;
+      asked = true;
+      void pictureSrc(item).then((s) => { if (alive) setSrc(s); });
+    };
+    const stop = box.current ? watchNear(box.current, ask) : ask(2);
+    return () => { alive = false; stop?.(); };
   }, [item.key]); // eslint-disable-line react-hooks/exhaustive-deps
   return src;
 }
 
-/** where a picture or clip is read from ('' while it is on its way) */
-export function useItemSrc(i: LibraryItem): string {
-  const fileSrc = useFileSrc(i.file ?? { url: '', mimeType: i.picture?.mimeType ?? 'image/png' });
-  const kept = useKept(i);
+/**
+ * where a picture or clip is read from ('' while it is on its way)
+ * LABIB: `box` draws it: a remote computer's comes once that nears the screen, and a file with nothing to draw never
+ */
+export function useItemSrc(i: LibraryItem, box: RefObject<Element | null>, drawn = isPicture(i) || isClip(i)): string {
+  const fileSrc = useFileSrc(i.file && drawn ? i.file : { url: '', mimeType: i.picture?.mimeType ?? 'image/png' }, box);
+  const kept = useKept(i, box);
   return i.file ? fileSrc : kept;
 }
 
@@ -380,12 +390,13 @@ export function Mosaic({ items }: { items: LibraryItem[] }) {
 }
 
 function MosaicVisual({ item, onShape }: { item: LibraryItem; onShape: () => void }) {
-  const src = useItemSrc(item);
+  const box = useRef<HTMLDivElement>(null);
+  const src = useItemSrc(item, box);
   usePictureAspect(item.key, isPicture(item) ? src : '', onShape);
   const name = itemName(item);
   const [open, picked] = useOpen(item, src);
   return (
-    <div className="group/tile relative size-full">
+    <div ref={box} className="group/tile relative size-full">
       <button
         type="button"
         {...open}
@@ -429,13 +440,14 @@ export function Grid({ items }: { items: LibraryItem[] }) {
 }
 
 function GridTile({ item }: { item: LibraryItem }) {
-  const src = useItemSrc(item);
+  const box = useRef<HTMLDivElement>(null);
+  const src = useItemSrc(item, box);
   const where = useWhere(item);
   const name = itemName(item);
   const visual = isPicture(item) || isClip(item);
   const [open, picked] = useOpen(item, src);
   return (
-    <div className="group/tile relative">
+    <div ref={box} className="group/tile relative">
       <button type="button" {...open} title={name} className={cn('flex w-full flex-col gap-1 rounded-[12px] text-start disabled:opacity-50', FOCUS, isPicture(item) && src && 'cursor-zoom-in')}>
         <span className={cn(BOX, 'aspect-[4/3] w-full', picked && PICKED)}>
           {visual ? <Visual item={item} src={src} /> : <span className="absolute inset-0 grid place-items-center"><TypeBadge item={item} size={48} /></span>}
@@ -469,7 +481,8 @@ export function List({ items, now }: { items: LibraryItem[]; now: number }) {
 }
 
 function ListRow({ item }: { item: LibraryItem }) {
-  const src = useItemSrc(item);
+  const box = useRef<HTMLDivElement>(null);
+  const src = useItemSrc(item, box);
   const where = useWhere(item);
   const name = itemName(item);
   let host = '';
@@ -478,7 +491,7 @@ function ListRow({ item }: { item: LibraryItem }) {
   const visual = isPicture(item) || isClip(item);
   const [open, picked] = useOpen(item, src);
   return (
-    <div className={cn('group/tile flex items-center gap-2 rounded-row px-2 py-2', picked ? 'bg-accent-soft' : ROW_HOVER)}>
+    <div ref={box} className={cn('group/tile flex items-center gap-2 rounded-row px-2 py-2', picked ? 'bg-accent-soft' : ROW_HOVER)}>
       <button type="button" {...open} title={name} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-[8px] text-start disabled:opacity-50', FOCUS, isPicture(item) && src && 'cursor-zoom-in')}>
         {visual ? <span className="chat-page relative size-9 shrink-0 overflow-hidden rounded-[8px] bg-agent-bubble"><Thumb item={item} src={src} /><Edge /></span> : <TypeBadge item={item} size={36} />}
         <span className="min-w-0 flex-1">

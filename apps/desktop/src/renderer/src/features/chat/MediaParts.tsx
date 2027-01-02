@@ -19,7 +19,7 @@ import { fileUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { openInApp, viewerKind } from '../files/FileViewer';
 import { ClipPlayer } from '../files/ClipPlayer';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
 import { seedOf } from '../voice/VoiceNote';
 import { useCloudFiles } from '../cloud/cloudClient';
@@ -61,7 +61,8 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
   const part = 'part' in picture ? picture.part : undefined;
   const sending = 'file' in picture ? picture.sending : undefined;
   const partUrl = part?.url || (part?.fileId ? `/files/${part.fileId}` : '');
-  const fetched = useFileSrc(file ? (sending !== undefined ? { url: '', mimeType: file.mimeType } : file) : { id: part?.fileId, url: partUrl, mimeType: part?.mimeType ?? '' });
+  const place = useRef<HTMLDivElement>(null); // LABIB: fetched once it nears the screen
+  const fetched = useFileSrc(file ? (sending !== undefined ? { url: '', mimeType: file.mimeType } : file) : { id: part?.fileId, url: partUrl, mimeType: part?.mimeType ?? '' }, place);
   const src = part?.data ? `data:${part.mimeType};base64,${part.data}` : fetched;
   const remote = useRemoteComputer();
   const progress = progressLabel(useFileProgress(file && sending === undefined ? file : {}));
@@ -86,7 +87,7 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
     : { style: undefined, className: wide ? 'col-span-2 aspect-[2/1]' : 'aspect-square' };
   const action = 'flex size-7 items-center justify-center rounded-[8px] bg-black/55 text-white backdrop-blur-sm hover:bg-black/70';
   return (
-    <div className={cn('group/pic relative overflow-hidden bg-surface-2', box.className)} style={box.style}>
+    <div ref={place} className={cn('group/pic relative overflow-hidden bg-surface-2', box.className)} style={box.style}>
       {src ? (
         // LABIB: in the interface's language
         <button type="button" aria-label={t('labib.app.file.openImage')} {...galleryProps(src, file?.name)} onClick={openGalleryAt} className="block size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
@@ -134,7 +135,8 @@ export function FileTile({ file, sending }: { file: FileAttachment; sending?: st
 function FileCard({ file, sending }: { file: FileAttachment; sending?: string }) {
   // a cloud computer's files come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
-  const url = useFileSrc(sending !== undefined ? { url: '', mimeType: file.mimeType } : file);
+  const place = useRef<HTMLDivElement>(null); // LABIB: fetched once it nears the screen
+  const url = useFileSrc(sending !== undefined ? { url: '', mimeType: file.mimeType } : file, place);
   const remote = useRemoteComputer();
   const progress = progressLabel(useFileProgress(sending !== undefined ? {} : file));
   const busy = sending !== undefined ? sending : progress;
@@ -153,7 +155,7 @@ function FileCard({ file, sending }: { file: FileAttachment; sending?: string })
   // a song, a recording or a clip: one card, the player over its name and Open / Download
   if (media && url && sending === undefined && !busy) {
     return (
-      <div className={cn('flex max-w-full flex-col gap-1 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] p-1.5', media === 'audio' ? 'w-[340px]' : 'w-[420px]')}>
+      <div ref={place} className={cn('flex max-w-full flex-col gap-1 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] p-1.5', media === 'audio' ? 'w-[340px]' : 'w-[420px]')}>
         {media === 'audio' ? (
           <RareVoiceNote
             src={url}
@@ -178,7 +180,7 @@ function FileCard({ file, sending }: { file: FileAttachment; sending?: string })
   }
   const tile = (
     // LABIB: logical sides
-    <div className="flex max-w-[420px] items-center gap-3 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] py-2 pe-2 ps-2.5">
+    <div ref={place} className="flex max-w-[420px] items-center gap-3 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] py-2 pe-2 ps-2.5">
       {/* a rounded square, like every row's thumbnail (two-line rows), not a circle */}
       <span className="squircle flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-2 text-muted">
         <Icon icon={file.mimeType === 'application/pdf' || file.mimeType.startsWith('text/') ? FileText : media === 'audio' ? Music : media === 'video' ? Video : File} size={18} />

@@ -153,7 +153,7 @@ export function ViewerTools({ kind, v, className }: { kind: ViewerKind; v: Viewe
 /** the viewer's body; `box`: its size (a dialog's most, or the page's whole panel) */
 export function ViewerBody({ f, kind, v, box }: { f: FileAttachment; kind: ViewerKind; v: ViewerState; box: string }) {
   const t = useT();
-  const src = useFileSrc(f);
+  const src = useFileSrc(f, 'now'); // LABIB: opened by the person, so it never waits
   const words = kind === 'markdown' || kind === 'table' || kind === 'text' || (kind === 'page' && v.raw);
   const { text, failed } = useText(src, words, v.attempt);
   const pdf = usePdf(kind === 'pdf' ? src : '', v.attempt);

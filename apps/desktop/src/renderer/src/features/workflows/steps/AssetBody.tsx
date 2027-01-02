@@ -41,9 +41,10 @@ function Preview({ file }: { file: FileAttachment }) {
 }
 
 function Row({ item, onPick }: { item: LibraryItem & { file: FileAttachment }; onPick: () => void }) {
-  const src = useFileSrc(item.file);
+  const box = useRef<HTMLButtonElement>(null); // LABIB: fetched once it nears the screen
+  const src = useFileSrc(item.file, box);
   return (
-    <button type="button" className={cn('wf-lib-row text-fg', ROW_HOVER, ROW_PRESS)} onClick={onPick}>
+    <button ref={box} type="button" className={cn('wf-lib-row text-fg', ROW_HOVER, ROW_PRESS)} onClick={onPick}>
       <span className="wf-lib-thumb bg-surface-2 text-muted">{item.kind === 'image' && src ? <img src={src} alt="" draggable={false} /> : <Icon icon={kindIcon(item.file.mimeType)} size={16} />}</span>
       <span className="min-w-0 flex-1 truncate">{item.file.name}</span>
     </button>

@@ -78,8 +78,8 @@ export interface RemoteFileDeps {
   connected(): boolean;
   /** wakes the computer if it sleeps and waits for its client */
   wake(): Promise<void>;
-  /** the file's bytes through the channel */
-  fetchBytes(ref: RemoteRef, onProgress: (received: number, total: number | null) => void): Promise<Uint8Array>;
+  /** the file's bytes through the channel; LABIB: `signal` stops a picture no longer wanted */
+  fetchBytes(ref: RemoteRef, onProgress: (received: number, total: number | null) => void, signal?: AbortSignal): Promise<Uint8Array>;
   /** main's cache; null where main can't keep files (the window keeps the bytes itself) */
   disk: {
     cached(ref: RemoteRef): Promise<string | null>;
@@ -100,28 +100,44 @@ export interface Brought { path?: string; bytes?: Uint8Array }
 
 /** Brings files over once each however many ask (single flight per file), and keeps what main can't. */
 export class RemoteFileLoader {
-  private flights = new Map<string, Promise<Brought>>();
+  private flights = new Map<string, { promise: Promise<Brought>; asked: boolean }>(); // LABIB: `asked`, by the person
   private memory = new Map<string, Uint8Array>();
 
   constructor(private readonly deps: RemoteFileDeps) {}
 
-  /** The file here, fetched when it isn't (waking the computer when `wake`, else failing while it sleeps). */
-  bring(ref: RemoteRef, opts: { wake: boolean }): Promise<Brought> {
+  /**
+   * The file here, fetched when it isn't (waking the computer when `wake`, else failing while it sleeps).
+   * LABIB: `signal` stops a picture's fetch, unless the person has asked for the same file meanwhile.
+   */
+  bring(ref: RemoteRef, opts: { wake: boolean; signal?: AbortSignal }): Promise<Brought> {
     const key = refKey(ref);
     const kept = this.memory.get(key);
     if (kept) return Promise.resolve({ bytes: kept });
     const going = this.flights.get(key);
-    if (going) return going;
-    const flight = this.fetch(ref, key, opts.wake).finally(() => {
+    // LABIB: a picture's fetch can be stopped (previewLine.ts)
+    if (going) {
+      if (!opts.signal) going.asked = true;
+      return going.promise;
+    }
+    const ctl = new AbortController();
+    const end = (): void => {
+      if (this.flights.get(key) !== flight) return;
       this.flights.delete(key);
       this.deps.onProgress(key, null);
-    });
+    };
+    const flight = { promise: this.fetch(ref, key, opts.wake, ctl.signal).finally(end), asked: !opts.signal };
     this.flights.set(key, flight);
-    return flight;
+    opts.signal?.addEventListener('abort', () => {
+      if (flight.asked) return;
+      // forgotten at once, so asking again starts afresh instead of joining a stopped one
+      end();
+      ctl.abort();
+    }, { once: true });
+    return flight.promise;
   }
 
   /** A picture's or clip's bytes to show: main's copy, else fetched now if the computer is up (never woken for it). */
-  async preview(ref: RemoteRef): Promise<Uint8Array | null> {
+  async preview(ref: RemoteRef, signal?: AbortSignal): Promise<Uint8Array | null> {
     const key = refKey(ref);
     const kept = this.memory.get(key);
     if (kept) return kept;
@@ -131,23 +147,37 @@ export class RemoteFileLoader {
       if (have) return have;
     }
     if (!this.flights.has(key) && !this.deps.connected()) return null;
-    const got = await this.bring(ref, { wake: false });
+    const got = await this.bring(ref, { wake: false, ...(signal ? { signal } : {}) });
     if (got.bytes) return got.bytes;
     return disk && got.path ? disk.read(ref) : null;
+  }
+
+  /**
+   * LABIB: what this computer already has of a picture or clip (its thumbnail, else the file), asking nothing of the
+   * remote one: it shows at once, without waiting in the line (previewLine.ts).
+   */
+  async kept(ref: RemoteRef, mimeType: string): Promise<Preview | null> {
+    const disk = this.deps.disk;
+    if (disk && thumbable(mimeType) && this.deps.makeThumb) {
+      const t = await disk.read(thumbRef(ref)).catch(() => null);
+      if (t?.length) return { bytes: t, mimeType: sniffImage(t), thumb: true };
+    }
+    const have = this.memory.has(refKey(ref)) || (disk ? !!(await disk.cached(ref).catch(() => null)) : false);
+    return have ? this.show(ref, mimeType) : null;
   }
 
   /**
    * What a chat shows of a file, fastest first: a picture's thumbnail from disk, else the file (from disk, else fetched
    * if the computer is up: never woken for it), a thumbnail then made from it for next time. Null: not here yet.
    */
-  async show(ref: RemoteRef, mimeType: string): Promise<Preview | null> {
+  async show(ref: RemoteRef, mimeType: string, signal?: AbortSignal): Promise<Preview | null> {
     const disk = this.deps.disk;
     const small = thumbable(mimeType) && !!disk && !!this.deps.makeThumb;
     if (small) {
       const t = await disk!.read(thumbRef(ref)).catch(() => null);
       if (t?.length) return { bytes: t, mimeType: sniffImage(t), thumb: true };
     }
-    const bytes = await this.preview(ref);
+    const bytes = await this.preview(ref, signal);
     if (!bytes) return null;
     if (small) {
       void this.deps.makeThumb!(bytes, mimeType)
@@ -157,7 +187,7 @@ export class RemoteFileLoader {
     return { bytes, mimeType, thumb: false };
   }
 
-  private async fetch(ref: RemoteRef, key: string, wake: boolean): Promise<Brought> {
+  private async fetch(ref: RemoteRef, key: string, wake: boolean, signal: AbortSignal): Promise<Brought> {
     const disk = this.deps.disk;
     const path = disk ? await disk.cached(ref).catch(() => null) : null;
     if (path) return { path };
@@ -169,13 +199,15 @@ export class RemoteFileLoader {
     this.deps.onProgress(key, { phase: 'downloading', received: 0, ...(ref.size ? { total: ref.size } : {}) });
     let last = 0;
     const bytes = await this.deps.fetchBytes(ref, (received, total) => {
+      if (signal.aborted) return; // LABIB: stopped, and a new fetch of the same file may be telling its own progress
       // a few updates a second at most for a big file: each one re-renders the card
       const now = Date.now();
       if (now - last < 150) return;
       last = now;
       const t = total ?? ref.size;
       this.deps.onProgress(key, { phase: 'downloading', received, ...(t ? { total: t } : {}) });
-    });
+    }, signal);
+    if (signal.aborted) throw new Error('No longer wanted'); // LABIB
     if (!disk) {
       this.keep(key, bytes);
       return { bytes };
