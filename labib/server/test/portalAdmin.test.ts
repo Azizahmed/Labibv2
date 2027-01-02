@@ -24,7 +24,8 @@ describe('web customer portal & technical admin API', () => {
       return new Response('down', { status: 502 });
     }) as typeof fetch;
 
-    const b = await build(loadConfig(BASE_ENV), { hostFetch });
+    let ahead = 0;
+    const b = await build(loadConfig(BASE_ENV), { hostFetch, clock: () => Date.now() + ahead });
     const req = (path: string, init: RequestInit = {}) => b.app.request(path, init);
 
     // 1. CORS preflight from CranL preview URL
@@ -71,10 +72,13 @@ describe('web customer portal & technical admin API', () => {
     expect(admin.operator.role).toBe('owner');
     const adminHeaders = { authorization: `Bearer ${admin.token}`, 'x-panel-token': admin.panelToken, 'content-type': 'application/json' };
 
+    // each code works once, so the clock goes on by one before the next
+    const code = () => { ahead += TOTP_STEP_MS; return totpAt(secret, Math.floor((Date.now() + ahead) / TOTP_STEP_MS)); };
+
     // Add host2 directly from website API
     const add = await req('/v1/admin/servers', {
       method: 'POST', headers: adminHeaders,
-      body: JSON.stringify({ name: 'host2', url: 'https://host2.test', token: 'b'.repeat(40), region: 'riyadh-1', provider: 'hostinger', computerDomain: 'host2.c.labib.bot' }),
+      body: JSON.stringify({ name: 'host2', url: 'https://host2.test', token: 'b'.repeat(40), region: 'riyadh-1', provider: 'hostinger', computerDomain: 'host2.c.labib.bot', code: code() }),
     });
     expect(add.status).toBe(200);
     const added = (await add.json()) as { host: { name: string; reachable: boolean } };
@@ -90,7 +94,7 @@ describe('web customer portal & technical admin API', () => {
     // One-command VPS enrollment flow for host3
     const enr = await req('/v1/admin/servers/enrol-token', {
       method: 'POST', headers: adminHeaders,
-      body: JSON.stringify({ name: 'host3', region: 'riyadh-1', provider: 'contabo' }),
+      body: JSON.stringify({ name: 'host3', region: 'riyadh-1', provider: 'contabo', code: code() }),
     });
     expect(enr.status).toBe(200);
     const enrData = (await enr.json()) as { token: string; command: string };
@@ -103,9 +107,9 @@ describe('web customer portal & technical admin API', () => {
     expect(complete.status).toBe(200);
 
     // Drain & remove host3
-    const drain = await req('/v1/admin/servers/host3/state', { method: 'POST', headers: adminHeaders, body: JSON.stringify({ state: 'draining' }) });
+    const drain = await req('/v1/admin/servers/host3/state', { method: 'POST', headers: adminHeaders, body: JSON.stringify({ state: 'draining', confirm: 'host3' }) });
     expect(drain.status).toBe(200);
-    const rem = await req('/v1/admin/servers/host3/state', { method: 'POST', headers: adminHeaders, body: JSON.stringify({ state: 'removed' }) });
+    const rem = await req('/v1/admin/servers/host3/state', { method: 'POST', headers: adminHeaders, body: JSON.stringify({ state: 'removed', confirm: 'host3', reason: 'A test server', code: code() }) });
     expect(rem.status).toBe(200);
 
     // The link an operator passes on to a customer: where they sign in, with a code

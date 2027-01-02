@@ -4,6 +4,7 @@ import type { Ctx } from '../context';
 import type { AccountRow, ComputeHostRow, ComputerRow, PanelAuditRow, PanelSessionRow, PaymentRow, SessionRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { UniqueViolation } from '../db/table';
 import { RateLimiter } from '../http/ratelimit';
+import { isKind, KINDS, mayWrite, type Kind } from '../ops/kinds';
 import { PERSONAL_ORDER, PLANS, netOf } from '../plans';
 import type { OffsiteService } from '../services/offsite';
 import type { AuthService } from '../services/auth';
@@ -22,8 +23,9 @@ import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpStep } from './t
  * its address can't ride along; chats and agent memory aren't in this database at all.
  */
 /**
- * `money`: the payments and reports. `audit`: what every operator did. `refund`, `email` (a customer's address), `staff`,
- * `compensate` (days given for nothing) and `teams` (who runs a team) are the owner's. The records the panel keeps have
+ * `money`: the payments, the reports and every amount. `audit`: what every operator did. `servers` tests, stops, starts
+ * again and moves. `refund`, `email` (a customer's address), `staff`, `hosts`, `compensate` (days given for nothing) and
+ * `teams` (who runs a team) are the owner's. The records the panel keeps have
  * their own rules (src/ops/kinds.ts).
  */
 export type PanelAction = 'view' | 'money' | 'audit' | 'suspend' | 'servers' | /** add a server, or take one away for good */ 'hosts' | 'free' | 'models' | 'delete' | 'refund' | 'email' | 'staff' | 'compensate' | 'teams';
@@ -115,20 +117,24 @@ export const PANEL_IDLE_MS = 30 * MINUTE;
 /** how long a host may take to answer before it is shown as unreachable */
 const HOST_TIMEOUT_MS = 5_000;
 const LIST_LIMIT = 100;
-/** how many accounts a search looks through (the newest): the table has no text search, and the first version doesn't need one */
-const SEARCH_SPAN = 5_000;
 
 export interface Operator { email: string; role: PanelRole; account: AccountRow; webSession: SessionRow }
 
 export interface PlanCell { plan: SubscriptionRow['plan']; interval: SubscriptionRow['interval']; seats: number | null; status: SubscriptionRow['status']; periodEnd: number; cancelling: boolean; trial: boolean; /** what it is charged a month (a yearly plan: a twelfth), at its offer's price while one holds */ monthlyHalalas: number; /** charged an offer's price for now */ offer: boolean; /** given for nothing by the owner, and until when (null: no end date); absent: paid for */ free?: { until: number | null } }
 export interface ComputerCell { id: string; state: ComputerRow['state']; cpu: number; memoryGb: number; diskGb: number; region: string; host: string | null; lastActiveAt: number; createdAt: number }
-export interface CustomerLine { id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean; emailVerified: boolean; plan: PlanCell | null; status: ReturnType<typeof accountStatus> | 'suspended' }
+export interface CustomerLine { id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean; emailVerified: boolean; plan: PlanCell | null; status: ReturnType<typeof accountStatus> | 'suspended'; /** on the panel: one of Labib's own people */ staff: boolean; /** found by this and by nothing of their own */ via?: FoundBy }
+export interface FoundBy { kind: 'order' | 'computer' | 'team'; /** the order's number, the computer's id or the team's name */ text: string }
+/** the lists the customers can be cut into */
+export const CUSTOMER_SHOWS = ['all', 'paying', 'free', 'trial', 'late', 'cancelling', 'none', 'suspended'] as const;
+export type CustomerShow = (typeof CUSTOMER_SHOWS)[number];
+export type AuditLine = PanelAuditRow & { /** what was acted on, in words: an email, a team's or a server's name, a record's number */ targetName: string | null };
 export interface TeamLine { id: string; name: string; createdAt: number; members: number; plan: PlanCell | null; archived: boolean }
-export interface PaymentLine { id: string; at: number; email: string | null; accountId: string; purpose: PaymentRow['purpose']; amount: number; currency: string; status: PaymentRow['status']; refundedHalalas: number; notApplied: boolean; plan: string | null }
+export interface PaymentLine { id: string; at: number; email: string | null; accountId: string; purpose: PaymentRow['purpose']; amount: number; currency: string; status: PaymentRow['status']; refundedHalalas: number; /** it paid for something that wasn't given, and nobody has seen to it yet */ notApplied: boolean; /** an operator did it by hand */ handled: boolean; plan: string | null }
 export interface HostLine { name: string; reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number }
 export interface HostDetailLine extends HostLine { /** the largest computer it gives, as its hostd says (null: it doesn't) */ maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null; diskFreeMb: number | null; /** the copies of its computers off the server (services/offsite.ts), where a store is set up: how many should be there, how many are and aren't too old, and when the oldest was made */ offsite?: { of: number; good: number; oldest: number | null }; url: string; state: ComputeHostRow['state']; region: string; provider: string; computerDomain: string; createdAt?: number; createdBy?: string }
 export interface Overview {
-  customers: number; newCustomers30: number; suspended: number; payingCustomers: number; /** plans the owner gave for nothing: in no money figure */ freePlans: number; trials: number; pastDue: number; teams: number;
+  /** the panel's own people are in none of the customer, plan and income figures: `staffAccounts` says how many they are */
+  customers: number; newCustomers30: number; staffAccounts: number; suspended: number; payingCustomers: number; /** plans the owner gave for nothing: in no money figure */ freePlans: number; trials: number; pastDue: number; teams: number;
   /** what the paying plans bring in a month, VAT included (a yearly plan counts a twelfth), and the same without VAT */
   monthlyHalalas: number; monthlyNetHalalas: number;
   /** approved payments of the last 30 days, less what was refunded */
@@ -153,6 +159,42 @@ const computerCell = (c: ComputerRow | undefined): ComputerCell | null => (c && 
   id: c.id, state: c.suspended ? 'suspended' : c.state, cpu: c.shape.cpu, memoryGb: c.shape.memory, diskGb: c.shape.disk, region: c.region, host: hostOf(c.providerId), lastActiveAt: c.lastActiveAt, createdAt: c.createdAt,
 } : null);
 const paying = (s: SubscriptionRow, now: number): boolean => s.status === 'active' && !s.free && !(s.trialEndsAt && s.trialEndsAt > now);
+
+/** the lists one account is on; a closed one is on `all` alone, as there is nothing left to do for it */
+const showsOf = (a: AccountRow, s: SubscriptionRow | undefined, now: number): CustomerShow[] => {
+  if (a.deletedAt) return ['all'];
+  const plan = s?.status === 'past_due' || s?.status === 'on_hold' ? 'late' : s?.status !== 'active' ? 'none' : s.free ? 'free' : paying(s, now) ? 'paying' : 'trial';
+  // (a free plan with an end date is marked as cancelling too, and it is nobody leaving)
+  const leaving = plan !== 'none' && !s!.free && s!.cancelAtPeriodEnd;
+  return ['all', plan, ...(leaving ? ['cancelling' as const] : []), ...(a.suspended ? ['suspended' as const] : [])];
+};
+/** newest first, the id settling those made in one millisecond */
+const newestFirst = (a: { createdAt: number; id: string }, b: { createdAt: number; id: string }): number => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+/** where a page of customers ended: the time alone would skip or repeat people of the same millisecond */
+const cursorOf = (a: AccountRow): string => `${a.createdAt}.${a.id}`;
+
+/** a server is spoken to over https, as its token goes with every call; outside production one on this computer may use http */
+const serverUrlOk = (url: string, production: boolean): boolean => {
+  let u: URL;
+  try { u = new URL(url); } catch { return false; }
+  return !/\s/.test(url) && (u.protocol === 'https:' || (!production && u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)));
+};
+/** what a server is saved with. The domain goes into a command that is typed into a root shell, so it is a domain and nothing else */
+const serverFields = (input: { name: string; region?: string | undefined; provider?: string | undefined; computerDomain?: string | undefined }): { name: string; region: string; provider: string; computerDomain: string } => {
+  const name = input.name.trim().toLowerCase();
+  if (!/^[a-z0-9-]{1,30}$/.test(name)) throw new PanelRefusal('hostName');
+  const computerDomain = input.computerDomain?.trim().toLowerCase() || `${name}.c.labib.bot`;
+  if (!/^[a-z0-9.-]{1,120}$/.test(computerDomain)) throw new PanelRefusal('badField');
+  return { name, region: input.region?.trim().slice(0, 40) || 'riyadh-1', provider: input.provider?.trim().slice(0, 40) || 'vps', computerDomain };
+};
+/** the operators hear of every server that comes or goes, or stops taking computers */
+const SERVER_NEWS = {
+  add: ['A server was added from the admin panel', 'added the server'],
+  enrol_token: ['The command for a new server was taken from the admin panel', 'took the command that sets up the server'],
+  enrol: ['A server joined with the command from the admin panel', 'set up, with the command, the server'],
+  draining: ['A server was stopped from taking new computers', 'stopped new computers going to the server'],
+  removed: ['A server was removed from the admin panel', 'removed the server'],
+} as const;
 
 /** why this server can't take a new computer of this size now; null: it can */
 export function serverRefusal(h: HostDetailLine, shape: CloudShape): FreeRefusal | null {
@@ -263,14 +305,19 @@ export class PanelService {
 
   /* ------------------------------------------------------------ staff */
 
-  async staff(): Promise<{ email: string; role: PanelRole; fixed: boolean; enrolled: boolean; password: boolean; addedBy: string | null; addedAt: number | null; lastSeenAt: number | null }[]> {
+  async staff(): Promise<{ email: string; role: PanelRole; fixed: boolean; enrolled: boolean; password: boolean; addedBy: string | null; addedAt: number | null; lastSeenAt: number | null; /** the kinds of record their role can change: who a record can be given to */ writes: Kind[] }[]> {
     const members = (await this.ctx.repo.panelMembers.find({ removedAt: null })).filter((m) => !this.ctx.config.panelOperators.some((o) => o.email === m.id));
     const all = [...this.ctx.config.panelOperators.map((o) => ({ ...o, fixed: true, addedBy: null as string | null, addedAt: null as number | null })), ...members.map((m) => ({ email: m.id, role: m.role as PanelRole, fixed: false, addedBy: m.addedBy, addedAt: m.addedAt }))];
     return Promise.all(all.map(async (o) => {
       const account = await this.ctx.repo.accounts.one({ email: o.email });
       const last = (await this.ctx.repo.panelSessions.find({ email: o.email }, { orderBy: ['lastSeenAt', 'desc'], limit: 1 }))[0];
-      return { ...o, enrolled: await this.enrolled(o.email), password: !!account && !!(await this.ctx.repo.passwords.get(account.id)), lastSeenAt: last?.lastSeenAt ?? null };
+      return { ...o, writes: Object.keys(KINDS).filter(isKind).filter((k) => mayWrite(o.role, k)), enrolled: await this.enrolled(o.email), password: !!account && !!(await this.ctx.repo.passwords.get(account.id)), lastSeenAt: last?.lastSeenAt ?? null };
     }));
+  }
+  /** the addresses of the panel's own people, lower case: their accounts aren't customers' */
+  private async staffEmails(): Promise<Set<string>> {
+    const added = this.enabled ? await this.ctx.repo.panelMembers.find({ removedAt: null }) : [];
+    return new Set([...this.ctx.config.panelOperators.map((o) => o.email), ...added.map((m) => m.id)].map((e) => e.toLowerCase()));
   }
   private async endPanelSessions(email: string): Promise<void> {
     for (const s of await this.ctx.repo.panelSessions.find({ email, revokedAt: null })) await this.ctx.repo.panelSessions.update(s.id, { revokedAt: this.ctx.clock() });
@@ -291,6 +338,8 @@ export class PanelService {
     const now = this.ctx.clock(), row = { role: o.role, addedBy: op.email, addedAt: now, removedAt: null };
     const change = had && !had.removedAt;
     if (had) await this.ctx.repo.panelMembers.update(email, row); else await this.ctx.repo.panelMembers.insert({ id: email, ...row });
+    // what their new role can't change is nobody's now, so it shows as such
+    for (const r of await this.ctx.repo.opsRecords.find({ assignee: email, closedAt: null })) if (isKind(r.kind) && !mayWrite(o.role, r.kind)) await this.ctx.repo.opsRecords.update(r.id, { assignee: null });
     await this.audit(op.email, change ? 'staff.role' : 'staff.add', { targetKind: 'operator', targetId: email, detail: { role: o.role, ...(change ? { from: had.role } : {}) }, ip: o.ip });
     this.ctx.log(`panel: ${op.email} ${change ? 'changed the role of' : 'added'} a member of staff (${o.role})`);
     if (change) return { email, role: o.role };
@@ -352,7 +401,10 @@ export class PanelService {
   async overview(): Promise<Overview> {
     const now = this.ctx.clock();
     const r = this.ctx.repo;
-    const subs = await r.subscriptions.find({ status: { in: ['active', 'past_due'] } });
+    const emails = [...await this.staffEmails()];
+    const staff = emails.length ? await r.accounts.find({ email: { in: emails }, deletedAt: null }) : [];
+    const own = new Set(staff.map((a) => a.id));
+    const subs = (await r.subscriptions.find({ status: { in: ['active', 'past_due'] } })).filter((s) => !(s.ownerKind === 'account' && own.has(s.ownerId)));
     const pay = subs.filter((s) => paying(s, now));
     // at what each plan is really charged: an offer's price while it holds, never the list price in its place
     const offers = await this.offersFor(pay);
@@ -360,7 +412,8 @@ export class PanelService {
     const recent = await r.payments.find({ status: 'approved', createdAt: { gte: now - 30 * DAY } });
     const computers = await r.computers.find({ deletedAt: null });
     return {
-      customers: await r.accounts.count({ deletedAt: null }), newCustomers30: await r.accounts.count({ deletedAt: null, createdAt: { gte: now - 30 * DAY } }),
+      customers: await r.accounts.count({ deletedAt: null }) - staff.length, newCustomers30: await r.accounts.count({ deletedAt: null, createdAt: { gte: now - 30 * DAY } }) - staff.filter((a) => a.createdAt >= now - 30 * DAY).length,
+      staffAccounts: staff.length,
       suspended: await r.accounts.count({ deletedAt: null, suspended: true }),
       payingCustomers: pay.length, freePlans: subs.filter((s) => s.status === 'active' && !!s.free).length, trials: subs.filter((s) => s.status === 'active' && !s.free && !paying(s, now)).length, pastDue: subs.filter((s) => s.status === 'past_due').length,
       teams: await r.teams.count({ deletedAt: null }),
@@ -381,27 +434,60 @@ export class PanelService {
     return new Map(subs.map((s) => [s.ownerId, s]));
   }
 
-  /** the newest customers, or the ones whose email, name or id holds `q` */
-  async customers(q = ''): Promise<{ rows: CustomerLine[]; more: boolean }> {
+  /**
+   * The customers, newest first, a page at a time: all of them, or one list (`show`), of those `q` means. It means the ones
+   * whose email, name or id holds it, whose order or computer it names, and the people of a team it names. `counts`: how
+   * many of those each list has. One pass over the accounts: the table has no text search, and doesn't need one yet.
+   */
+  async customers(q = '', o: { show?: CustomerShow; before?: string | undefined } = {}): Promise<{ rows: CustomerLine[]; more: boolean; next: string | null; counts: Record<CustomerShow, number> }> {
     const now = this.ctx.clock();
-    const needle = q.trim().toLowerCase().slice(0, 120);
-    let all = await this.ctx.repo.accounts.find({}, { orderBy: ['createdAt', 'desc'], limit: needle ? SEARCH_SPAN : LIST_LIMIT + 1 });
-    if (needle) all = all.filter((a) => a.email.toLowerCase().includes(needle) || (a.name ?? '').toLowerCase().includes(needle) || a.id === q.trim());
-    const page = all.slice(0, LIST_LIMIT);
-    const subs = await this.subsOf('account', page.map((a) => a.id));
-    const offers = await this.offersFor([...subs.values()]);
+    const text = q.trim().slice(0, 120);
+    const needle = text.toLowerCase();
+    const theirOwn = (a: AccountRow): boolean => !text || a.id === text || a.email.toLowerCase().includes(needle) || (a.name ?? '').toLowerCase().includes(needle);
+    const [accounts, subRows, staff, via] = await Promise.all([this.ctx.repo.accounts.find({}), this.ctx.repo.subscriptions.find({ ownerKind: 'account' }), this.staffEmails(), this.foundBy(text)]);
+    const subs = new Map(subRows.map((s) => [s.ownerId, s]));
+    const counts = Object.fromEntries(CUSTOMER_SHOWS.map((k) => [k, 0])) as Record<CustomerShow, number>;
+    const show = o.show ?? 'all';
+    const listed = accounts.filter((a) => {
+      if (!theirOwn(a) && !via.has(a.id)) return false;
+      const on = showsOf(a, subs.get(a.id), now);
+      for (const k of on) counts[k] += 1;
+      return on.includes(show);
+    }).sort(newestFirst);
+    const end = /^(\d+)\.(.+)$/.exec(o.before ?? '');
+    const rest = end ? listed.filter((a) => newestFirst({ createdAt: Number(end[1]), id: end[2]! }, a) < 0) : listed;
+    const page = rest.slice(0, LIST_LIMIT);
+    const offers = await this.offersFor(page.map((a) => subs.get(a.id)));
+    const more = rest.length > LIST_LIMIT;
     return {
-      more: all.length > LIST_LIMIT,
-      rows: page.map((a) => {
-        const s = subs.get(a.id);
-        return { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, emailVerified: a.emailVerified, plan: planCell(s, now, offers), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) };
-      }),
+      more, next: more ? cursorOf(page[page.length - 1]!) : null, counts,
+      rows: page.map((a) => ({ ...this.line(a, subs.get(a.id), now, offers, staff), ...(theirOwn(a) ? {} : { via: via.get(a.id)! }) })),
     };
+  }
+
+  private line(a: AccountRow, s: SubscriptionRow | undefined, now: number, offers: Offers, staff: Set<string>): CustomerLine {
+    return { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, emailVerified: a.emailVerified, plan: planCell(s, now, offers), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a), staff: staff.has(a.email.toLowerCase()) };
+  }
+
+  /** the accounts a search means without naming them: whose order it is, whose computer, who is on a team */
+  private async foundBy(q: string): Promise<Map<string, FoundBy>> {
+    const out = new Map<string, FoundBy>();
+    if (!q) return out;
+    const r = this.ctx.repo;
+    const membersOf = async (ids: string[]) => (ids.length ? r.teamMembers.find({ teamId: { in: ids } }) : []);
+    const order = await r.payments.get(q);
+    if (order) out.set(order.accountId, { kind: 'order', text: order.id });
+    const c = await r.computers.get(q);
+    if (c) for (const id of c.ownerKind === 'account' ? [c.ownerId] : (await membersOf([c.ownerId])).map((m) => m.accountId)) out.set(id, { kind: 'computer', text: c.id });
+    const needle = q.toLowerCase();
+    const names = new Map((await r.teams.find({ deletedAt: null })).filter((t) => t.id === q || t.name.toLowerCase().includes(needle)).map((t) => [t.id, t.name]));
+    for (const m of await membersOf([...names.keys()])) if (!out.has(m.accountId)) out.set(m.accountId, { kind: 'team', text: names.get(m.teamId)! });
+    return out;
   }
 
   async customer(id: string): Promise<{
     line: CustomerLine; phone: string | null; locale: string | null; timeZone: string | null; emailVerified: boolean; devices: number;
-    computer: ComputerCell | null; teams: { id: string; name: string; role: 'admin' | 'member' }[]; payments: PaymentLine[]; history: PanelAuditRow[]; isOperator: boolean;
+    computer: ComputerCell | null; teams: { id: string; name: string; role: 'admin' | 'member' }[]; payments: PaymentLine[]; history: AuditLine[]; isOperator: boolean; staff: boolean;
   } | null> {
     const r = this.ctx.repo;
     const a = await r.accounts.get(id);
@@ -413,14 +499,15 @@ export class PanelService {
       const t = await r.teams.get(m.teamId);
       if (t && !t.deletedAt) teams.push({ id: t.id, name: t.name, role: m.role });
     }
+    const line = this.line(a, s, now, await this.offersFor([s]), await this.staffEmails());
     return {
-      line: { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, emailVerified: a.emailVerified, plan: planCell(s, now, await this.offersFor([s])), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) },
+      line, staff: line.staff,
       phone: a.phone, locale: a.locale, timeZone: a.timeZone, emailVerified: a.emailVerified,
       devices: await r.sessions.count({ accountId: a.id, revokedAt: null, expiresAt: { gt: now } }),
       computer: computerCell(await r.computers.one({ ownerKind: 'account', ownerId: a.id })),
       teams,
       payments: await this.paymentLines(await r.payments.find({ accountId: a.id }, { orderBy: ['createdAt', 'desc'], limit: 50 })),
-      history: await r.panelAudit.find({ targetId: a.id }, { orderBy: ['at', 'desc'], limit: 50 }),
+      history: await this.named(await r.panelAudit.find({ targetId: a.id }, { orderBy: ['at', 'desc'], limit: 50 })),
       isOperator: await this.isOperator(a),
     };
   }
@@ -457,7 +544,7 @@ export class PanelService {
     const emails = new Map((ids.length ? await this.ctx.repo.accounts.find({ id: { in: ids } }) : []).map((a) => [a.id, a.email]));
     return rows.map((p) => ({
       id: p.id, at: p.createdAt, email: emails.get(p.accountId) ?? null, accountId: p.accountId, purpose: p.purpose, amount: p.amount, currency: p.currency, status: p.status,
-      refundedHalalas: p.meta.refund?.amountHalalas ?? 0, notApplied: !!p.meta.notApplied, plan: p.meta.change?.plan ?? p.meta.plan ?? null,
+      refundedHalalas: p.meta.refund?.amountHalalas ?? 0, notApplied: !!p.meta.notApplied && !p.meta.notApplied.handled && !p.meta.refund, handled: !!p.meta.notApplied?.handled, plan: p.meta.change?.plan ?? p.meta.plan ?? null,
     }));
   }
   /** what the backend recorded, newest first; `before` (a time) pages back */
@@ -547,40 +634,60 @@ export class PanelService {
     }));
   }
 
-  /** Add (or re-activate) a VPS host running labib-hostd directly from the technical admin console. */
+  /**
+   * The server of this name as it stands: its row, or one COMPUTE_HOSTS names that has no row yet (`stored` false). A
+   * removed one is none: only adding it again, which is the owner's, brings it back.
+   */
+  private async server(name: string): Promise<{ row: ComputeHostRow; stored: boolean } | null> {
+    const row = await this.ctx.repo.computeHosts.get(name);
+    if (row) return row.state === 'removed' ? null : { row, stored: true };
+    const h = this.ctx.config.computeHosts.find((x) => x.name === name);
+    return h ? {
+      stored: false,
+      row: { id: h.name, url: h.url, token: sealSecret(this.ctx.config.serverSecret, h.token), state: 'active', region: 'riyadh-1', provider: 'vps', computerDomain: h.name === 'host1' ? 'c.labib.bot' : `${h.name}.c.labib.bot`, createdAt: this.ctx.clock(), createdBy: 'env' },
+    } : null;
+  }
+
+  /** write a server that joins, over the row of a removed one of its name */
+  private async saveServer(row: ComputeHostRow): Promise<void> {
+    const { id, ...rest } = row;
+    if (await this.ctx.repo.computeHosts.get(id)) await this.ctx.repo.computeHosts.update(id, rest);
+    else await this.ctx.repo.computeHosts.insert(row);
+  }
+
+  /** an alert carries no address (alerts.ts), so who is the part before the @; the panel's log has it whole */
+  private tellServer(what: keyof typeof SERVER_NEWS, name: string, by: string): void {
+    const [title, did] = SERVER_NEWS[what];
+    void this.ctx.alerts.event(`server.${what}:${name}`, title, { key: String(this.ctx.clock()), text: `${by.split('@')[0]} ${did} ${name}` });
+  }
+
+  /**
+   * Add a server that runs labib-hostd. It takes new computers only if it answers now: one saved without an answer
+   * (`skipProbe`) waits until somebody activates it. The authenticator's code is taken last.
+   */
   async addServer(op: Operator, input: {
-    name: string; url: string; token: string; region?: string; provider?: string; computerDomain?: string; skipProbe?: boolean; ip?: string;
+    name: string; url: string; token: string; region?: string | undefined; provider?: string | undefined; computerDomain?: string | undefined; skipProbe?: boolean | undefined; code: string; ip: string;
   }): Promise<{ host: HostDetailLine; probeError?: string }> {
-    if (!can(op.role, 'servers')) throw new PanelRefusal('readOnly', 403);
-    const name = input.name.trim().toLowerCase();
-    if (!/^[a-z0-9-]{1,30}$/.test(name)) throw new Error('Host name must be 1–30 lowercase letters, digits, or hyphens (e.g. host2).');
+    if (!can(op.role, 'hosts')) throw new PanelRefusal('hostOwner', 403);
+    const { name, region, provider, computerDomain } = serverFields(input);
     const url = input.url.trim().replace(/\/+$/, '');
-    if (!/^https?:\/\/[^\s/]+/.test(url)) throw new Error('Host URL must start with https:// (e.g. https://host2.labib.bot).');
+    if (!serverUrlOk(url, this.ctx.config.production)) throw new PanelRefusal('hostHttps');
     const token = input.token.trim();
-    if (token.length < 32) throw new Error('HOSTD_TOKEN must be at least 32 characters.');
-    const region = (input.region ?? 'riyadh-1').trim().slice(0, 40) || 'riyadh-1';
-    const provider = (input.provider ?? 'vps').trim().slice(0, 40) || 'vps';
-    const computerDomain = (input.computerDomain ?? `${name}.c.labib.bot`).trim().toLowerCase().slice(0, 120) || `${name}.c.labib.bot`;
-
-    const existing = await this.ctx.repo.computeHosts.get(name);
-    if (existing && existing.state !== 'removed') throw new Error(`Server "${name}" already exists.`);
-
+    if (token.length < 32) throw new PanelRefusal('hostToken');
+    if (await this.server(name)) throw new PanelRefusal('hostTwice', 409);
     const probe = await this.probeHost(url, token);
-    if (!probe.reachable && !input.skipProbe) {
-      throw new Error(`Could not reach ${url}/v1/info (${probe.error ?? 'unreachable'}). Check HTTPS, firewall, and HOSTD_TOKEN, or enable "Save without live probe".`);
-    }
+    if (!probe.reachable && !input.skipProbe) throw new PanelRefusal('hostSilent', 409);
+    await this.takeCode(op, input.code, input.ip);
+
     const now = this.ctx.clock();
-    const sealed = sealSecret(this.ctx.config.serverSecret, token);
-    if (existing) {
-      await this.ctx.repo.computeHosts.update(name, { url, token: sealed, state: 'active', region, provider, computerDomain, createdAt: now, createdBy: op.email });
-    } else {
-      await this.ctx.repo.computeHosts.insert({ id: name, url, token: sealed, state: 'active', region, provider, computerDomain, createdAt: now, createdBy: op.email });
-    }
-    await this.audit(op.email, 'server.add', { targetKind: 'operator', targetId: name, detail: { url, region, provider, computerDomain, reachable: probe.reachable }, ip: input.ip ?? null });
+    const state = probe.reachable ? 'active' : 'draining';
+    await this.saveServer({ id: name, url, token: sealSecret(this.ctx.config.serverSecret, token), state, region, provider, computerDomain, createdAt: now, createdBy: op.email });
+    await this.audit(op.email, 'server.add', { targetKind: 'operator', targetId: name, detail: { url, region, provider, computerDomain, reachable: probe.reachable, state }, ip: input.ip });
     this.ctx.log(`panel: ${op.email} added server ${name} (${url}, reachable=${probe.reachable})`);
+    this.tellServer('add', name, op.email);
     return {
       host: {
-        name, url, state: 'active', region, provider, computerDomain,
+        name, url, state, region, provider, computerDomain,
         reachable: probe.reachable, computers: probe.computers, running: probe.running, maxComputers: probe.maxComputers, memAvailableMb: probe.memAvailableMb,
         image: probe.image, imagePresent: probe.imagePresent, maxCpus: probe.maxCpus, maxMemoryMb: probe.maxMemoryMb, maxDiskGb: probe.maxDiskGb, diskFreeMb: probe.diskFreeMb, placed: 0, createdAt: now, createdBy: op.email,
       },
@@ -588,41 +695,53 @@ export class PanelService {
     };
   }
 
-  /** Change a server's state (`active`, `draining`, or `removed` only when 0 computers are placed on it). */
-  async setServerState(op: Operator, name: string, state: ComputeHostRow['state'], ip?: string): Promise<void> {
+  /**
+   * Stop a server taking new computers, let it take them again (it must answer now), or remove it for good, which is the
+   * owner's, says why and takes a code. `confirm`: the server's name, typed, always.
+   */
+  async setServerState(op: Operator, name: string, state: ComputeHostRow['state'], o: { confirm: string; reason?: string | undefined; code?: string; ip: string }): Promise<void> {
     if (!can(op.role, 'servers')) throw new PanelRefusal('readOnly', 403);
+    const removing = state === 'removed';
+    if (removing && !can(op.role, 'hosts')) throw new PanelRefusal('hostOwner', 403);
     const id = name.trim().toLowerCase();
-    let row = await this.ctx.repo.computeHosts.get(id);
-    if (!row) {
-      const fromEnv = this.ctx.config.computeHosts.find((h) => h.name === id);
-      if (!fromEnv) throw new Error(`Server "${id}" not found.`);
-      row = await this.ctx.repo.computeHosts.insert({
-        id: fromEnv.name, url: fromEnv.url, token: sealSecret(this.ctx.config.serverSecret, fromEnv.token), state: 'active',
-        region: 'riyadh-1', provider: 'vps', computerDomain: fromEnv.name === 'host1' ? 'c.labib.bot' : `${fromEnv.name}.c.labib.bot`,
-        createdAt: this.ctx.clock(), createdBy: 'env',
-      });
-    }
-    if (state === 'removed') {
-      const computers = await this.ctx.repo.computers.find({ deletedAt: null });
-      const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === id).length;
-      if (placed > 0) throw new Error(`Cannot remove "${id}" while ${placed} cloud computer(s) are still on it. Drain it first.`);
-      // a move under way there needs it, and so does a copy that is still kept; one that no longer answers may go all the same
-      const moves = await this.ctx.repo.moves.find({});
-      if (moves.some((m) => m.live && (m.fromHost === id || m.toHost === id))) throw new Error(`Cannot remove "${id}" while computers are being moved from or to it.`);
-      const kept = moves.filter((m) => m.copy === 'kept' && hostOf(m.leftId) === id).length;
-      if (kept > 0 && (await this.testServer(id).catch(() => null))?.reachable) throw new Error(`Cannot remove "${id}" yet: it keeps ${kept} old copy(ies) of moved computers. Delete them under Moves, or wait until their day.`);
-    }
+    const found = await this.server(id);
+    if (!found) throw new PanelRefusal('hostNone', 404);
+    const answers = async (): Promise<boolean> => {
+      const token = openSecret(this.ctx.config.serverSecret, found.row.token);
+      return !!token && (await this.probeHost(found.row.url, token)).reachable;
+    };
+    if (state === 'active' && !(await answers())) throw new PanelRefusal('hostSilent', 409);
+    if (removing) await this.mayRemove(id, answers);
+    const reason = removing ? (o.reason ?? '').trim() : '';
+    if (removing && (reason.length < 3 || reason.length > 500)) throw new PanelRefusal('reasonNeeded');
+    if (o.confirm.trim().toLowerCase() !== id) throw new PanelRefusal('confirmMismatch');
+    if (removing) await this.takeCode(op, o.code ?? '', o.ip);
+
+    if (!found.stored) await this.ctx.repo.computeHosts.insert(found.row);
     await this.ctx.repo.computeHosts.update(id, { state });
-    await this.audit(op.email, `server.${state}`, { targetKind: 'operator', targetId: id, detail: { from: row.state, to: state }, ip: ip ?? null });
+    await this.audit(op.email, `server.${state}`, { targetKind: 'operator', targetId: id, detail: { from: found.row.state, to: state, ...(removing ? { reason } : {}) }, ip: o.ip });
     this.ctx.log(`panel: ${op.email} set server ${id} to ${state}`);
+    if (removing || (state === 'draining' && found.row.state === 'active')) this.tellServer(removing ? 'removed' : 'draining', id, op.email);
+  }
+
+  /** nothing of anyone's is on it or on its way, and another server still takes new computers */
+  private async mayRemove(id: string, answers: () => Promise<boolean>): Promise<void> {
+    const computers = await this.ctx.repo.computers.find({ deletedAt: null });
+    if (computers.some((c) => c.state !== 'deleted' && hostOf(c.providerId) === id)) throw new PanelRefusal('hostBusy', 409);
+    // a move under way there needs it, and so does a copy that is still kept; one that no longer answers may go all the same
+    const moves = await this.ctx.repo.moves.find({});
+    if (moves.some((m) => m.live && (m.fromHost === id || m.toHost === id))) throw new PanelRefusal('hostMoving', 409);
+    if (moves.some((m) => m.copy === 'kept' && hostOf(m.leftId) === id) && (await answers())) throw new PanelRefusal('hostCopies', 409);
+    if (!(await this.listComputeHosts()).some((h) => h.name !== id && h.state === 'active')) throw new PanelRefusal('hostLast', 409);
   }
 
   /** Test connectivity to an existing server by name. */
-  async testServer(name: string): Promise<HostDetailLine> {
+  async testServer(op: Operator, name: string): Promise<HostDetailLine> {
+    if (!can(op.role, 'servers')) throw new PanelRefusal('readOnly', 403);
     const id = name.trim().toLowerCase();
     const list = await this.listComputeHosts();
     const h = list.find((x) => x.name === id);
-    if (!h) throw new Error(`Server "${id}" not found.`);
+    if (!h) throw new PanelRefusal('hostNone', 404);
     const computers = await this.ctx.repo.computers.find({ deletedAt: null });
     const copies = await this.copies();
     const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === h.name).length;
@@ -634,56 +753,73 @@ export class PanelService {
     };
   }
 
-  /** Issue a 15-minute single-use enrollment token for one-command VPS setup (`enrol.sh`). */
-  async createEnrolToken(op: Operator, input: { name: string; region?: string; provider?: string; computerDomain?: string; ip?: string }): Promise<{
+  /** Issue a 15-minute single-use enrollment token for one-command VPS setup (`enrol.sh`). The code is taken last. */
+  async createEnrolToken(op: Operator, input: { name: string; region?: string | undefined; provider?: string | undefined; computerDomain?: string | undefined; code: string; ip: string }): Promise<{
     token: string; hostName: string; computerDomain: string; expiresAt: number; command: string;
   }> {
-    if (!can(op.role, 'servers')) throw new PanelRefusal('readOnly', 403);
-    const hostName = input.name.trim().toLowerCase();
-    if (!/^[a-z0-9-]{1,30}$/.test(hostName)) throw new Error('Host name must be 1–30 lowercase letters, digits, or hyphens (e.g. host2).');
-    const existing = await this.ctx.repo.computeHosts.get(hostName);
-    if (existing && existing.state !== 'removed') throw new Error(`Server "${hostName}" already exists.`);
-    const region = (input.region ?? 'riyadh-1').trim().slice(0, 40) || 'riyadh-1';
-    const provider = (input.provider ?? 'vps').trim().slice(0, 40) || 'vps';
-    const computerDomain = (input.computerDomain ?? `${hostName}.c.labib.bot`).trim().toLowerCase().slice(0, 120) || `${hostName}.c.labib.bot`;
+    if (!can(op.role, 'hosts')) throw new PanelRefusal('hostOwner', 403);
+    const { name: hostName, region, provider, computerDomain } = serverFields(input);
+    if (await this.server(hostName)) throw new PanelRefusal('hostTwice', 409);
+    await this.takeCode(op, input.code, input.ip);
     const token = newToken('enrol');
     const now = this.ctx.clock();
     const expiresAt = now + 15 * MINUTE;
     await this.ctx.repo.hostEnrolTokens.insert({
       id: sha256hex(token), hostName, region, provider, computerDomain, createdAt: now, expiresAt, usedAt: null, createdBy: op.email,
     });
-    await this.audit(op.email, 'server.enrol_token', { targetKind: 'operator', targetId: hostName, detail: { region, provider, computerDomain }, ip: input.ip ?? null });
+    await this.audit(op.email, 'server.enrol_token', { targetKind: 'operator', targetId: hostName, detail: { region, provider, computerDomain }, ip: input.ip });
+    this.tellServer('enrol_token', hostName, op.email);
     const apiBase = this.ctx.config.publicUrl;
     const command = `curl -fsSL ${apiBase}/enrol.sh | sudo LABIB_ENROL=${token} LABIB_HOST_NAME=${hostName} LABIB_COMPUTER_DOMAIN=${computerDomain} bash`;
     return { token, hostName, computerDomain, expiresAt, command };
   }
 
-  /** Complete a VPS self-enrollment started by `enrol.sh` (unauthenticated except by the single-use 15-minute token). */
+  /**
+   * Complete a VPS self-enrollment started by `enrol.sh` (unauthenticated except by the single-use 15-minute token): https
+   * only, even outside production, and it joins only if it answers with the token it sent.
+   */
   async completeEnrol(input: { enrolToken: string; url: string; token: string; ip?: string }): Promise<{ host: string; reachable: boolean }> {
     const hash = sha256hex(input.enrolToken.trim());
     const row = await this.ctx.repo.hostEnrolTokens.get(hash);
     const now = this.ctx.clock();
     if (!row || row.usedAt || row.expiresAt <= now) throw new Error('Enrollment token is invalid or expired.');
     const url = input.url.trim().replace(/\/+$/, '');
-    if (!/^https:\/\/[^\s/]+/.test(url)) throw new Error('Enrolled host URL must be HTTPS.');
+    if (!serverUrlOk(url, true)) throw new PanelRefusal('hostHttps');
     const hostToken = input.token.trim();
-    if (hostToken.length < 32) throw new Error('HOSTD_TOKEN must be at least 32 characters.');
+    if (hostToken.length < 32) throw new PanelRefusal('hostToken');
     const probe = await this.probeHost(url, hostToken);
-    if (!probe.reachable) throw new Error(`Backend could not reach ${url}/v1/info (${probe.error ?? 'unreachable'}).`);
+    if (!probe.reachable) throw new PanelRefusal('hostSilent', 409);
+    // a server of this name added since the command was taken isn't written over
+    if (await this.server(row.hostName)) throw new PanelRefusal('hostTwice', 409);
     await this.ctx.repo.hostEnrolTokens.update(hash, { usedAt: now });
-    const sealed = sealSecret(this.ctx.config.serverSecret, hostToken);
-    const existing = await this.ctx.repo.computeHosts.get(row.hostName);
-    if (existing) {
-      await this.ctx.repo.computeHosts.update(row.hostName, { url, token: sealed, state: 'active', region: row.region, provider: row.provider, computerDomain: row.computerDomain, createdAt: now, createdBy: row.createdBy });
-    } else {
-      await this.ctx.repo.computeHosts.insert({ id: row.hostName, url, token: sealed, state: 'active', region: row.region, provider: row.provider, computerDomain: row.computerDomain, createdAt: now, createdBy: row.createdBy });
-    }
+    await this.saveServer({ id: row.hostName, url, token: sealSecret(this.ctx.config.serverSecret, hostToken), state: 'active', region: row.region, provider: row.provider, computerDomain: row.computerDomain, createdAt: now, createdBy: row.createdBy });
     await this.audit(row.createdBy, 'server.enrol', { targetKind: 'operator', targetId: row.hostName, detail: { url, region: row.region, provider: row.provider, computerDomain: row.computerDomain }, ip: input.ip ?? null });
     this.ctx.log(`panel: enrolled server ${row.hostName} (${url}) via enrol token`);
+    this.tellServer('enrol', row.hostName, row.createdBy);
     return { host: row.hostName, reachable: true };
   }
 
-  auditLog(): Promise<PanelAuditRow[]> { return this.ctx.repo.panelAudit.find({}, { orderBy: ['at', 'desc'], limit: 200 }); }
+  async auditLog(): Promise<AuditLine[]> { return this.named(await this.ctx.repo.panelAudit.find({}, { orderBy: ['at', 'desc'], limit: 200 })); }
+
+  /** the log keeps ids, which tell a reader nothing: each row with its target's name, where it still has one */
+  private async named(rows: PanelAuditRow[]): Promise<AuditLine[]> {
+    const r = this.ctx.repo;
+    const ids = (kind: PanelAuditRow['targetKind']): string[] => [...new Set(rows.flatMap((x) => (x.targetKind === kind && x.targetId ? [x.targetId] : [])))];
+    const computers = ids('computer').length ? await r.computers.find({ id: { in: ids('computer') } }) : [];
+    const owners = (kind: ComputerRow['ownerKind']): string[] => computers.filter((c) => c.ownerKind === kind).map((c) => c.ownerId);
+    const people = [...ids('account'), ...owners('account')], teamIds = [...ids('team'), ...owners('team')];
+    // (a closed account's address and a deleted team's name are gone)
+    const emails = new Map((people.length ? await r.accounts.find({ id: { in: people }, deletedAt: null }) : []).map((a) => [a.id, a.email]));
+    const teams = new Map((teamIds.length ? await r.teams.find({ id: { in: teamIds }, deletedAt: null }) : []).map((t) => [t.id, t.name]));
+    const names: Partial<Record<NonNullable<PanelAuditRow['targetKind']>, Map<string, string | undefined>>> = {
+      account: emails, team: teams,
+      computer: new Map(computers.map((c) => [c.id, (c.ownerKind === 'account' ? emails : teams).get(c.ownerId)])),
+      record: new Map((ids('record').length ? await r.opsRecords.find({ id: { in: ids('record') } }) : []).map((x) => [x.id, x.ref])),
+      // a member of staff's email, or a server's name: the id is the name
+      operator: new Map(ids('operator').map((x) => [x, x])),
+    };
+    return rows.map((x) => ({ ...x, targetName: (x.targetKind && x.targetId ? names[x.targetKind]?.get(x.targetId) : null) ?? null }));
+  }
 
   /* ------------------------------------------------------------ free plans */
 

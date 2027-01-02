@@ -14,6 +14,13 @@ import type { OpsService } from './service';
  * authenticator, and each is written in the panel's log.
  */
 export interface Sure { reason: string; confirm: string; code: string; ip: string }
+const why = (typed: string): string => {
+  const reason = typed.trim();
+  if (reason.length < 3 || reason.length > 500) throw new PanelRefusal('reasonNeeded');
+  return reason;
+};
+/** paid for, not delivered, and nobody has done it by hand or given the money back */
+export const undelivered = (p: PaymentRow): boolean => p.status === 'approved' && !!p.meta.notApplied && !p.meta.notApplied.handled && !p.meta.refund;
 /** a card tried this often without success in a day pays nothing more that day (`BillingService.newOrder`); half of it is shown to the operators */
 export const DECLINES_A_DAY = 6;
 
@@ -28,8 +35,7 @@ export class OpsActs {
 
   /** the reason and the typed name first, the code last: a slip in the form doesn't use the code up */
   private async sure(op: Operator, o: Sure, name: string): Promise<string> {
-    const reason = o.reason.trim();
-    if (reason.length < 3 || reason.length > 500) throw new PanelRefusal('reasonNeeded');
+    const reason = why(o.reason);
     if (o.confirm.trim().toLowerCase() !== name.trim().toLowerCase()) throw new PanelRefusal('confirmMismatch');
     await this.panel.takeCode(op, o.code, o.ip);
     return reason;
@@ -42,23 +48,26 @@ export class OpsActs {
     if (!p) throw new PanelRefusal('noPayment', 404);
     return p;
   }
-  /** what a refund would do, before it is asked for: `all` ends the plan, `part` leaves it; `none`: it can't be refunded */
-  async refundMeans(op: Operator, id: string, halalas?: number): Promise<{ can: 'all' | 'part' | 'none' | 'asked'; most: number; means: string | null; plan: string | null }> {
+  /** what a refund would do, before it is asked for: `all` ends the plan, `part` leaves it; `none`: it can't be refunded. `refunded`: what went back already, the one time it can */
+  async refundMeans(op: Operator, id: string, halalas?: number): Promise<{ can: 'all' | 'part' | 'none' | 'asked'; most: number; means: string | null; plan: string | null; refunded: { halalas: number; at: number } | null }> {
     if (!can(op.role, 'money')) throw new PanelRefusal('readOnly', 403);
     const p = await this.paid(id);
     const plan = p.meta.change?.plan ?? p.meta.plan ?? null;
-    if (p.meta.refunding && !p.meta.refund) return { can: 'asked', most: p.meta.refunding.amountHalalas, means: null, plan };
-    if (p.status !== 'approved' || !p.providerTxnId || p.meta.refund) return { can: 'none', most: 0, means: null, plan };
+    const refunded = p.meta.refund ? { halalas: p.meta.refund.amountHalalas, at: p.meta.refund.at } : null;
+    if (p.meta.refunding && !p.meta.refund) return { can: 'asked', most: p.meta.refunding.amountHalalas, means: null, plan, refunded };
+    if (p.status !== 'approved' || !p.providerTxnId || p.meta.refund) return { can: 'none', most: 0, means: null, plan, refunded };
     const amount = halalas ?? p.amount;
     if (!Number.isSafeInteger(amount) || amount <= 0 || amount > p.amount) throw new PanelRefusal('refundAmount');
-    return { can: amount === p.amount ? 'all' : 'part', most: p.amount, means: await this.billing.refundMeans(id, amount), plan };
+    return { can: amount === p.amount ? 'all' : 'part', most: p.amount, means: await this.billing.refundMeans(id, amount), plan, refunded };
   }
-  async refund(op: Operator, id: string, o: Sure & { halalas?: number }): Promise<{ amountHalalas: number; ended: boolean; keptUntil: number | null }> {
+  async refund(op: Operator, id: string, o: Sure & { halalas?: number; once?: boolean }): Promise<{ amountHalalas: number; ended: boolean; keptUntil: number | null }> {
     if (!can(op.role, 'refund')) throw new PanelRefusal('readOnly', 403);
     const m = await this.refundMeans(op, id, o.halalas);
     if (m.can === 'none') throw new PanelRefusal('refundNot', 409);
     // the gateway was asked and never said: it is looked up there first, and finished with the server's own command
     if (m.can === 'asked') throw new PanelRefusal('refundAsked', 409);
+    // EdfaPay gives back once for each payment: whoever gives back a part says they know the rest stays with us
+    if (m.can === 'part' && !o.once) throw new PanelRefusal('refundOnce');
     const reason = await this.sure(op, o, id);
     const halalas = o.halalas ?? m.most;
     // written down before the money moves, so a server that stops in between leaves a trace of who asked
@@ -71,6 +80,17 @@ export class OpsActs {
     }
     const ended = await this.billing.endedBy(id);
     return { amountHalalas: r.amountHalalas, ended: !!ended, keptUntil: ended?.keptUntil ?? null };
+  }
+
+  /** what a "paid, not delivered" payment was for, done by hand: it stops being listed as waiting. Nothing is sent to anyone */
+  async settle(op: Operator, id: string, o: { reason: string; ip: string }): Promise<void> {
+    if (!can(op.role, 'refund')) throw new PanelRefusal('readOnly', 403);
+    if (!undelivered(await this.paid(id))) throw new PanelRefusal('nothingToSettle', 409);
+    const reason = why(o.reason), now = this.ctx.clock();
+    // judged again on the row as it is: of two who press at once one is written, and a refund made meanwhile stands
+    const done = await this.ctx.repo.changePayment(id, (x) => (undelivered(x) ? { meta: { ...x.meta, notApplied: { ...x.meta.notApplied!, handled: { at: now, by: op.email } } }, updatedAt: now } : null));
+    if (!done) throw new PanelRefusal('nothingToSettle', 409);
+    await this.panel.audit(op.email, 'payment.settled', { targetKind: 'payment', targetId: id, detail: { reason }, ip: o.ip });
   }
 
   /** cards that were refused again and again: a stolen card being tried, or a customer who needs a hand */

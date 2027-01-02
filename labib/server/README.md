@@ -262,7 +262,7 @@ the older version deletes meanwhile is found here by the hourly look, and its ke
 
 A person deletes their own account at `/account/delete` (linked on the account page, and what the app stores' listings can
 point to), or through `/v1/account/deletion` in the apps. An operator does it for someone who wrote to support
-(`POST /v1/admin/customers/:id/delete`, owner role, the customer's email typed and a reason, in `panel_audit`).
+(`POST /v1/admin/customers/:id/delete`, owner role, the customer's email typed, a reason and an authenticator code, in `panel_audit`).
 `services/deletion.ts`, `services/leaving.ts`, `http/deletion.ts`.
 
 1. **Asking** needs a proof made now (being signed in isn't one): a code to the account's email
@@ -345,8 +345,17 @@ website's panel, in the language asked for (`?lang=`), remembered, or the browse
 - **What it changes**, besides servers, moves and free computers: suspending a customer or lifting it (owner role; the operator types the customer's email and a
   reason), and what is under "Operations" below. Unanswered charges stay on the `settle` command. Every sign-in, refused code and change is a row in `panel_audit`.
 - **Roles** (`CAN` in `src/panel/service.ts`): `owner` does everything; `viewer` reads, with the money and the audit log;
-  `support` reads customers and answers them, with no money; `finance` reads the money too; `tech` looks after the servers.
+  `support` reads customers and answers them; `finance` reads the money too; `tech` looks after the servers. `support` and
+  `tech` get no amount from any route, only a plan's name, status and date.
   Whoever `PANEL_OPERATORS` names stays until it changes; an owner adds and removes others under Staff (never another owner), each with an authenticator of their own.
+  A new role leaves them only the open records it can change.
+- **Servers**: `tech` and the owner test one, stop it taking new computers, start it again and move what is on it, typing its
+  name each time. Only the owner adds, enrols or removes one, with a fresh authenticator code; removing also needs a reason,
+  and the last server that takes new computers stays. A server is reached over `https://` alone (`http` to this computer
+  outside production) and takes new computers only if it answers: one saved without an answer waits until it is activated.
+  Every server that comes, goes or stops is in `panel_audit` and raises an alert.
+- **Customers**: lists of who pays, is late, is leaving and so on, searched by email, name, order number, computer or team.
+  Labib's own people (the operators' addresses) are marked, and are in none of the overview's customer and income figures.
 - **Operations** (`src/ops`; one table of records, `src/ops/kinds.ts` says what each kind holds and who may see it): complaints
   and reports from the app, disputes with the bank, privacy requests, incidents, suppliers and renewals, server costs,
   invoices, leads, business contracts, offers, policies and notices to customers. `src/ops/acts.ts` holds what an owner does for
@@ -363,8 +372,9 @@ website's panel, in the language asked for (`?lang=`), remembered, or the browse
   since their card is forgotten. Tests: `test/freePlans.test.ts`.
 - **The free model** (owner role): which of OpenCode's free models people's agents start on, first and second, from the
   list OpenCode offers now (`src/services/freeModels.ts`). Every Labib reads it at `GET /v1/free-models`. Tests: `test/freeModels.test.ts`.
-- **Deleting a customer's account** they asked support for (owner role): "Deleting an account" above. Called off with
-  `POST /v1/admin/customers/:id/delete/undo`. The panel has no button for either yet, only the two routes; it says on the customer's page when a deletion waits.
+- **Deleting a customer's account** they asked support for (owner role): "Deleting an account" above. From the customer's
+  page, with a reason, their email typed and a fresh authenticator code; called off from the same page while it waits. An
+  account that runs the panel is never deleted from it.
 - **What it never shows**: chats and agent memory are not in this database; tokens, card tokens, computer keys and
   addresses are in no answer (`panel/service.ts` names every field it returns; `test/panel.test.ts` checks it).
 

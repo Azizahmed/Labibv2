@@ -242,7 +242,7 @@ describe('a free computer from the admin website', () => {
     d.down.add('oci1');
     expect(await ask()).toBe('serverDown');
     d.down.clear();
-    await owner('POST', '/v1/admin/servers/oci1/state', { state: 'draining' });
+    await owner('POST', '/v1/admin/servers/oci1/state', { state: 'draining', confirm: 'oci1' });
     expect(await ask()).toBe('serverDraining');
     expect(await accountOf(h, 'new@example.com')).toBeUndefined();
     expect(await h.ctx.repo.subscriptions.count({})).toBe(0);

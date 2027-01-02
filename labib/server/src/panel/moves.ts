@@ -83,7 +83,7 @@ export class PanelMoves {
     this.allowed(op);
     this.same(o.confirm, o.from);
     if (o.to === o.from) throw new MoveRefusal('sameServer', 'Pick another server.');
-    await this.s.panel.setServerState(op, o.from, 'draining', o.ip);
+    await this.s.panel.setServerState(op, o.from, 'draining', { confirm: o.from, ip: o.ip });
     const r = await this.s.moves.drain({ fromHost: o.from, toHost: o.to, by: op.email });
     await this.audit(op, 'server.move_all', null, { from: o.from, to: o.to, batch: r.batch, moves: r.moves.length, refused: r.refused.length }, o.ip);
     return { started: r.moves.length, refused: await Promise.all(r.refused.map(async (x) => ({ owner: (await this.ownerOf(x.computerId)) ?? x.computerId, code: x.code, message: x.message }))) };

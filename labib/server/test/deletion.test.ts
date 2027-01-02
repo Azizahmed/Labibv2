@@ -597,7 +597,8 @@ describe('who may ask', () => {
       await signIn(h, email); await setPassword(h, email);
       const secret = /secret: ([A-Z2-7]+)/.exec(await panelEnrolCommand(h.services, [email]))![1]!;
       const r = await h.call('POST', '/v1/admin/login', { body: { email, password: PW, code: totpAt(secret, Math.floor(h.now() / TOTP_STEP_MS)) } });
-      return (path: string, body: object) => h.call('POST', path, { token: r.json.token, headers: { 'x-panel-token': r.json.panelToken }, body });
+      // each code works once, so the clock goes on by one before the next
+      return (path: string, body: object) => { h.advance(30_000); return h.call('POST', path, { token: r.json.token, headers: { 'x-panel-token': r.json.panelToken }, body: { code: totpAt(secret, Math.floor(h.now() / TOTP_STEP_MS)), ...body } }); };
     };
     const op = await admin('op@x.test');
     const viewer = await admin('view@x.test');
