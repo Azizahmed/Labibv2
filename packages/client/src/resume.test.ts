@@ -152,15 +152,49 @@ describe('coming back with the snapshot still here', () => {
     sockets[0]!.hello(first);
     c.reconnectNow();
     await tick();
-    sockets[1]!.hello({ seq: 9, bootId: 'run-1', snapshot: undefined, snapshotPatch: { from: 's1' }, snapshotId: 's2' });
+    sockets[1]!.hello({ seq: 9, bootId: 'run-1', snapshot: undefined, snapshotPatch: { from: 's1' }, replayTo: 9, snapshotId: 's2' });
     sockets[1]!.frame({ type: 'event', event: 'message.created', payload: {}, seq: 7 });
 
     c.reconnectNow();
     await tick();
     expect(sockets[2]!.sent[0]).toMatchObject({ lastSeq: 7, snapshotId: 's2' });
     sockets[2]!.hello({ seq: 9, bootId: 'run-1', snapshot: undefined, snapshotPatch: { from: 's2' }, snapshotId: 's3' });
-    // what was left was not for this device; the first answer says the replay is over
-    sockets[2]!.frame({ type: 'res', id: 'x', ok: true });
+    // nothing more is on its way (what was left was not for this device)
+    expect(c.lastSeq).toBe(9);
+    c.close();
+  });
+
+  test('the snapshot comes after the events it is newer than', async () => {
+    const { c, sockets } = setup();
+    const heard: string[] = [];
+    c.onAny((event, _p, seq) => { heard.push(`${event} ${seq}`); });
+    c.connect();
+    await tick();
+    sockets[0]!.hello(first);
+    c.reconnectNow();
+    await tick();
+    sockets[1]!.hello({ seq: 9, bootId: 'run-1', snapshot: undefined, snapshotPatch: { from: 's1' }, replayTo: 8, snapshotId: 's2' });
+    expect(c.state).toBe('connected');
+    sockets[1]!.frame({ type: 'event', event: 'bot.updated', payload: {}, seq: 6 });
+    sockets[1]!.frame({ type: 'event', event: 'thread.updated', payload: {}, seq: 8 });
+    expect(c.lastSeq).toBe(9);
+    sockets[1]!.frame({ type: 'event', event: 'bot.updated', payload: {}, seq: 10 });
+    expect(heard).toEqual(['hello 5', 'bot.updated 6', 'thread.updated 8', 'hello 9', 'bot.updated 10']);
+    c.close();
+  });
+
+  test('from an older computer the snapshot still comes first, and the first answer ends the replay', async () => {
+    const { c, sockets } = setup();
+    c.connect();
+    await tick();
+    sockets[0]!.hello({ seq: 5, bootId: 'run-1' });
+    c.reconnectNow();
+    await tick();
+    expect(sockets[1]!.sent[0]!.snapshotId).toBeUndefined();
+    sockets[1]!.hello({ seq: 9, bootId: 'run-1' });
+    sockets[1]!.frame({ type: 'event', event: 'bot.updated', payload: {}, seq: 7 });
+    expect(c.lastSeq).toBe(7);
+    sockets[1]!.frame({ type: 'res', id: 'x', ok: true });
     expect(c.lastSeq).toBe(9);
     c.close();
   });

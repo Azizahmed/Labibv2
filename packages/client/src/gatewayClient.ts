@@ -88,15 +88,18 @@ export class GatewayClient {
    */
   resumed = false;
   /**
-   * LABIB: the last hello resumed and sent only what changed: nothing was missed and this device is who it was, so what
-   * was kept beside the snapshot (the chats read so far) still holds once the events that follow are in. Never from a
+   * LABIB: the last hello resumed and sent only what changed: nothing was lost and this device is who it was, so what
+   * was kept beside the snapshot (the chats read so far) still holds: `hello` is told after the events missed. Never from a
    * computer that predates it, nor after a gap, a restart or a change of role or member: those send everything.
    */
   caughtUp = false;
   /** LABIB: what the computer calls `snapshot` (its hello's `snapshotId`); it is kept as it came, never changed in place */
   private snapshotId: string | null = null;
-  /** LABIB: the seq a resumed hello spoke of, until what it replays has arrived (see `lastSeq` in `handleOne`) */
-  private replayTo = 0;
+  /**
+   * LABIB: a resumed hello whose missed events are still arriving: the seq it spoke of, and, after one that sent only what
+   * changed, the last event to take before its snapshot goes to the handlers (`hello`). See `replayed`.
+   */
+  private replay: { seq: number; helloAfter?: number } | null = null;
   /** what the server reads beyond its protocol (hello's `features`; none from one that predates them) */
   serverFeatures: readonly string[] = [];
   private ws: WebSocketLike | null = null;
@@ -355,6 +358,15 @@ export class GatewayClient {
     }
   }
 
+  /** LABIB: everything missed is in: the count goes on from the hello's, and a hello that waited for it is told now. */
+  private replayed(): void {
+    const r = this.replay;
+    if (!r) return;
+    this.replay = null;
+    this.lastSeq = Math.max(this.lastSeq, r.seq);
+    if (r.helloAfter) this.emit('hello', this.snapshot, r.seq);
+  }
+
   private handleOne(f: Frame) {
     switch (f?.type) {
       case 'hello': {
@@ -401,10 +413,12 @@ export class GatewayClient {
           // LABIB: what was missed comes after this hello. Until it has, `lastSeq` stays where it was: a line that drops
           // in between must ask for it again, or the chats kept would lack it for good
           const seq = (f.seq as number) ?? 0;
-          this.replayTo = this.resumed && seq > this.lastSeq ? seq : 0;
-          if (!this.replayTo) this.lastSeq = seq;
+          const helloAfter = this.caughtUp && typeof f.replayTo === 'number' ? f.replayTo : undefined;
+          this.replay = this.resumed && seq > this.lastSeq && (!this.caughtUp || helloAfter) ? { seq, helloAfter } : null;
+          if (!this.replay) this.lastSeq = seq;
           this.setState('connected');
-          this.emit('hello', this.snapshot, seq);
+          // the snapshot is newer than the events on their way: laid under them, an old one would undo a part of it
+          if (!this.replay?.helloAfter) this.emit('hello', this.snapshot, seq);
         } else {
           const code = f.code as string;
           // another protocol: retrying can't help until one side is updated (`reconnectNow` tries again)
@@ -421,7 +435,7 @@ export class GatewayClient {
       }
       case 'res': {
         // LABIB: an answer comes after everything that was replayed
-        if (this.replayTo) { this.lastSeq = Math.max(this.lastSeq, this.replayTo); this.replayTo = 0; }
+        this.replayed();
         const p = this.pending.get(f.id as string);
         if (!p) return;
         this.pending.delete(f.id as string);
@@ -433,8 +447,10 @@ export class GatewayClient {
       case 'event': {
         const seq = f.seq as number;
         // LABIB: never back: a screenshot is sent a moment after its turn, and asking from it would replay what came since twice
+        if (seq && this.replay && seq > this.replay.seq) this.replayed();
         if (seq) this.lastSeq = Math.max(this.lastSeq, seq);
         this.emit(f.event as string, f.payload, seq);
+        if (seq && this.replay?.helloAfter && seq >= this.replay.helloAfter) this.replayed();
         break;
       }
       default:

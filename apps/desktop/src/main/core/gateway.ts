@@ -915,7 +915,9 @@ export class Gateway {
     const caller = this.callerOfConn(conn);
     const who = JSON.stringify([a.kind, conn.deviceId, caller.role, caller.member ?? null, !!caller.account]);
     const since = patches && missed ? this.sentSnapshots.since(f.snapshotId, who, snapshot) : null;
-    const body = since ? { snapshotPatch: since.patch, snapshotId: since.id } : { snapshot, ...(patches ? { snapshotId: this.sentSnapshots.sent(who, snapshot) } : {}) };
+    // the last of what it will be told (a screenshot may be left out on a slow line, so never one)
+    const last = since && missed!.filter((e) => e.event !== 'computer.frame' && (e.event === 'bot.updated' && !seesEvent(this.ctx, e.event, e.payload, caller) || seesEvent(this.ctx, e.event, e.payload, caller) && this.mayHear(conn, e.event, e.payload))).at(-1);
+    const body = since ? { snapshotPatch: since.patch, snapshotId: since.id, ...(last ? { replayTo: last.seq } : {}) } : { snapshot, ...(patches ? { snapshotId: this.sentSnapshots.sent(who, snapshot) } : {}) };
     this.send(conn, {
       type: 'hello', ok: true, serverVersion: this.ctx.deps.version, protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, agreedProtocolVersion: agreed,
       deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: GATEWAY_FEATURES, ...body,

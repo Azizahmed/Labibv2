@@ -1,8 +1,9 @@
 /**
  * LABIB: which chats read so far still hold after a (re)connect (10x Win Hunt). The window used to read every chat again
  * each time its line came back. It needn't when the store has followed this very computer since its last hello and the
- * computer says nothing was missed (`GatewayClient.caughtUp`): the events that follow bring the chats up to date, as they
- * do while connected. In every other case they are marked for reading again, as before.
+ * computer says nothing was missed (`GatewayClient.caughtUp`): the events it kept for this window, which come before that
+ * hello, brought the chats up to date, as they do while connected. In every other case they are marked for reading again,
+ * as before.
  */
 import type { Snapshot } from '@appubot/protocol';
 import { getState, setState } from './store';
@@ -13,7 +14,7 @@ let followed: object | null = null;
 /** The store now shows another computer, or a saved copy: the next hello starts over. */
 export function storeSwapped(): void { followed = null; }
 
-/** A hello is about to go into the store (`applyEvent`): before it does, and before what the computer replays. */
+/** A hello is about to go into the store (`applyEvent`): before it does. */
 export function helloChats(client: { caughtUp?: boolean }, snap: Snapshot): void {
   const keep = followed === client && client.caughtUp === true;
   followed = client;

@@ -157,6 +157,11 @@ export const HelloFrameSchema = z.object({
   snapshot: SnapshotSchema.optional(),
   /** LABIB: instead of `snapshot`, to a client that has the one it names: what is different in it now */
   snapshotPatch: SnapshotPatchSchema.optional(),
+  /**
+   * LABIB: with `snapshotPatch`: the seq of the last missed event that follows (absent: none does). The snapshot is how
+   * things are after them, so the client takes them first, then it.
+   */
+  replayTo: z.number().optional(),
   /** LABIB: what to call the snapshot this hello leaves the client with, when it comes back */
   snapshotId: z.string().optional(),
 });
