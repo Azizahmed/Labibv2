@@ -2,20 +2,23 @@
  * What a chat draws, as the desktop's answers view (apps/desktop/.../chat/ReplyHead.tsx, wave 3 #1): the person's
  * message in a quiet bubble opposite the bot's side, a spoken one with its waveform over the words
  * heard; the bot's reply as plain text where reading starts (core/chatSides.ts) under a line with its
- * face, its name and what the turn took ("worked 3 s · 1 tool action ›", which opens its steps), its cards, pictures,
- * files and forms between its words in order; notes and what it learned as quiet lines.
+ * face, its name and its steps ("1 tool action ›", which opens them), its cards, pictures, files and forms between its
+ * words in order; notes and what it learned as quiet lines. While the reply is being written, its face and a word beside
+ * it say what the agent does (ui/doing.tsx); no time is shown.
  */
 import { memo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { Bot } from '@appubot/protocol';
 import { placeWords } from '@labib/outward';
 import { CHAT_SIDES as side } from '../core/chatSides';
-import { clipLength, durationText, failedWords, liveStep, stepWords, stepsTally, waveBars, type Block, type Row, type RoomRow, type Step } from '../core/chatView';
+import { clipLength, failedWords, stepWords, stepsTally, waveBars, type Block, type Row, type RoomRow, type Step } from '../core/chatView';
+import type { Now } from '../core/doing';
 import type { LearnedLine } from '../core/learned';
 import { retrySend, takeBack, undoLearned } from '../platform/app';
 import { haptics } from '../platform/haptics';
 import { BotFace } from './BotFace';
 import { BotCard } from './cards/BotCard';
+import { NowLine } from './doing';
 import { FormCard, QuestionCard } from './forms';
 import { useWords } from './hooks';
 import { Icon } from './Icon';
@@ -68,19 +71,15 @@ function StepText({ text }: { text: string }) {
 
 /**
  * The line over a reply (the desktop's ReplyHead): on the first reply of an agent's run its face and name (another
- * agent's in its colour), then what the turn took ("worked 3 s · 1 tool action ›"); live, the step it is on. When the
- * turn ran steps the line opens to them.
+ * agent's in its colour), then its steps ("1 tool action ›"). When the turn ran steps the line opens to them.
  */
-function HeadLine({ bot, name, colored, leader, steps, live, workedMs }: { bot?: Pick<Bot, 'id' | 'color'>; name?: string; colored?: boolean; /** in a team's room: whether it leads the team; its face is big enough there for the star */ leader?: boolean; steps: Step[]; live: boolean; workedMs?: number }) {
+function HeadLine({ bot, name, colored, leader, steps }: { bot?: Pick<Bot, 'id' | 'color'>; name?: string; colored?: boolean; /** in a team's room: whether it leads the team; its face is big enough there for the star */ leader?: boolean; steps: Step[] }) {
   const [open, setOpen] = useState(false);
-  const { t, tn, lang } = useWords();
+  const { t, tn } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const tally = stepsTally(steps);
-  const now = liveStep(steps);
-  const label = live
-    ? (steps.length ? (now ? stepWords(now.text, lang) : t('chat.steps.working')) : '')
-    : [workedMs !== undefined ? t('chat.look.worked', { time: durationText(workedMs, lang) }) : '', tally.count ? tn('chat.look.tools', tally.count) : ''].filter(Boolean).join(' · ');
+  const label = tally.count ? tn('chat.look.tools', tally.count) : '';
   const who = name ? (
     <>
       {bot ? (leader === undefined ? <BotFace bot={bot} size={16} /> : <BotFace bot={bot} size={24} leader={leader} />) : null}
@@ -96,7 +95,6 @@ function HeadLine({ bot, name, colored, leader, steps, live, workedMs }: { bot?:
         style={({ pressed }) => [s.work, { flexDirection: side.row }, pressed && { opacity: 0.7 }]}
       >
         {who}
-        {live ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.8 }] }} /> : null}
         {meta}
         <Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} color={c.muted} />
       </Pressable>
@@ -185,7 +183,7 @@ function WaitsForPlace({ threadId, messageId }: { threadId: string; messageId: s
   );
 }
 
-export const RowView = memo(function RowView({ row, bot, threadId, head, from, place }: {
+export const RowView = memo(function RowView({ row, bot, threadId, head, from, place, now }: {
   row: Row; bot?: Pick<Bot, 'id' | 'name' | 'color'>; threadId?: string;
   /** the first reply of an agent's run (core/chatView `replyHeads`): its face and name go over it */
   head?: boolean;
@@ -193,6 +191,8 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from, p
   from?: Pick<Bot, 'id' | 'name' | 'color'>;
   /** this message waits for a free place on the cloud computer (`Thread.place`): it can still be taken back */
   place?: boolean;
+  /** what the agent is doing, on the reply being written */
+  now?: Now;
 }) {
   const { t, lang } = useWords();
   const { c } = useTheme();
@@ -225,25 +225,23 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from, p
   const writer = row.from ? from : bot;
   const errText = row.error !== undefined ? (row.error ? `${t('chat.failed')}: ${failedWords(row.error, lang)}` : t('chat.failed')) : null;
   const dupErr = row.error ? row.blocks.some((b) => b.kind === 'note' && b.level === 'error' && b.text.trim() === row.error!.trim()) : false;
+  const name = head ? row.from ?? bot?.name ?? '' : undefined;
+  // nothing said or done yet: the live line alone carries the face and the name
+  const bare = !!now && !row.blocks.length && !row.steps.length;
   return (
     <View style={[s.bot, { alignItems: side.agent }]}>
-      <HeadLine
-        {...(writer ? { bot: writer } : {})}
-        {...(head ? { name: row.from ?? bot?.name ?? '' } : {})}
-        colored={!!row.from}
-        steps={row.steps}
-        live={live}
-        {...(row.workedMs !== undefined && (head || row.steps.length) ? { workedMs: row.workedMs } : {})}
-      />
+      {bare ? null : (
+        <HeadLine
+          {...(writer ? { bot: writer } : {})}
+          {...(name !== undefined ? { name } : {})}
+          colored={!!row.from}
+          steps={row.steps}
+        />
+      )}
       {row.blocks.map((b) => (
         <BlockView key={b.key} b={b} bot={bot} threadId={threadId ?? ''} messageId={row.id} live={live} />
       ))}
-      {row.working && !row.steps.length ? (
-        <View style={[s.typing, { flexDirection: side.row }]}>
-          {bot ? <BotFace bot={bot} size={22} activity={{ turn: 'thinking' }} /> : null}
-          <AppText size="small" tone="muted">{t('chat.working')}</AppText>
-        </View>
-      ) : null}
+      {now ? <NowLine now={now} {...(writer ? { bot: writer } : {})} {...(bare && name ? { name } : {})} {...(row.from && writer ? { color: writer.color } : {})} /> : null}
       {errText && !dupErr ? <NoteLine text={errText} level="error" /> : null}
       {row.stopped ? <AppText size="note" tone="muted">{t('chat.stopped')}</AppText> : null}
     </View>
@@ -268,7 +266,7 @@ export const RoomView = memo(function RoomView({ row, bots, head, leader = false
   const bot = bots.find((b) => b.id === row.botId);
   return (
     <View style={[s.bot, { alignItems: side.agent }]}>
-      {head ? <HeadLine {...(bot ? { bot } : {})} name={row.name} colored leader={leader} steps={[]} live={false} /> : null}
+      {head ? <HeadLine {...(bot ? { bot } : {})} name={row.name} colored leader={leader} steps={[]} /> : null}
       <ReplyText text={row.text} />
     </View>
   );
@@ -290,7 +288,6 @@ const useStyles = makeStyles((t) => ({
   bar: { width: 2.5, borderRadius: 2 },
   steps: { backgroundColor: t.c.surface2, borderRadius: radius.controlLg, padding: space.md, gap: space.sm, alignSelf: 'stretch' },
   step: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  typing: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 28 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: t.c.surface2, maxWidth: '92%' },
   learned: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.controlLg, backgroundColor: t.c.accentSoft, alignSelf: 'stretch' },
   fileChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.c.surface2, borderRadius: radius.sm, paddingHorizontal: space.sm, paddingVertical: 2, maxWidth: 220 },

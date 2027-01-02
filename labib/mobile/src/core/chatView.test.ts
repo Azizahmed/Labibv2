@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, test } from 'vitest';
 import type { GroupMessage, Message, Part } from '@appubot/protocol';
-import { blocksOf, clipLength, durationText, failedWords, isBusy, isPictureFile, liveStep, onlyOpening, previewLine, replyHeads, roomHeads, roomRows, rowOf, rowsOf, spotIn, stepWords, stepsTally, waveBars, workedFor, type Row, type RoomRow } from './chatView';
+import { ar, en } from './strings';
+import { blocksOf, clipLength, failedWords, isBusy, isPictureFile, onlyOpening, previewLine, replyHeads, roomHeads, roomRows, rowOf, rowsOf, spotIn, stepWords, stepsTally, waveBars, type Row, type RoomRow } from './chatView';
 
 const msg = (id: string, role: Message['role'], parts: Part[], over: Partial<Message> = {}): Message => ({ id, threadId: 't1', role, parts, status: 'complete', via: 'desktop', createdAt: 1, updatedAt: 1, ...over });
 const text = (t: string): Part => ({ type: 'text', text: t });
@@ -51,11 +52,11 @@ describe('the bot’s reply', () => {
     expect(rowOf(msg('a10', 'agent', [{ ...app, title: undefined, text: '' }]))).toMatchObject({ text: '[Weather · show_weather]' });
   });
 
-  test('while it streams: a running step, and "working" until it says something', () => {
+  test('while it streams: a running step, and a row even before it says something', () => {
     const r = rowOf(msg('a1', 'agent', [tool('c1', 'Run ls', 'in_progress')], { status: 'streaming' }));
-    expect(r).toMatchObject({ kind: 'agent', streaming: true, working: true });
+    expect(r).toMatchObject({ kind: 'agent', streaming: true });
     if (r?.kind === 'agent') expect(r.steps[0]!.status).toBe('running');
-    expect(rowOf(msg('a1', 'agent', [text('Hi')], { status: 'streaming' }))).toMatchObject({ working: false, streaming: true });
+    expect(rowOf(msg('a1', 'agent', [text('Hi')], { status: 'streaming' }))).toMatchObject({ streaming: true });
   });
 
   test('a step left unfinished by a stopped turn does not spin for ever', () => {
@@ -147,9 +148,9 @@ describe('a reply’s parts, in order', () => {
     expect(blocksOf([q, text('A it is.')]).map((x) => x.kind)).toEqual(['question', 'text']);
     expect(blocksOf([q])[0]).toMatchObject({ question: { answered: true, answer: 'A' } });
   });
-  test('a reply that only shows a card isn’t "working", nor one that asks', () => {
-    expect(rowOf(msg('a1', 'agent', [card], { status: 'streaming' }))).toMatchObject({ working: false });
-    expect(rowOf(msg('a2', 'agent', [{ type: 'question', questionId: 'q', question: 'Q?', options: ['x'] }], { status: 'streaming' }))).toMatchObject({ working: false });
+  test('an empty reply is a row only while it is written', () => {
+    expect(rowOf(msg('a1', 'agent', [], { status: 'streaming' }))).toMatchObject({ kind: 'agent', streaming: true, blocks: [] });
+    expect(rowOf(msg('a2', 'agent', []))).toBeNull();
   });
   test('the person’s pictures show as themselves, other files as names', () => {
     const r = rowOf(msg('u1', 'user', [text('look'), { type: 'file', file: file('f1', 'a.jpg', 'image/jpeg') }, { type: 'file', file: file('f2', 'b.pdf', 'application/pdf') }]));
@@ -164,23 +165,6 @@ describe('a reply’s parts, in order', () => {
 });
 
 describe('the work, folded', () => {
-  test('how long it worked: its tools’ first start to their last end', () => {
-    const t = { ...(tool('c1', 'Run ls', 'completed') as object), startedAt: 1000, endedAt: 9000 } as Part;
-    expect(workedFor({ parts: [t], createdAt: 500, updatedAt: 21_000 })).toBe(20_500);
-    expect(workedFor({ parts: [text('hi')], createdAt: 0, updatedAt: 5 })).toBeUndefined();
-    expect(rowOf(msg('a1', 'agent', [t, text('ok')], { createdAt: 500, updatedAt: 21_000 }))).toMatchObject({ workedMs: 20_500 });
-  });
-  test('as the line says it, in either language', () => {
-    expect(durationText(20_000, 'en')).toBe('20s');
-    expect(durationText(62_000, 'en')).toBe('1m 2s');
-    expect(durationText(3_720_000, 'en')).toBe('1h 2m');
-    expect(durationText(20_000, 'ar')).toBe('20 ث');
-    expect(durationText(200, 'en')).toBe('1s');
-  });
-  test('the step that runs now', () => {
-    expect(liveStep([{ id: 'a', text: 'A', status: 'done' }, { id: 'b', text: 'B', status: 'running' }])?.id).toBe('b');
-    expect(liveStep([{ id: 'a', text: 'A', status: 'done' }])).toBeUndefined();
-  });
   test('a step says its verb in Arabic, the command kept in its own order (as the window does)', () => {
     expect(stepWords('Ran npm test', 'ar')).toBe('شغّل \u2068npm test\u2069');
     expect(stepWords('Read a file', 'ar')).toBe('قرأ ملفا');
@@ -218,7 +202,7 @@ describe('a failed turn’s own words', () => {
 });
 
 describe("the chat's look on the phone (wave 3 #1)", () => {
-  const agent = (id: string, from?: string): Row => ({ kind: 'agent', id, text: 'hi', blocks: [], steps: [], streaming: false, working: false, stopped: false, ...(from ? { from } : {}), createdAt: 0 });
+  const agent = (id: string, from?: string): Row => ({ kind: 'agent', id, text: 'hi', blocks: [], steps: [], streaming: false, stopped: false, ...(from ? { from } : {}), createdAt: 0 });
   const user = (id: string): Row => ({ kind: 'user', id, text: 'hi', files: [], pictures: [], state: 'sent', createdAt: 0 });
 
   it('names the agent over its first reply, and again only when another agent answers', () => {
@@ -251,6 +235,15 @@ describe("the chat's look on the phone (wave 3 #1)", () => {
     expect(src).not.toContain('sentBubble');
     expect(src).toMatch(/mine: \{[^}]*backgroundColor: t\.c\.sent/);
     expect(src).toMatch(/reply: \{[^}]*backgroundColor: t\.c\.raised/);
-    expect(src).toContain("t('chat.look.worked', { time: durationText(workedMs, lang) })");
+  });
+
+  // the owner, 2027-01-02: no time spent is shown in a chat or a room, only what the agent does
+  it('shows no duration anywhere a reply is drawn', () => {
+    for (const file of ['../ui/Bubbles.tsx', '../ui/doing.tsx', './chatView.ts']) {
+      expect(readFileSync(join(__dirname, file), 'utf8')).not.toMatch(/durationText|workedMs|chat\.look\.worked|updatedAt - /);
+    }
+    const t = { ...(tool('c1', 'Run ls', 'completed') as object), startedAt: 1000, endedAt: 9000 } as Part;
+    expect(rowOf(msg('a1', 'agent', [t, text('ok')], { createdAt: 500, updatedAt: 21_000 }))).not.toHaveProperty('workedMs');
+    expect(Object.keys({ ...en, ...ar }).filter((k) => /worked/i.test(k))).toEqual([]);
   });
 });

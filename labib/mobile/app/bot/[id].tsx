@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { cards } from '../../src/core/approvals';
 import { isBusy, onlyOpening, replyHeads, rowsOf } from '../../src/core/chatView';
+import { activityOf, chatNow, doingWords, type Now } from '../../src/core/doing';
 import { isConnected } from '../../src/core/conn';
 import { isLocalThreadId, localThreadIdFor } from '../../src/core/outbox';
 import { shownRoster } from '../../src/core/rosterKept';
@@ -22,6 +23,7 @@ import { ApprovalCard } from '../../src/ui/ApprovalCard';
 import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
 import { RowView } from '../../src/ui/Bubbles';
 import { Composer } from '../../src/ui/Composer';
+import { Announce, useNows } from '../../src/ui/doing';
 import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { AppText, CircleButton, Dot, Header, KeyboardFrame, PopoverMenu, Screen, SearchPill, type PopoverItem } from '../../src/ui/kit';
@@ -37,7 +39,7 @@ const NONE: never[] = [];
 
 export default function BotChat() {
   const { id, thread: wanted } = useLocalSearchParams<{ id: string; thread?: string }>();
-  const { t } = useWords();
+  const { t, lang } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const router = useRouter();
@@ -100,6 +102,14 @@ export default function BotChat() {
   const place = useMemo(() => threads.find((x) => x.id === threadId)?.place, [threads, threadId]);
   const asking = useMemo(() => !!openQuestion(messages), [messages]);
   const waiting = useMemo(() => cards(pending.filter((p) => p.threadId === threadId), bots), [pending, threadId, bots]);
+  // what its face and the word beside the reply say; a message waiting for a free place isn't being worked on
+  const nows = useNows((m): Record<string, Now> => {
+    if (!threadId) return {};
+    const approval = m.data.pending.some((p) => p.threadId === threadId);
+    const doing = chatNow(m.data.messages[threadId] ?? NONE, approval);
+    return doing && (approval || !shownRoster(m).threads.find((x) => x.id === threadId)?.place) ? { chat: doing } : {};
+  });
+  const now = dimmed ? undefined : nows.chat;
 
   const menuItems: PopoverItem[] = useMemo(() => {
     if (!bot) return [];
@@ -138,12 +148,12 @@ export default function BotChat() {
     <Pressable
       style={({ pressed }) => [s.pill, pressed && { opacity: 0.78 }]}
       accessibilityRole="button"
-      accessibilityLabel={bot ? [t('team.settings', { name: bot.name }), leaderWords(bot)].filter(Boolean).join('. ') : undefined}
+      accessibilityLabel={bot ? [t('team.settings', { name: bot.name }), leaderWords(bot), now ? t(`state.${now.doing}`) : ''].filter(Boolean).join('. ') : undefined}
       onPress={bot ? () => { haptics.tick(); router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } : undefined}
     >
-      {bot ? <BotFace bot={bot} size={26} dimmed={dimmed} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : null}
+      {bot ? <BotFace bot={bot} size={30} dimmed={dimmed} activity={activityOf(now?.doing)} /> : null}
       <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 1 }}>{bot?.name ?? ''}</AppText>
-      {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }] }} /> : null}
+      {now ? <AppText size="note" tone="muted" numberOfLines={1}>{t(`state.${now.doing}`)}</AppText> : null}
     </Pressable>
   );
 
@@ -176,6 +186,7 @@ export default function BotChat() {
       ) : null}
 
       <StatusStrip />
+      <Announce lines={now ? [doingWords(now, lang)] : []} />
       {liveMeeting ? (
         <Pressable
           accessibilityRole="button"
@@ -229,7 +240,7 @@ export default function BotChat() {
           onEndReached={() => { if (threadId && chat?.loaded && chat.hasMore) void loadHistory(threadId); }}
           renderItem={({ item }) => (
             <Pressable onLongPress={item.kind === 'notice' ? undefined : () => { haptics.press(); setLongPressed(item.id); }} delayLongPress={350} accessibilityHint={t('msg.teach')}>
-              <RowView row={item} bot={bot} threadId={threadId} place={!!place?.messages.includes(item.id)} head={heads.has(item.id)} {...(item.kind === 'agent' && item.fromId ? { from: bots.find((b) => b.id === item.fromId) } : {})} />
+              <RowView row={item} bot={bot} threadId={threadId} place={!!place?.messages.includes(item.id)} head={heads.has(item.id)} {...(now && item.id === now.replyId ? { now } : {})} {...(item.kind === 'agent' && item.fromId ? { from: bots.find((b) => b.id === item.fromId) } : {})} />
             </Pressable>
           )}
           keyboardShouldPersistTaps="handled"

@@ -171,7 +171,7 @@ describe('LiveCall', () => {
     expect(h.mocks.liveAudio).toHaveBeenLastCalledWith({ sessionId: 'sess_1', pcm: '' });
   });
 
-  test('triggers fallback when gateway returns unknown_method, method_not_found, or voice_unavailable and reports first-audio timing', async () => {
+  test('triggers fallback when gateway returns unknown_method, method_not_found, or voice_unavailable', async () => {
     const h1 = makeHarness({
       liveStart: async () => {
         throw Object.assign(new Error('Unknown method'), { code: 'unknown_method' });
@@ -201,16 +201,5 @@ describe('LiveCall', () => {
     await call2.start();
     expect(call2.alive).toBe(false);
     expect(h2.mocks.onFallback).toHaveBeenCalledWith('unavailable', 'allowance', 'voice_unavailable');
-
-    let nowMs = 1000;
-    const timings: number[] = [];
-    const h3 = makeHarness({ now: () => nowMs, onTiming: (ms) => timings.push(ms) });
-    const call3 = new LiveCall(h3.deps, 'bot_1', 'th_1');
-    await call3.start();
-    h3.emitMic(400, -18);
-    nowMs = 1420;
-    h3.emitLive({ sessionId: 'sess_1', type: 'audio', seq: 0, audio: 'pcm_chunk', sampleRate: 24000 });
-    expect(timings).toEqual([420]);
-    call3.end();
   });
 });

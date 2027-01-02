@@ -31,8 +31,11 @@ export function starBox(size: number): { size: number; out: number; cut: number 
   return { size: star, out: 2, cut: Math.round(star * 0.54) };
 }
 
-/** The top corner it sits on: the right one in either language; at the free end of a row of overlapping faces (`starEnd`), the left one in Arabic. */
-export const starSide = (rtl: boolean, starEnd?: boolean): 'left' | 'right' => (starEnd && rtl ? 'left' : 'right');
+/**
+ * The top corner it sits on: the right one in either language; at the free end of a row of overlapping faces (`starEnd`),
+ * the left one in Arabic. A face showing what it does (`marked`) has its mark on the right, so the star steps to the left.
+ */
+export const starSide = (rtl: boolean, starEnd?: boolean, marked?: boolean): 'left' | 'right' => (marked || (starEnd && rtl) ? 'left' : 'right');
 
 /** Its place over the face, on the same corner as its cut. The face is a `PICTURE_BOX` (core/sides.ts), or Arabic would part the two. */
 export function starPlace(size: number, side: 'left' | 'right') {

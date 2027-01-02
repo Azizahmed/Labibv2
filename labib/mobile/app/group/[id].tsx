@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { roomHeads, roomRows } from '../../src/core/chatView';
+import { activityOf, doingWords, membersNow } from '../../src/core/doing';
 import { roleLine } from '../../src/core/team';
 import { groupNoteWords } from '../../src/core/groupNotes';
 import { isConnected } from '../../src/core/conn';
@@ -11,6 +12,7 @@ import { leadsTeam, teamFaces } from '../../src/core/leaderStar';
 import { shownManager, shownRoster } from '../../src/core/rosterKept';
 import { loadGroupHistory, sendToGroup, stopGroup } from '../../src/platform/app';
 import { RoomView } from '../../src/ui/Bubbles';
+import { Announce, NowLine, useNows } from '../../src/ui/doing';
 import { BotFace } from '../../src/ui/BotFace';
 import { Composer } from '../../src/ui/Composer';
 import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
@@ -52,14 +54,17 @@ export default function GroupRoom() {
   const blocked = !!useHomeNote()?.blocks;
   const members = useMemo(() => (group ? teamFaces(group, bots) : []), [group, bots]);
   const managerId = useApp(shownManager);
+  // what each member at work in this chat is doing: on its face in the header and on a line under the messages
+  const nows = useNows((m) => (group && !dimmed ? membersNow(m.data, group, key) : {}));
+  const atWork = bots.flatMap((b) => { const now = nows[b.id]; return now ? [{ bot: b, now }] : []; });
+  const leads = (botId: string) => !!group && leadsTeam(botId, group, bots, managerId);
 
   const head = (
     <View style={s.pill} accessibilityRole="header">
-      <View style={{ flexDirection: 'row' }}>{members.map(({ bot: b, leader }, i) => <View key={b.id} style={i ? { marginStart: -10 } : undefined}><BotFace bot={b} size={24} dimmed={dimmed} leader={leader} starEnd /></View>)}</View>
+      <View style={{ flexDirection: 'row' }}>{members.map(({ bot: b, leader }, i) => <View key={b.id} style={i ? { marginStart: -10 } : undefined}><BotFace bot={b} size={24} dimmed={dimmed} leader={leader} starEnd activity={activityOf(nows[b.id]?.doing)} /></View>)}</View>
       <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 0, maxWidth: '60%' }}>{group?.name ?? ''}</AppText>
       {/* its short description on the same line, the first to give way (wave 3 #2, the desktop's header) */}
       {group && roleLine(group) ? <AppText size="note" tone="muted" numberOfLines={1} auto style={{ flexShrink: 1 }}>{roleLine(group)}</AppText> : null}
-      {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }] }} /> : null}
     </View>
   );
 
@@ -67,6 +72,7 @@ export default function GroupRoom() {
     <Screen edges={['top', 'bottom']}>
       <Header back title={group?.name ?? ''} center={head} />
       <StatusStrip />
+      <Announce lines={atWork.map(({ bot: b, now }) => `${b.name}: ${doingWords(now, lang)}`)} />
       <KeyboardFrame>
         {/* nothing said yet: drawn beside the list, not in it (an inverted list turns what it holds upside down) */}
         {!rows.length && state?.loaded ? (
@@ -82,10 +88,16 @@ export default function GroupRoom() {
           data={rows}
           keyExtractor={(r) => r.id}
           contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md, flexGrow: 1 }}
+          // turned upside down, so this is at the bottom, under the newest message
+          ListHeaderComponent={atWork.length ? (
+            <View style={{ gap: space.sm }}>
+              {atWork.map(({ bot: b, now }) => <NowLine key={b.id} now={now} bot={b} name={b.name} color={b.color} leader={leads(b.id)} />)}
+            </View>
+          ) : undefined}
           ListFooterComponent={state?.loading ? <ActivityIndicator style={{ padding: space.lg }} color={c.muted} /> : undefined}
           onEndReachedThreshold={0.4}
           onEndReached={() => { if (id && state?.loaded && state.hasMore) void loadGroupHistory(id, chatId); }}
-          renderItem={({ item }) => <RoomView row={item} bots={bots} head={heads.has(item.id)} leader={!!group && !!item.botId && leadsTeam(item.botId, group, bots, managerId)} />}
+          renderItem={({ item }) => <RoomView row={item} bots={bots} head={heads.has(item.id)} leader={!!item.botId && leads(item.botId)} />}
           keyboardShouldPersistTaps="handled"
         />
         {blocked ? null : (

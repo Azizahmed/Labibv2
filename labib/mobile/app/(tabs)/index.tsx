@@ -10,6 +10,7 @@ import type { Bot, Group } from '@appubot/protocol';
 import { botWaits, type RosterRow } from '@appubot/chat-core';
 import { placeWords } from '@labib/outward';
 import { activeComputer } from '../../src/core/computers';
+import { activityOf, listNows } from '../../src/core/doing';
 import { isConnected } from '../../src/core/conn';
 import { cloudAddress } from '../../src/core/route';
 import { buildHomeRoster, type HomeListItem } from '../../src/core/rosterHome';
@@ -23,6 +24,7 @@ import { haptics } from '../../src/platform/haptics';
 import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
 import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
 import { ComputersSheet } from '../../src/ui/ComputersSheet';
+import { useNows } from '../../src/ui/doing';
 import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Button, CircleButton, Dot, Empty, KeyboardFrame, Screen, SearchPill } from '../../src/ui/kit';
@@ -75,6 +77,9 @@ export default function Home() {
     [bots, threads, groups, unread, waitingThreads, managerId, query],
   );
 
+  // what an agent does now isn't known until connected
+  const nows = useNows((m) => (connected ? listNows(m.data, [...pinned, ...items.flatMap((it) => (it.kind === 'bot' ? [it.row] : []))], groups) : {}));
+
   const onRefresh = async () => {
     setPulling(true);
     haptics.tick();
@@ -94,24 +99,26 @@ export default function Home() {
 
   const deviceIcon = isCloud ? 'cloud' : 'laptop';
 
-  // what an agent does now isn't known until connected
   const renderPinnedTile = (r: RosterRow) => {
     const needs = connected && r.presence === 'needs-you';
-    const working = connected && r.presence === 'working';
+    const now = nows[r.bot.id];
+    const word = now ? t(`state.${now.doing}`) : '';
     return (
       <Pressable
         key={r.bot.id}
         accessibilityRole="button"
-        accessibilityLabel={`${[r.bot.name, leaderWords(r.bot)].filter(Boolean).join('. ')}${r.unread ? `. ${t('bots.status.unread')}` : ''}`}
+        accessibilityLabel={`${[r.bot.name, leaderWords(r.bot), word].filter(Boolean).join('. ')}${r.unread ? `. ${t('bots.status.unread')}` : ''}`}
         onPress={() => openBot(r)}
         onLongPress={hydrated ? () => { haptics.press(); setHeld(r.bot); } : undefined}
         style={({ pressed }) => [s.pinTile, pressed && { opacity: 0.75 }]}
       >
         <View style={s.pinAvatarWrap}>
-          <BotFace bot={r.bot} size={72} dimmed={dimmed} activity={{ turn: working ? 'thinking' : null, waiting: needs, unread: r.unread }} />
+          <BotFace bot={r.bot} size={72} dimmed={dimmed} activity={{ ...activityOf(now?.doing), unread: r.unread }} />
           {needs ? <View style={s.pinDot}><Dot tone="attention" size={11} /></View> : r.unread ? <View style={s.pinDot}><Dot tone="unread" size={11} /></View> : null}
         </View>
         <AppText weight="medium" numberOfLines={1} auto style={{ textAlign: 'center', maxWidth: '100%' }}>{r.bot.name}</AppText>
+        {/* its line is always there, so nothing below moves when it starts to work */}
+        <AppText size="note" tone="muted" numberOfLines={1} style={{ textAlign: 'center' }}>{word || '\u00a0'}</AppText>
       </Pressable>
     );
   };
@@ -120,7 +127,8 @@ export default function Home() {
     if (item.kind === 'group') {
       const g = item.group;
       const working = connected && g.working.length > 0;
-      const subtitle = working ? t('groups.working') : item.preview || tn('groups.members', g.botIds.length);
+      const asks = g.botIds.some((b) => nows[`${g.id}:${b}`]?.doing === 'waiting');
+      const subtitle = asks ? t('state.waiting') : working ? t('groups.working') : item.preview || tn('groups.members', g.botIds.length);
       return (
         <Pressable
           accessibilityRole="button"
@@ -129,16 +137,19 @@ export default function Home() {
           style={({ pressed }) => [s.row, pressed && { backgroundColor: c.surface2 }]}
         >
           <View style={s.groupFaces}>
-            {teamFaces(g, bots).map(({ bot: b, leader }, i) => (
-              <View key={b.id} style={[s.groupFace, i > 0 && { marginStart: -14 }]}>
-                <BotFace bot={b} size={32} dimmed={dimmed} leader={leader} starEnd />
-              </View>
-            ))}
+            {teamFaces(g, bots).map(({ bot: b, leader }, i) => {
+              const now = nows[`${g.id}:${b.id}`];
+              return (
+                // a face showing what it does comes to the front, or the next one would cover its mark
+                <View key={b.id} style={[i > 0 && { marginStart: -14 }, now && { zIndex: 1 }]}>
+                  <BotFace bot={b} size={32} dimmed={dimmed} leader={leader} starEnd activity={activityOf(now?.doing)} />
+                </View>
+              );
+            })}
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <View style={s.rowTop}>
               <AppText weight="semibold" numberOfLines={1} auto style={{ flexShrink: 1 }}>{g.name}</AppText>
-              {working ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.72 }] }} /> : null}
               <View style={{ flex: 1 }} />
               <AppText size="note" tone="faint">{agoText(item.at, words)}</AppText>
             </View>
@@ -150,8 +161,10 @@ export default function Home() {
 
     const r = item.row;
     const needs = connected && r.presence === 'needs-you';
-    const working = connected && r.presence === 'working';
-    const line = botWaits(threads, r.bot.id) && !needs ? placeWords(lang).short : previewLine(item.preview, lang, (r.latest ?? r.chat)?.status === 'error') || (working ? t('bots.working') : needs ? t('bots.needsYou') : roleLine(r.bot) || t('home.sayHi'));
+    const now = nows[r.bot.id];
+    const line = botWaits(threads, r.bot.id) && !needs ? placeWords(lang).short
+      : now ? t(`state.${now.doing}`)
+      : previewLine(item.preview, lang, (r.latest ?? r.chat)?.status === 'error') || roleLine(r.bot) || t('home.sayHi');
     return (
       <Pressable
         accessibilityRole="button"
@@ -160,11 +173,10 @@ export default function Home() {
         onLongPress={hydrated ? () => { haptics.press(); setHeld(r.bot); } : undefined}
         style={({ pressed }) => [s.row, pressed && { backgroundColor: c.surface2 }]}
       >
-        <BotFace bot={r.bot} size={52} dimmed={dimmed} activity={{ turn: working ? 'thinking' : null, waiting: needs, unread: r.unread }} />
+        <BotFace bot={r.bot} size={52} dimmed={dimmed} activity={{ ...activityOf(now?.doing), unread: r.unread }} />
         <View style={{ flex: 1, gap: 2 }}>
           <View style={s.rowTop}>
             <AppText weight="semibold" numberOfLines={1} auto style={{ flexShrink: 1 }}>{r.bot.name}</AppText>
-            {working ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.72 }] }} /> : null}
             <View style={{ flex: 1 }} />
             {needs ? <Dot tone="attention" size={9} /> : r.unread ? <Dot tone="unread" size={9} /> : null}
             <AppText size="note" tone={r.unread ? 'accentStrong' : 'faint'}>{agoText(item.at, words)}</AppText>
@@ -278,7 +290,7 @@ const useStyles = makeStyles((t) => ({
   listContent: { paddingBottom: space.lg, flexGrow: 1 },
   pinnedGrid: {
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 28,
-    paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.xl,
+    paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.sm,
   },
   pinTile: { alignItems: 'center', gap: space.sm, width: 92 },
   pinAvatarWrap: { position: 'relative', width: 72, height: 72 },
@@ -292,7 +304,6 @@ const useStyles = makeStyles((t) => ({
   },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   groupFaces: { flexDirection: 'row', alignItems: 'center', width: 52, justifyContent: 'center' },
-  groupFace: {},
   bottomDock: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.sm,
