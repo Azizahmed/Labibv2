@@ -217,7 +217,7 @@ describe('the index follows the chats', () => {
     await app.quiet();
     expect(rows(app.search)).toEqual(await fromNothing(app));
     // and once quiet, it knows every chat it holds
-    for (const t of app.threads.list()) expect(held(app).find((h) => h.id === t.id)?.file, t.id).toBe(app.threads.fileMark(t.id));
+    for (const t of app.threads.list()) expect(held(app).find((h) => h.id === t.id)?.file || null, t.id).toBe(app.threads.fileMark(t.id)); // (one without a file has no mark)
     app.stop();
   }, 60_000);
 
