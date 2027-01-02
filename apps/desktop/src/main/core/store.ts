@@ -125,7 +125,7 @@ export function sweepStaleTmp(dir: string, now = Date.now()): void {
  * older version wrote it, a disk error) is moved aside as `<path>.corrupt-<time>` and its `.bak`, the version before,
  * is read instead. Throws only when there is no good copy.
  */
-export function readJson<T>(path: string, log: Logger = silentLogger): T | undefined {
+export function readJson<T>(path: string, log: Logger = silentLogger, onBackup?: () => void): T | undefined {
   if (!existsSync(path)) return undefined;
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as T;
@@ -133,6 +133,7 @@ export function readJson<T>(path: string, log: Logger = silentLogger): T | undef
     let older: T;
     try { older = JSON.parse(readFileSync(`${path}.bak`, 'utf8')) as T; } catch { throw e; }
     try { renameSync(path, `${path}.corrupt-${Date.now()}`); } catch { /* left where it is */ }
+    onBackup?.(); // LABIB: what is answered is older than what the file holds
     log.warn(`store: ${path} was unreadable; read its backup instead`, String(e));
     return older;
   }
@@ -444,6 +445,8 @@ export class ThreadStore {
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   /** LABIB: threads whose last write failed (a full disk, a file held open): written again until it goes through */
   private failing = new Set<string>();
+  /** LABIB: threads of which something on disk could not be read in this run: what is in memory is not all there is */
+  private partial = new Set<string>();
   private dir: string;
   private debounceMs: number;
   private o: Required<Omit<ThreadStoreOptions, 'debounceMs'>>;
@@ -496,8 +499,10 @@ export class ThreadStore {
 
   put(thread: Thread): void {
     thread = withOfferedModes(thread);
+    const known = this.byId.has(thread.id);
     this.byId.set(thread.id, thread);
     if (!this.messages.has(thread.id)) this.messages.set(thread.id, this.loadMessages(thread.id));
+    if (!known) this.partial.delete(thread.id); // LABIB: a new one has no file yet
     this.persistIndex();
     this.scheduleSave(thread.id);
   }
@@ -510,17 +515,18 @@ export class ThreadStore {
 
   private loadMessages(id: string): Message[] {
     try {
-      const tf = readJson<ThreadFile>(join(this.dir, `${id}.json`));
-      if (!tf) return [];
+      const tf = readJson<ThreadFile>(join(this.dir, `${id}.json`), silentLogger, () => this.partial.add(id));
+      if (!tf) { this.partial.add(id); return []; }
       const refs = Array.isArray(tf.archive) ? tf.archive.filter((r) => Number.isInteger(r?.n) && Number.isFinite(r.first) && Number.isFinite(r.last)) : [];
       if (refs.length) this.refs.set(id, refs);
-      const messages = parseMessages(tf.messages);
+      const messages = this.parse(id, tf.messages);
       // LABIB: a reply still being written when Labib quit (or crashed) was cut off then: no turn of this run has
       // touched the thread before it loads. Closed here, its question (kept in memory only, AgentBridgeService) no
       // longer looks open, so the chat box sends again instead of answering a question that is gone (Jadawel 1171 #85)
       if (endCutOff(messages)) this.scheduleSave(id);
       return messages;
     } catch (e) {
+      this.partial.add(id);
       this.log.warn(`store: could not read thread ${id}`, String(e));
       return [];
     }
@@ -545,9 +551,9 @@ export class ThreadStore {
         const raw = existsSync(gz)
           ? (JSON.parse(gunzipSync(readFileSync(gz)).toString('utf8')) as { messages: unknown })
           : readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`));
-        list = parseMessages(raw?.messages);
+        list = this.parse(id, raw?.messages);
       }
-      catch (e) { this.log.warn(`store: could not read archive ${n} of thread ${id}`, String(e)); list = []; }
+      catch (e) { this.partial.add(id); this.log.warn(`store: could not read archive ${n} of thread ${id}`, String(e)); list = []; }
     }
     this.chunks.set(key, list);
     while (this.chunks.size > this.o.chunkCache) this.chunks.delete(this.chunks.keys().next().value!);
@@ -698,14 +704,14 @@ export class ThreadStore {
 
   /**
    * LABIB: which write of a thread's file is on disk (its size and time), so the search index knows the very file it
-   * holds; 'none' without a file, null while newer messages wait to be written (or the file cannot be looked at).
+   * holds; null while newer messages wait to be written, or without a file to look at.
    */
   fileMark(id: string): string | null {
     if (this.timers.has(id)) return null;
     try {
       const s = statSync(join(this.dir, `${id}.json`), { bigint: true });
       return `${s.size}:${s.mtimeNs}`;
-    } catch (e) { return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'none' : null; }
+    } catch { return null; }
   }
 
   /** LABIB: a thread's messages piece by piece, read as `readAllMessages` does (nothing is kept in memory for it). */
@@ -714,8 +720,8 @@ export class ThreadStore {
     let hot = loaded;
     let refs = this.refs.get(id);
     if (!hot) {
-      const tf = readJson<ThreadFile>(join(this.dir, `${id}.json`), this.log);
-      hot = parseMessages(tf?.messages);
+      const tf = readJson<ThreadFile>(join(this.dir, `${id}.json`), this.log, () => this.partial.add(id));
+      hot = this.parse(id, tf?.messages);
       endCutOff(hot); // no turn of this run has touched it: as `loadMessages`, which also saves it
       refs = Array.isArray(tf?.archive) ? tf!.archive : [];
     }
@@ -729,6 +735,15 @@ export class ThreadStore {
     return { archive, hot, stale: () => this.messages.get(id) !== loaded || (!!loaded && this.refs.get(id) !== refs) };
   }
 
+  /** LABIB: whether all of a thread that was read in this run could be (a message this version does not know is left out) */
+  readWhole(id: string): boolean { return !this.partial.has(id); }
+
+  private parse(id: string, raw: unknown): Message[] {
+    const messages = parseMessages(raw);
+    if (!Array.isArray(raw) || messages.length !== raw.length) this.partial.add(id);
+    return messages;
+  }
+
   /** LABIB: an archived chunk from disk; null when it cannot be read */
   private readChunk(id: string, n: number): Message[] | null {
     try {
@@ -736,7 +751,7 @@ export class ThreadStore {
       const raw = existsSync(gz)
         ? (JSON.parse(gunzipSync(readFileSync(gz)).toString('utf8')) as { messages: unknown })
         : readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`));
-      return raw ? parseMessages(raw.messages) : null;
+      return raw ? this.parse(id, raw.messages) : null;
     } catch { return null; }
   }
 

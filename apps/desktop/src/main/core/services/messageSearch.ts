@@ -329,6 +329,8 @@ export class MessageSearchService {
       if (rows === null) continue;
       done.add(next.key);
       rest += rows;
+      // a part not read whole is never held: what is missing now may be there at the next start
+      if (!threads.readWhole(id)) unread = true;
       if (!unread) save('');
       await breathe();
       if (gone()) return true;
@@ -339,7 +341,7 @@ export class MessageSearchService {
     if (gone()) return true;
     if (rows === null) return false;
     // from here to the end nothing else runs
-    if (unread) { this.gaps = true; return true; }
+    if (unread || !threads.readWhole(id)) { this.gaps = true; return true; }
     let right = true;
     this.inTransaction(db, () => {
       if (seen) {

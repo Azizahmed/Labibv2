@@ -3,7 +3,7 @@
  * messages from search for good, so: random changes, stops and kills, then the index against one built from nothing.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Message, Thread } from '@appubot/protocol';
@@ -217,7 +217,7 @@ describe('the index follows the chats', () => {
     await app.quiet();
     expect(rows(app.search)).toEqual(await fromNothing(app));
     // and once quiet, it knows every chat it holds
-    for (const t of app.threads.list()) expect(held(app).find((h) => h.id === t.id)?.file ?? 'none', t.id).toBe(app.threads.fileMark(t.id));
+    for (const t of app.threads.list()) expect(held(app).find((h) => h.id === t.id)?.file, t.id).toBe(app.threads.fileMark(t.id));
     app.stop();
   }, 60_000);
 
@@ -340,6 +340,37 @@ describe('the index follows the chats', () => {
     app = new App(dir);
     await app.search.indexAll();
     expect(rows(app.search)).toHaveLength(60);
+    app.stop();
+  });
+
+  it('never counts a chat as indexed from what was left of it when it could not be read whole', async () => {
+    const dir = join(root, 'data');
+    let app = new App(dir);
+    for (const id of ['a', 'b', 'c', 'd']) fill(app, id, 60);
+    app.threads.flush();
+    app.kill();
+    const at = (...p: string[]) => join(dir, 'threads', ...p);
+    // an archived part out of reach while the chat is opened, a chat out of reach (its older copy is read), one gone for a moment, and a message of a later version
+    renameSync(at('d.json'), at('d.away'));
+    renameSync(at('a.archive', '2.json.gz'), at('away'));
+    renameSync(at('b.json'), at('b.away'));
+    mkdirSync(at('b.json'));
+    const later = JSON.parse(readFileSync(at('c.json'), 'utf8')) as { messages: unknown[] };
+    writeFileSync(at('c.json'), JSON.stringify({ ...later, messages: [...later.messages, { id: 'later', parts: 'unknown' }] }));
+    app = new App(dir);
+    for (const id of ['a', 'b', 'c', 'd']) app.threads.allMessages(id);
+    rmSync(at('b.json'), { recursive: true, force: true }); // (the store may have set it aside)
+    renameSync(at('b.away'), at('b.json'));
+    renameSync(at('d.away'), at('d.json'));
+    renameSync(at('away'), at('a.archive', '2.json.gz'));
+    await app.search.indexAll();
+    await app.quiet();
+    expect(held(app).filter((h) => h.file)).toEqual([]);
+    app.kill();
+    app = new App(dir);
+    await app.search.indexAll();
+    expect(rows(app.search)).toHaveLength(240);
+    expect(held(app).filter((h) => h.file).map((h) => h.id).sort()).toEqual(['a', 'b', 'd']);
     app.stop();
   });
 
