@@ -60,7 +60,15 @@ interface Phone {
   ip: string;
   bucket: Bucket;
   gone: boolean;
+  /** bytes sent to it since the last ping */
+  unpinged: number;
 }
+
+/**
+ * a phone is pinged after every this much sent to it, besides the beat: the beat's own ping waits behind a long message
+ * (a big account's first one takes minutes on a slow link), and the phone looked silent while it was still downloading
+ */
+const PING_EVERY_BYTES = 64 * 1024;
 
 export interface RelayStats {
   hosts: number;
@@ -448,6 +456,8 @@ export class Relay {
       this.counters.framesForwarded += 1;
       this.counters.bytesForwarded += f.payload.length;
       this.send(phone.ws, f.payload);
+      phone.unpinged += f.payload.length;
+      if (phone.unpinged >= PING_EVERY_BYTES && isOpen(phone.ws)) { phone.unpinged = 0; phone.ws.ping(); }
     } else if (f.type === RelayFrame.CLOSE) {
       this.forget(phone);
       this.shut(phone.ws, 1000, 'closed');
@@ -485,7 +495,7 @@ export class Relay {
 
     const id = host.nextStream;
     host.nextStream = host.nextStream >= 0xffffffff ? 1 : host.nextStream + 1;
-    const phone: Phone = { ws, id, host, ip, gone: false, bucket: new Bucket(L.phoneMsgsPerSec, L.phoneMsgsPerSec * 2, this.now) };
+    const phone: Phone = { ws, id, host, ip, gone: false, unpinged: 0, bucket: new Bucket(L.phoneMsgsPerSec, L.phoneMsgsPerSec * 2, this.now) };
     host.phones.set(id, phone);
     this.phoneCount += 1;
     this.phoneIps.add(ip);

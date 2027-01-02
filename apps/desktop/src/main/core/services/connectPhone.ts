@@ -25,6 +25,11 @@ const BULK_POLL_MS = 5;
 const PHONE_HIGH_WATER = 1024 * 1024;
 const PHONE_LOW_WATER = 256 * 1024;
 const BACKLOG_POLL_MS = 20;
+/**
+ * LABIB: the first message on a gateway socket (the hello, the whole account) goes in pieces this small, so a phone on a
+ * slow link sees it coming and doesn't give up (`GatewayClient` HELLO_QUIET_MS)
+ */
+const HELLO_CHUNK = 32 * 1024;
 const MAX_SOCKETS_PER_PHONE = 4;
 const MAX_REQUESTS_PER_PHONE = 24;
 /** a phone that takes none of an answer (no HTTP_ACK) for this long loses that request */
@@ -432,8 +437,9 @@ export class PhoneStream {
   private gatewayText(id: number, s: PhoneSocket, bytes: Uint8Array): void {
     if (this.sockets.get(id) !== s) return;
     if (bytes.length > CHANNEL_MESSAGE_MAX) { try { s.ws.close(1009, 'message too big'); } catch { /* ignore */ } return; }
+    const chunk = s.greeted ? CHANNEL_CHUNK : HELLO_CHUNK;
     let at = 0;
-    for (; bytes.length - at > CHANNEL_CHUNK; at += CHANNEL_CHUNK) this.send(Msg.WS_MORE, id, bytes.subarray(at, at + CHANNEL_CHUNK));
+    for (; bytes.length - at > chunk; at += chunk) this.send(Msg.WS_MORE, id, bytes.subarray(at, at + chunk));
     this.send(Msg.WS_TEXT, id, at ? bytes.subarray(at) : bytes);
     s.greeted = true;
     this.watchBacklog();

@@ -254,7 +254,13 @@ export class LinkPhone {
     this.send(Msg.WS_OPEN, id, jsonBytes({ path: '/ws' }));
     await this.next((m) => m.kind === Msg.WS_OPEN && m.id === id, ms);
     this.text(id, JSON.stringify({ type: 'connect', token, device: { id: deviceId, name: 'iPhone', platform: 'ios', appVersion: '1' } }));
-    return bytesText((await this.next((m) => m.kind === Msg.WS_TEXT && m.id === id, ms)).payload);
+    // LABIB: a long hello comes in small pieces
+    const parts: Uint8Array[] = [];
+    for (;;) {
+      const m = await this.next((x) => (x.kind === Msg.WS_MORE || x.kind === Msg.WS_TEXT) && x.id === id, ms);
+      parts.push(m.payload);
+      if (m.kind === Msg.WS_TEXT) return Buffer.concat(parts).toString('utf8');
+    }
   }
 
   /** GET `path` as request `id`, acknowledging the body as it comes, as the phone app does. */

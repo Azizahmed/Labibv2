@@ -36,7 +36,7 @@ import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
 import { SNAPSHOT_PATCH_FEATURE } from '@appubot/protocol'; // LABIB
 import { SentSnapshots } from './snapshotMarks'; // LABIB: a reconnect sends only what changed
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, COMPUTER_FRAMES_FEATURE, ConnectFrameSchema, GATEWAY_FEATURES, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
@@ -90,6 +90,8 @@ interface Conn {
   desk?: boolean;
   /** its events and answers packed into fewer frames (a client that reads batches, on a route in BATCH_WINDOW_MS) */
   outbox?: Outbox;
+  /** LABIB: it draws the screenshots of computer use, and asked for them (`COMPUTER_FRAMES_FEATURE`) */
+  frames?: boolean;
 }
 
 type Delta = EventPayload<'message.delta'>;
@@ -293,7 +295,7 @@ export class Gateway {
   private sentSnapshots = new SentSnapshots();
   /** the channel's own sockets (SECURE_PATH): one phone stream each, run by ConnectService; their peer and liveness */
   private secureWss: WebSocketServer;
-  private secure = new Map<WebSocket, { ip: string; alive: boolean }>();
+  private secure = new Map<WebSocket, { ip: string; alive: boolean; read: number /* LABIB */ }>();
   /** channel sockets per address (`addressKey`), from the upgrade on, and the new ones each address opened lately */
   private secureByAddress = new Map<string, number>();
   private secureTries = new Map<string, { n: number; until: number }>();
@@ -793,7 +795,7 @@ export class Gateway {
     }
     const ip = this.cloud ? peerAddress : peer.ip ?? normalizeIp(req.socket.remoteAddress);
     this.secureWss.handleUpgrade(req, socket, head, (ws) => {
-      const entry = { ip, alive: true };
+      const entry = { ip, alive: true, read: 0 };
       this.secure.set(ws, entry);
       ws.on('pong', () => { entry.alive = true; });
       ws.on('close', () => { this.secure.delete(ws); release(); });
@@ -875,6 +877,7 @@ export class Gateway {
     conn.isPairedDevice = a.kind === 'device';
     if (a.kind === 'device' && a.device.memberId && this.cloud) conn.member = a.device.memberId;
     const windowMs = f.features?.includes(BATCH_FEATURE) ? BATCH_WINDOW_MS[conn.route] ?? 0 : 0;
+    conn.frames = f.features?.includes(COMPUTER_FRAMES_FEATURE); // LABIB
     if (windowMs > 0) conn.outbox = { windowMs, items: [], bytes: 0, sentAt: -Infinity };
     // signed in through a channel stream: that stream is a paired phone's, it keeps its place
     this.ctx.s.connect.vouch(conn.stream);
@@ -1147,6 +1150,8 @@ export class Gateway {
    * A screenshot goes to each watcher at its own tier: the bot's full-quality frame re-encoded (smaller, JPEG) for
    * that device's link, each tier encoded once per frame. This Mac's own window at the best tier gets the frame as
    * it is (no encode). A link too far behind skips the frame.
+   * LABIB: only to a device that asked (`conn.frames`): a whole screenshot a step held up the chat on a slow link, and
+   * nothing drew it. Nothing is encoded for the others, and they still hear of the step (`computer.action`).
    */
   private broadcastFrame(e: BusEvent, only?: Conn): void {
     const frame = e.payload as { data: string; mimeType: string; width: number; height: number; threadId?: string };
@@ -1161,7 +1166,7 @@ export class Gateway {
       return raw;
     };
     for (const c of only ? [only] : this.conns) {
-      if (!c.authed || c.role === 'agent' || c.ws.readyState !== WebSocket.OPEN) continue;
+      if (!c.frames || !c.authed || c.role === 'agent' || c.ws.readyState !== WebSocket.OPEN) continue;
       if (!seesEvent(this.ctx, e.event, { threadId: frame.threadId }, this.callerOfConn(c))) continue; // LABIB: never a colleague's chat's picture
       const tier = nextTier(c.link, c.ws.bufferedAmount, liveModeFor(c.route));
       if (tier !== null) this.deliver(c, rawFor(tier === 0 && c.link.local ? -1 : tier), e);
@@ -1184,6 +1189,9 @@ export class Gateway {
     }
     // the gateway sockets the channel replays answer pings themselves: the phone's own channel socket is what says it's gone
     for (const [ws, s] of this.secure) {
+      // LABIB: bytes came since the last beat (a long upload on a slow link, the pong behind it): it is there, as on the relay
+      const read = (ws as unknown as { _socket?: { bytesRead?: number } })._socket?.bytesRead ?? s.read;
+      if (read !== s.read) { s.read = read; s.alive = true; }
       if (!s.alive) { ws.terminate(); continue; }
       s.alive = false;
       try { ws.ping(); } catch { /* ignore */ }

@@ -79,6 +79,12 @@ export const IMESSAGE_FEATURE = 'imessage';
  */
 export const UNSEND_FEATURE = 'unsend';
 /**
+ * LABIB: `computer-frames`: a device that names it gets a picture of the screen after each step of computer use
+ * (`computer.frame`), while `settings.computer.liveView` is on. No screen of ours draws them today, and each is a whole
+ * screenshot, so it isn't among `GATEWAY_FEATURES` (every client names all of those): one that draws them asks itself.
+ */
+export const COMPUTER_FRAMES_FEATURE = 'computer-frames';
+/**
  * LABIB: `snapshot-patch`: a client that names it keeps the last snapshot and says which (`snapshotId`); one that comes
  * back without a gap is sent what changed in it since (`snapshotPatch`) instead of all of it (snapshotPatch.ts).
  */

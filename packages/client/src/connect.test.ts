@@ -671,6 +671,96 @@ describe('GatewayClient over Labib Connect', () => {
     s.close();
   });
 
+  /** LABIB: a big account's hello on a slow link: a socket that says when it last heard something (as a RelaySocket does), on the fake clock */
+  function slowHello(heard: boolean, connectTimeoutMs?: number) {
+    vi.useFakeTimers();
+    const socks: { heardAt?: number; readyState: number; closed: boolean; onopen: (() => void) | null; onmessage: ((e: { data: unknown }) => void) | null; onerror: null; onclose: null; send(): void; close(): void }[] = [];
+    const states: [number, string, string?][] = [];
+    const t0 = Date.now();
+    const c = new GatewayClient({
+      baseUrl: 'http://192.168.1.5:7890', token: 'tok', device: { id: 'd', name: 'n', platform: 'ios', appVersion: '1' }, ...(connectTimeoutMs ? { connectTimeoutMs } : {}),
+      openSocket: () => {
+        const s = { ...(heard ? { heardAt: 0 } : {}), readyState: 1, closed: false, onopen: null, onmessage: null, onerror: null, onclose: null, send: () => undefined, close() { this.closed = true; } };
+        socks.push(s);
+        return s;
+      },
+    });
+    c.onState((s, e) => states.push([Date.now() - t0, s, e]));
+    c.connect();
+    const piece = () => { if (heard) socks[0]!.heardAt = Date.now(); };
+    const hello = () => socks[0]!.onmessage!({ data: JSON.stringify({ type: 'hello', ok: true, snapshot: {}, deviceId: 'd', role: 'full', serverVersion: '1', seq: 1 }) });
+    return { c, socks, states, piece, hello };
+  }
+
+  test('a hello that is still coming is waited for past the limit; one that stops is given up on 10 s after its last piece', async () => {
+    try {
+      const a = slowHello(true);
+      for (let i = 0; i < 14; i++) { await vi.advanceTimersByTimeAsync(6000); a.piece(); expect(a.c.arriving).toBe(true); }
+      a.hello();
+      expect(a.states.map((s) => s[1])).toEqual(['connecting', 'connected']);
+      expect(a.socks).toHaveLength(1);
+      expect(a.c.arriving).toBe(false);
+      a.c.close();
+
+      const b = slowHello(true);
+      for (let i = 0; i < 4; i++) { await vi.advanceTimersByTimeAsync(6000); b.piece(); }
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(b.c.state).toBe('connecting');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(b.states.at(-1)).toEqual([34_000, 'reconnecting', 'connect timeout']);
+      expect(b.socks[0]!.closed).toBe(true);
+      b.c.close();
+    } finally { vi.useRealTimers(); }
+  });
+
+  test('silence is noticed as soon as before: at the limit, for a socket that hears nothing and for one that can’t say', async () => {
+    try {
+      for (const heard of [true, false]) {
+        const a = slowHello(heard);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(a.states.at(-1)).toEqual([10_000, 'reconnecting', 'connect timeout']);
+        a.c.close();
+      }
+      // a cloud computer's long limit (it may be waking) is not cut short by an early piece
+      const b = slowHello(true, 190_000);
+      await vi.advanceTimersByTimeAsync(1000);
+      b.piece();
+      await vi.advanceTimersByTimeAsync(188_999);
+      expect(b.c.state).toBe('connecting');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(b.c.state).toBe('reconnecting');
+      b.c.close();
+    } finally { vi.useRealTimers(); }
+  });
+
+  test('a hello that drips for ever is given up on after ten minutes', async () => {
+    try {
+      const a = slowHello(true);
+      for (let i = 0; i < 125; i++) { await vi.advanceTimersByTimeAsync(5000); if (a.states.length === 1) a.piece(); }
+      expect(a.states[1]).toEqual([600_000, 'reconnecting', 'connect timeout']);
+      a.c.close();
+    } finally { vi.useRealTimers(); }
+  });
+
+  test('a RelaySocket says when the computer was last heard from, and an open that waits behind other data is waited for', async () => {
+    const w = world();
+    const s = session(w, { openTimeoutMs: 1500 });
+    await s.ready;
+    const first = s.openSocket('/ws');
+    await new Promise<void>((r) => { first.onopen = () => r(); });
+    expect(Date.now() - first.heardAt).toBeLessThan(1000);
+    // the computer's answer to the next one is stuck behind a long message on the same link
+    const mac = w.transports[0]!;
+    const held = vi.spyOn(mac, 'send').mockImplementation(() => undefined);
+    const second = s.openSocket('/ws');
+    for (let i = 0; i < 9; i++) { await tick(200); mac.fromMac(Msg.WS_MORE, first._id, new Uint8Array(10)); }
+    expect(s.state).toBe('ready');
+    expect(second.readyState).toBe(0);
+    // now nothing comes at all
+    await vi.waitFor(() => expect(s.state).toBe('closed'), { timeout: 5000 });
+    held.mockRestore();
+  });
+
   test('http base URLs are unchanged', () => {
     const c = new GatewayClient({ baseUrl: 'http://100.64.0.1:7890/', token: 't k', device: { id: 'd', name: 'n', platform: 'ios', appVersion: '1' } });
     expect(c.wsUrl()).toBe('ws://100.64.0.1:7890/ws');
