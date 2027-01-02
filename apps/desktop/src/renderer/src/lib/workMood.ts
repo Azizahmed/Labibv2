@@ -8,6 +8,8 @@ import { useStore } from './store';
 
 export function useWorkMood(botId: string | undefined, threadId?: string): BotMood | undefined {
   return useStore((s) => {
+    // LABIB: an agent at rest names no chat: nothing to look for (every row asks this on every change of the store)
+    if (!threadId && !botId) return undefined;
     const t = threadId ? s.threads.find((x) => x.id === threadId) : s.threads.find((x) => x.botId === botId && x.status === 'running');
     if (!t || t.status !== 'running') return undefined;
     const c = s.convo[t.id];

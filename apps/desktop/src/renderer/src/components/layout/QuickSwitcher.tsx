@@ -257,6 +257,13 @@ function threadRow(t: Thread, botName: string, withBot: boolean): Row {
  * palette (⌘1…⌘9 a bot, ⌘N, ⌘F, ⌘, as everywhere).
  */
 export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () => void }) {
+  // LABIB: nothing of it is there while closed (2027-01-02). It follows every chat, so kept mounted it listed every
+  // agent, chat and action again for each piece of any reply. The dialog opens and closes in one frame: no motion is lost
+  return open ? <Palette onClose={onClose} /> : null;
+}
+
+/** LABIB: the palette while it is open; each opening starts afresh (an empty field, the first page, the latest picks) */
+function Palette({ onClose }: { onClose: () => void }) {
   const bots = useStore((s) => s.bots);
   const threads = useStore((s) => s.threads);
   const selectedBotId = useStore((s) => s.selectedBotId);
@@ -271,7 +278,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   const [filter, setFilter] = useState<'all' | 'messages' | 'files' | 'bots' | 'threads' | 'actions'>('all');
   const [ftsHits, setFtsHits] = useState<MessageSearchHit[]>([]);
   const [files, setFiles] = useState<LibraryItem[]>([]); // LABIB: files a query finds
-  const [picks, setPicks] = useState<PalettePick[]>([]);
+  const [picks] = useState<PalettePick[]>(loadPicks);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   // a combobox over a listbox: focus stays in the field, the highlighted row is its active descendant
@@ -289,12 +296,10 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   }, [searching]);
   const pageId = stack[stack.length - 1]?.id ?? null;
 
-  useEffect(() => { if (open) { setQ(''); setStack([]); setActive(0); setFilter('all'); setFtsHits([]); setFiles([]); setPicks(loadPicks()); } }, [open]);
-
   // Live FTS5 global message search (`search.messages`) across every chat on the computer
   useEffect(() => {
     const trimmed = query.trim();
-    if (!open || pageId || trimmed.length < 2) { setFtsHits([]); return; }
+    if (pageId || trimmed.length < 2) { setFtsHits([]); return; }
     let live = true;
     const timer = setTimeout(() => {
       void searchMessages(trimmed, filter === 'messages' ? 24 : MESSAGE_LIMIT).then((r) => {
@@ -302,21 +307,21 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       }).catch(() => { if (live) setFtsHits([]); });
     }, 120);
     return () => { live = false; clearTimeout(timer); };
-  }, [open, pageId, query, filter]);
+  }, [pageId, query, filter]);
 
   // LABIB: files shared in any chat, by name or the words beside them (the Library's own search)
   useEffect(() => {
     const trimmed = query.trim();
-    if (!open || pageId || trimmed.length < 2) { setFiles([]); return; }
+    if (pageId || trimmed.length < 2) { setFiles([]); return; }
     let live = true;
     const timer = setTimeout(() => {
       void rpc('files.library', { query: trimmed, limit: filter === 'files' ? 24 : FILE_LIMIT })
         .then((r) => { if (live) setFiles(r.items); }, () => { if (live) setFiles([]); });
     }, 120);
     return () => { live = false; clearTimeout(timer); };
-  }, [open, pageId, query, filter]);
+  }, [pageId, query, filter]);
 
-  const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme, open]);
+  const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme]);
   const page = pageId ? sub[pageId] : null;
 
   const view = useMemo<Group[]>(() => {
@@ -403,7 +408,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
 
     // In messages (T3's message search, over what this app holds: the chats opened or fetched ahead, ≤ 40): the
     // chats whose messages say it that aren't listed already, the best match of each, the closest and newest first
-    const matcher = open ? messageMatcher(query) : null;
+    const matcher = messageMatcher(query);
     if (!matcher) return filter === 'all' ? out : out.filter((g) => g.id === filter);
     const listed = new Set(out.flatMap((g) => g.rows.map((r) => r.key)));
     const found: { t: Thread; who: string; quality: number; at: number; text: string; ranges: SearchRange[] }[] = [];
@@ -446,7 +451,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     const allGroups = messageRows.length ? [...out, { id: 'messages', label: t('labib.app.qs.inMessages') /* LABIB: Arabic */, rows: messageRows }] : out;
     if (filter === 'all') return allGroups;
     return allGroups.filter((g) => (filter === 'bots' ? g.id === 'bots' || g.id === 'groups' : filter === 'actions' ? g.id === 'actions' || g.id === 'settings' : g.id === filter));
-  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, open, ftsHits, files, filter]);
+  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, ftsHits, files, filter]);
 
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
   // the list changes under the highlight as chats move: it stays in range
@@ -527,7 +532,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   const empty = page ? t('labib.app.qs.nothingPick') : t('labib.app.qs.noMatch'); // LABIB: in the interface's language
   return (
     <Dialog
-      open={open}
+      open
       onClose={onClose}
       hideClose
       label={t('labib.app.qs.label') /* LABIB: Arabic */}
