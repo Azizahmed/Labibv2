@@ -101,10 +101,10 @@ describe('whatsNew', () => {
       });
       for (let i = 1; i < days.length; i++) expect(days[i - 1]!, RELEASES[i]!.version).toBeGreaterThanOrEqual(days[i]!);
       // the days so far whose later releases had news of their own
-      expect(RELEASES.map((r) => r.version).filter((v) => !v.endsWith('.1'))).toEqual(['2026.1231.2', '2026.1229.3', '2026.1229.2', '2026.1227.5', '2026.1227.4', '2026.1227.3', '2026.1227.2', '2026.1225.3', '2026.1225.2']);
+      expect(RELEASES.map((r) => r.version).filter((v) => !v.endsWith('.1'))).toEqual(['2027.102.2', '2026.1231.2', '2026.1229.3', '2026.1229.2', '2026.1227.5', '2026.1227.4', '2026.1227.3', '2026.1227.2', '2026.1225.3', '2026.1225.2']);
       // from the day Labib began to the newest day of work
       expect(RELEASES.at(-1)!.version).toBe('2026.1125.1');
-      expect(RELEASES[0]!.version).toBe('2027.102.1');
+      expect(RELEASES[0]!.version).toBe('2027.102.2');
     });
 
     it('tell someone on an earlier release of the day what the later one brought', () => {

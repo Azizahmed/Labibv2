@@ -10,6 +10,29 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2027.102.2',
+    features: [
+      {
+        id: 'plans-for-you-or-your-company',
+        title: 'Plans for you, or for your company',
+        description: 'Choose Individuals or Businesses, and the page shows only the plans for that choice. To start a team, write the company’s name, choose how many people you are, then invite them by email.',
+        ar: { title: 'باقات للأفراد وباقات للأعمال', description: 'اختر أفراد أو أعمال، فتظهر لك باقات اختيارك وحدها. ولإنشاء فريق، اكتب اسم الشركة وحدد عدد الأشخاص، ثم ادعهم بالبريد.' },
+      },
+      {
+        id: 'start-from-your-phone',
+        title: 'Start with Labib from your phone',
+        description: 'Sign in, choose a plan and open your cloud computer in the Android app, without a computer. Companies can invite their people from it too.',
+        ar: { title: 'ابدأ مع لبيب من جوالك', description: 'سجّل الدخول واختر باقتك وافتح كمبيوترك السحابي من تطبيق Android، من دون كمبيوتر. ويمكن للشركات دعوة موظفيها منه أيضا.' },
+      },
+      {
+        id: 'the-face-shows-the-work',
+        title: 'The agent’s face shows what it is doing',
+        description: 'It thinks, works, writes and waits for you, in place of a count of seconds.',
+        ar: { title: 'وجه الوكيل يبين ما يعمله', description: 'يتحرك وجهه وهو يفكر ويعمل ويكتب وينتظر ردك، بدلا من عداد الثواني.' },
+      },
+    ],
+  },
+  {
     version: '2027.102.1',
     features: [
       {

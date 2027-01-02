@@ -170,3 +170,14 @@ Tests 32 and 33 need the cloud computer updated and the website published first.
 | 57 | Open Settings | Four short groups, and the rest under Advanced |
 | 58 | Search for a file by its name | The file is in the results and opens |
 | 59 | On the cloud computer, ask an agent to make a small text file and send it to you | The file arrives at the first try |
+
+## 9. With version 2027.102.2 (Android 0.2.16)
+
+| Test | Do this | You should see |
+|---|---|---|
+| 60 | On `labib.bot/pricing`, press «أفراد», then «أعمال» | The plans, prices and the line above them change with your choice |
+| 61 | Under «أعمال», choose 6 people, then press «إنشاء الفريق» | Labib opens in the browser on the business plans, with 6 people already chosen |
+| 62 | Phone, signed out: press start, sign in with Google or an email code | The plans page opens by itself |
+| 63 | Phone: choose «أعمال» and press the button without a company name | It asks for the name and opens its field |
+| 64 | Ask an agent for something that takes a while | Its face moves while it thinks, works and writes. No count of seconds |
+| 65 | Open the admin page on `labib.bot` | What can't wait is first, and going back keeps your place |
