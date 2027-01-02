@@ -3,10 +3,9 @@
  * paired computers with checkmark on the active one, active workspace row, and Pair / Manage actions.
  */
 import { useRouter } from 'expo-router';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { PAIRED_COMPUTERS_MAX } from '@appubot/protocol';
 import { PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/brand';
-import { pricingPage } from '../core/about';
 import { activeComputer } from '../core/computers';
 import { connLabel, routeLabel } from '../core/conn';
 import { entriesOf, hasCloud, runsLine } from '../core/oneLabib';
@@ -26,7 +25,7 @@ export function ComputersSheet({ open, onClose, onOpenWorkspaces }: {
   onOpenWorkspaces?: () => void;
 }) {
   const router = useRouter();
-  const { t, rtl, lang } = useWords();
+  const { t, rtl } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const file = useApp((m) => m.computers);
@@ -48,7 +47,7 @@ export function ComputersSheet({ open, onClose, onOpenWorkspaces }: {
           onPress={() => {
             haptics.tick();
             onClose();
-            void Linking.openURL(pricingPage(lang));
+            router.push({ pathname: '/start', params: { path: 'new' } });
           }}
           style={({ pressed }) => [s.cloudCard, pressed && { opacity: 0.85 }]}
         >

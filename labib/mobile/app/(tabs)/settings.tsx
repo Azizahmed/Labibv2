@@ -9,15 +9,18 @@ import { Alert, Linking, ScrollView, View } from 'react-native';
 import { deleteAccountPage, downloadPage } from '../../src/core/about';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, routeLabel } from '../../src/core/conn';
-import { entryOf, shownName } from '../../src/core/oneLabib';
+import { entryOf, isCloudCopy, shownName } from '../../src/core/oneLabib';
 import { cloudAddress } from '../../src/core/route';
 import { teamWorkspaces } from '../../src/core/members';
 import type { LangSetting } from '../../src/core/i18n';
 import type { ThemeSetting } from '../../src/core/theme';
+import { cloudErrorKey } from '../../src/core/cloudStart';
+import { cloud, openAccountPage, useCloud } from '../../src/platform/cloud';
 import { setLanguage, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { AppText, Button, Dot, Header, Row, Screen, SearchPill, Section, Switch } from '../../src/ui/kit';
+import { ltr } from '../../src/ui/start/parts';
 import { useShown } from '../../src/ui/workspaceHooks';
 import { BrakeSection } from '../../src/ui/BrakeSection';
 import { MuteRow } from '../../src/ui/WorkspaceSheet';
@@ -47,6 +50,9 @@ export default function Settings() {
   const bots = useApp((m) => m.data.bots);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
+  const signedIn = useCloud((s) => s.signedIn);
+  const email = useCloud((s) => s.view?.account?.email);
+  const [accountBusy, setAccountBusy] = useState(false);
 
   const computer = activeComputer(computers);
   const onCloud = !!computer && !!cloudAddress(computer);
@@ -62,6 +68,16 @@ export default function Settings() {
       { text: t('computers.unpair'), style: 'destructive', onPress: () => { setBusy(true); void unpair(computer.id).finally(() => setBusy(false)); } },
     ]);
   };
+
+  const account = (what: () => Promise<unknown>) => {
+    if (accountBusy) return;
+    setAccountBusy(true);
+    void what().catch((e: unknown) => Alert.alert(t(cloudErrorKey(e)))).finally(() => setAccountBusy(false));
+  };
+  const confirmSignOut = () => Alert.alert(t('account.signOut.title'), t('account.signOut.body'), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('start.signOut'), style: 'destructive', onPress: () => account(() => cloud.signOut()) },
+  ]);
 
   const pushNote =
     push.state === 'denied' ? t('settings.push.denied')
@@ -91,12 +107,17 @@ export default function Settings() {
   const showPushOn = match(t('settings.notifications'), t('settings.push.on'), pushNote);
   const showPushPrev = match(t('settings.notifications'), t('settings.push.previews'), t('settings.push.previews.hint'));
   const showDelete = match(t('settings.account'), t('settings.deleteAccount'), t('settings.deleteAccount.hint'));
+  const showSignIn = !signedIn && match(t('settings.account'), t('account.signIn'), t('account.signIn.hint'));
+  const showPlan = signedIn && match(t('settings.account'), t('account.plan'), t('account.plan.hint'), email);
+  const showCloud = signedIn && !computers.computers.some(isCloudCopy) && match(t('settings.account'), t('account.cloud'));
+  const showSignOut = signedIn && match(t('settings.account'), t('start.signOut'));
+  const showAccount = showSignIn || showPlan || showCloud || showSignOut || showDelete;
   const showVersion = match(t('settings.about'), t('settings.version'));
   const showUpdate = match(t('settings.about'), t('settings.update'), t('settings.update.hint'));
 
   const anyMatched = showComputer || showComputers || showShares || showTeam || showGroups || showApps || showTasks || showWs
     || matchedTeams.length > 0 || matchedThemes.length > 0 || showVoice || matchedLangs.length > 0
-    || showPushOn || showPushPrev || showDelete || showVersion || showUpdate
+    || showPushOn || showPushPrev || showAccount || showVersion || showUpdate
     || match(t('brake.stop'), t('brake.start'));
 
   return (
@@ -202,9 +223,13 @@ export default function Settings() {
         ) : null}
 
         {/* the page asks again who it is, and waits 14 days; the app stores want the way to it here */}
-        {showDelete ? (
-          <Section title={t('settings.account')}>
-            <Row bareIcon danger icon="trash" label={t('settings.deleteAccount')} value={t('settings.deleteAccount.hint')} onPress={() => { void Linking.openURL(deleteAccountPage(lang)); }} last trailing={chevron} />
+        {showAccount ? (
+          <Section title={t('settings.account')} {...(email ? { footer: t('start.as', { email: ltr(email) }) } : {})}>
+            {showSignIn ? <Row bareIcon icon="cloud" label={t('account.signIn')} value={t('account.signIn.hint')} onPress={() => router.push({ pathname: '/start', params: { path: 'existing' } })} last={!showDelete} trailing={chevron} /> : null}
+            {showCloud ? <Row bareIcon icon="cloud" label={t('account.cloud')} onPress={() => router.push('/start')} last={!showPlan && !showSignOut && !showDelete} trailing={chevron} /> : null}
+            {showPlan ? <Row bareIcon icon="star" label={t('account.plan')} value={t('account.plan.hint')} onPress={() => account(openAccountPage)} last={!showSignOut && !showDelete} trailing={chevron} /> : null}
+            {showSignOut ? <Row bareIcon icon="external" label={t('start.signOut')} onPress={confirmSignOut} last={!showDelete} /> : null}
+            {showDelete ? <Row bareIcon danger icon="trash" label={t('settings.deleteAccount')} value={t('settings.deleteAccount.hint')} onPress={() => { void Linking.openURL(deleteAccountPage(lang)); }} last trailing={chevron} /> : null}
           </Section>
         ) : null}
 

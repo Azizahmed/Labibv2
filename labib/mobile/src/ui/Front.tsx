@@ -22,7 +22,7 @@ function Mark({ kind, eyes, width }: { kind: MarkKind; eyes: MarkEyes; width: nu
 /** what is on the card's edge: Labib, or the phone finding a computer */
 export type FrontTop = { eyes: MarkEyes } | { find: 'computer' | 'cloud' };
 
-export function Front({ top = { eyes: 'open' }, onBack, children }: { top?: FrontTop; onBack?: () => void; children: ReactNode }) {
+export function Front({ top = { eyes: 'open' }, onBack, footer, children }: { top?: FrontTop; onBack?: () => void; /** stays at the bottom while the card scrolls (a plan's button) */ footer?: ReactNode; children: ReactNode }) {
   const { t, rtl, lang } = useWords();
   const s = useStyles();
   const other = lang === 'ar' ? 'en' : 'ar';
@@ -49,6 +49,7 @@ export function Front({ top = { eyes: 'open' }, onBack, children }: { top?: Fron
             <View style={s.card}>{children}</View>
           </View>
         </ScrollView>
+        {footer ? <View style={s.footer}><View style={s.column}>{footer}</View></View> : null}
       </KeyboardFrame>
     </Screen>
   );
@@ -109,6 +110,7 @@ const useStyles = makeStyles((t) => ({
   lang: { minHeight: tap, justifyContent: 'center', paddingHorizontal: space.sm },
   page: { flexGrow: 1, paddingHorizontal: space.lg, paddingBottom: space.xl },
   column: { width: '100%', maxWidth: 440, alignSelf: 'center' },
+  footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.c.border, backgroundColor: t.c.bg },
   face: { height: 98, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', marginBottom: -1 },
   scene: { height: 118, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: space.md, marginBottom: -1 },
   wire: { flexDirection: 'row', gap: 7, marginBottom: 40 },

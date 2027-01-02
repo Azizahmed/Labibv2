@@ -171,7 +171,7 @@ else works as before: signing in, its own computer, a team it is already on. Two
 
 - `GET /account/plan` (a page, with the sign-in pages' cookie; signed out it goes through `/sign-in`) and a personal plan's portal link both land on the website, `https://labib.bot[/en]/account/#plan&t=<pass>`. The pass is good once and for two minutes, travels only in the fragment, and `POST /v1/auth/site` (P) `{ t }` trades it for `{ token }`, a session of that browser's own. A team's billing stays at `/account/teams/:id`.
 - The confirmation code is worked out from `challenge` and `publicKey` on each side; the backend neither makes nor sends it.
-- A phone has no backend session: it sees and answers requests through its paired computer (`signin.list`, `signin.answer`).
+- The phone app has an account session too (`/v1/auth/otp/*`, or Google through `/auth/google/start` and `/v1/auth/token`): for signing in, the plans, paying and pairing with the cloud computer (`labib/mobile/src/core/cloudAccount.ts`). App requests stay as they were: it sees and answers requests through its paired computer (`signin.list`, `signin.answer`).
 - The row keeps hashes: of the `id`, and of the address asked for (keyed). It goes after a day.
 - A browser's own sign-in page returns to `https://<extension id>.chromiumapp.org/signed-in` for the ids in `EXTENSION_IDS`.
 

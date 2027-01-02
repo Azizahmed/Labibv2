@@ -71,6 +71,7 @@
     "./notices": "./src/notices/index.ts",
     "./signIn": "./src/signIn/index.ts",
     "./accountPages": "./src/accountPages/index.ts",
+    "./planPages": "./src/accountPages/planPages.ts",
     "./webFront": "./src/webFront/index.ts",
     "./kashida": "./src/kashida.ts"
   },

@@ -276,8 +276,9 @@ Each package is private ESM, run as source, and tested with `pnpm --filter @labi
 
 - **Platform:** Expo SDK 58 with expo-router. The package is `sa.labib.app` and the link scheme is `labib://`.
 - **What it does:** it is a screen onto a computer. It pairs by QR or with `labib://pair`, then shows chats, rooms, approvals, the team, the Marketplace and calls over the end-to-end channel.
+- **First run with an account:** `app/welcome.tsx` offers two ways in, and `app/start.tsx` does the rest: sign in, plans, payment page, setting up, opening. What it shows is worked out in `src/core/cloudStart.ts` (the web version's rules, `@labib/ui` `webScreen`); `src/core/cloudAccount.ts` talks to the backend. The browser comes back through `labib://cloud/...` (`app/cloud/`).
 - **Strings:**
-  - The interface text is in `src/core/strings.ts`, `teamStrings.ts` and `voiceStrings.ts`.
+  - The interface text is in `src/core/strings.ts`, `startStrings.ts`, `teamStrings.ts` and `voiceStrings.ts`.
   - `locales/*.json` holds only the iOS permission strings.
   - The tab bar sets its own direction. Other screens pick up Android's mirroring only at the next launch.
 - **Demo:** `pnpm -C labib/mobile demo` runs a real core with a fake agent.

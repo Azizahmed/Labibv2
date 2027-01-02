@@ -7,9 +7,11 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { ownName, shownName } from '../core/oneLabib';
+import { activeComputer } from '../core/computers';
+import { isCloudCopy, ownName, shownName } from '../core/oneLabib';
 import type { MessageKey } from '../core/i18n';
 import { retryConnection } from '../platform/app';
+import { useCloud } from '../platform/cloud';
 import { haptics } from '../platform/haptics';
 import { HomeNoteView, useHomeNote } from './HomeNote';
 import { useApp, useQuietConn, useWords } from './hooks';
@@ -28,6 +30,10 @@ export function StatusStrip() {
   const { c } = useTheme();
   const s = useStyles();
   const [why, setWhy] = useState(false);
+  // a cloud computer takes this phone back by the account: no code to scan from anywhere
+  const signedIn = useCloud((x) => x.signedIn);
+  const onCloud = useApp((m) => { const x = activeComputer(m.computers); return !!x && isCloudCopy(x); });
+  const byAccount = signedIn && onCloud;
   const note = useHomeNote();
   if (note && !note.quiet) return <HomeNoteView note={note} />;
   const moving = note ? <HomeNoteView note={note} /> : null;
@@ -67,7 +73,7 @@ export function StatusStrip() {
         </View>
       ) : null}
       {conn.phase === 'offline' ? <Button size="sm" variant="secondary" icon="refresh" label={t('common.retry')} onPress={retryConnection} style={{ alignSelf: 'flex-start' }} /> : null}
-      {conn.phase === 'unauthorized' ? <Button size="sm" variant="primary" label={t('conn.pairAgain')} onPress={() => router.push('/pair')} style={{ alignSelf: 'flex-start' }} /> : null}
+      {conn.phase === 'unauthorized' ? <Button size="sm" variant="primary" label={t('conn.pairAgain')} onPress={() => router.push(byAccount ? '/start' : '/pair')} style={{ alignSelf: 'flex-start' }} /> : null}
     </View>
     </>
   );

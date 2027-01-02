@@ -1,45 +1,48 @@
 /**
- * The first run: what Labib is (bots that work on your computer; this phone is their screen), what the phone does for
- * you, and one button to pair. Shown whenever no computer is paired; the pairing screen does the rest.
+ * The first screen, shown while this phone has no computer: the two ways in with a Labib account (a new one, with a
+ * cloud computer of their own; or the one they have), and, below them, a code from Labib on the person's own computer.
  */
-import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { Redirect, useRouter } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import type { StartPath } from '../src/core/cloudStart';
+import { hasComputer } from '../src/platform/app';
+import { cloud } from '../src/platform/cloud';
 import { haptics } from '../src/platform/haptics';
-import { useWords } from '../src/ui/hooks';
-import { Front, FrontButton, FrontHead } from '../src/ui/Front';
-import { Icon, type IconName } from '../src/ui/Icon';
+import { Front, FrontHead, Or } from '../src/ui/Front';
+import { useApp, useWords } from '../src/ui/hooks';
+import { Icon } from '../src/ui/Icon';
 import { AppText } from '../src/ui/kit';
-import { makeStyles, radius, space, useTheme } from '../src/ui/theme';
-
-const POINTS: { icon: IconName; key: 'welcome.point.chat' | 'welcome.point.approve' | 'welcome.point.private' }[] = [
-  { icon: 'bots', key: 'welcome.point.chat' },
-  { icon: 'approvals', key: 'welcome.point.approve' },
-  { icon: 'lock', key: 'welcome.point.private' },
-];
+import { Way } from '../src/ui/start/parts';
+import { makeStyles, space, useTheme } from '../src/ui/theme';
 
 export default function Welcome() {
   const router = useRouter();
-  const { t } = useWords();
+  const { t, rtl } = useWords();
   const { c } = useTheme();
   const s = useStyles();
+  const paired = useApp(hasComputer);
+  const start = (path: StartPath) => { cloud.choosePath(path); router.push('/start'); };
+  if (paired) return <Redirect href="/" />;
   return (
     <Front>
       <FrontHead title={t('welcome.title')} line={t('welcome.body')} />
-      <View style={s.points}>
-        {POINTS.map((p) => (
-          <View key={p.key} style={s.point}>
-            <Icon name={p.icon} size={20} color={c.accentStrong} />
-            <AppText style={{ flex: 1 }} weight="medium">{t(p.key)}</AppText>
-          </View>
-        ))}
+      <View style={{ gap: space.md }}>
+        <Way main icon="sparkle" title={t('welcome.new')} hint={t('welcome.new.hint')} onPress={() => start('new')} />
+        <Way icon="cloud" title={t('welcome.existing')} hint={t('welcome.existing.hint')} onPress={() => start('existing')} />
       </View>
-      <FrontButton label={t('welcome.start')} icon="qr" onPress={() => { haptics.press(); router.push('/pair'); }} haptic={false} />
-      <AppText size="small" tone="muted">{t('welcome.needs')}</AppText>
+      <Or label={t('start.or')} />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('welcome.pair')} accessibilityHint={t('welcome.pair.hint')} onPress={() => { haptics.press(); router.push('/pair'); }} style={({ pressed }) => [s.pair, pressed && { opacity: 0.6 }]}>
+        <Icon name="qr" size={20} color={c.fg2} />
+        <View style={{ flex: 1 }}>
+          <AppText weight="medium">{t('welcome.pair')}</AppText>
+          <AppText size="small" tone="muted">{t('welcome.pair.hint')}</AppText>
+        </View>
+        <Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={18} color={c.faint} />
+      </Pressable>
     </Front>
   );
 }
 
-const useStyles = makeStyles((t) => ({
-  points: { gap: space.md, padding: space.md, borderRadius: radius.control, backgroundColor: t.c.surface2 },
-  point: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+const useStyles = makeStyles(() => ({
+  pair: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingHorizontal: space.xs },
 }));

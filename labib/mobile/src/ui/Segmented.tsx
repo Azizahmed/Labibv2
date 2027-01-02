@@ -70,7 +70,8 @@ const useStyles = makeStyles((t) => ({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   fill: { alignSelf: 'stretch' },
   item: { alignItems: 'center', justifyContent: 'center' },
-  itemFill: { flex: 1, minWidth: 0 },
+  // sharing the width, an entry needs no room of its own beside its words: a small phone keeps them whole
+  itemFill: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
   lift: { shadowColor: t.c.shadow, shadowOpacity: 0.12, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   pressed: { opacity: 0.7 },
   off: { opacity: 0.45 },
