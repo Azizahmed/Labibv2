@@ -404,7 +404,8 @@ describe.skipIf(!pgUrl)('the panel on Postgres', () => {
     const id = (await h.ctx.repo.accounts.one({ email: 'a@example.com' }))!.id;
     const team = (await h.ctx.repo.teams.find({}))[0]!;
     const a = await admin(h, OWNER);
-    expect(await h.services.panel.overview()).toMatchObject({ customers: 3, payingCustomers: 2, teams: 1, monthlyHalalas: 8_900 + 19_900 + 2 * 7_500 });
+    // the operator's own account is no customer
+    expect(await h.services.panel.overview()).toMatchObject({ customers: 2, staffAccounts: 1, payingCustomers: 2, teams: 1, monthlyHalalas: 8_900 + 19_900 + 2 * 7_500 });
     for (const p of [...READS, '/v1/admin/customers?q=example', `/v1/admin/customers/${id}`, `/v1/admin/teams/${team.id}`]) expect((await a.call('GET', p)).status, p).toBe(200);
     expect((await a.call('POST', `/v1/admin/customers/${id}/suspend`, { reason: 'abuse report 12', confirm: 'a@example.com' })).status).toBe(200);
     expect((await h.call('GET', '/v1/account', { token })).json.error.code).toBe('suspended');
