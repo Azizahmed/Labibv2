@@ -1094,3 +1094,36 @@ Where the time shows today:
 
 - Computer and web: `LiveElapsed` (`features/chat/LiveTimer.tsx`), used in `AgentTurn.tsx` (the working row), `WorkTrail.tsx`, `ToolRow.tsx` and `features/groups/GroupView.tsx`. After the reply: `labib.app.work.workedFor` and `replyMetaWords` in `ReplyHead.tsx`.
 - Phone: `workedFor` in `labib/mobile/src/core/chatView.ts`, and the words `chat.worked`.
+
+## 2027-01-02 · the admin panel tried by hand, as the owner and as each employee
+
+Asked by the owner. Logged first; not built. The live panel was only read (25 sections, all open). Everything that changes something was done on a private copy on this PC with invented people: owner, support, finance, technical, view only.
+
+**Serious**
+
+1. A technical employee can remove a server, stop it, or add a new one with no authenticator code and no second look. A server added at a plain `http` address that does not answer was accepted and became the only active one: new customers' computers would go there. The one guard: a server with computers on it cannot be removed. (`setServerState`, `addServer`, `createEnrolToken` in `labib/server/src/panel/service.ts`)
+2. "Remove" on a server works at one press, for the owner too. On the live panel the button is there on `oci1`. (`AdminConsole.tsx`, `handleServerState`)
+
+**Should be fixed before customers**
+
+3. "Needs your attention" says nothing is due while new complaints wait, an outage is open, cards are refused again and again, or a payment is "Paid, not delivered". The live list has three such payments. (`OpsService.dueNow`)
+4. Text being typed (an answer to a customer) is lost when another section is opened, with no warning.
+5. After a part of a payment is given back, the rest can never be refunded from the panel, and nothing says so before. (`OpsActs.refundMeans`)
+6. An invoice can be saved as "issued" with no number and no link, and then leaves the list of missing invoices.
+7. A bank dispute is accepted for an order that does not exist; the answer to the bank then fails.
+8. There is no button to delete a customer's account or call it off. The server can do both (`/v1/admin/customers/:id/delete`).
+9. Technical staff see every customer's payments and prices on the customer's page, though the payments section is closed to them. So does support. Decide who needs it.
+
+**Smaller**
+
+10. Refreshing the page, or changing the language, goes back to the first page.
+11. Customers: the first 100 only, newest first, no filter for paying or late. Search finds email and name, not an order number or a company.
+12. A complaint can be given to someone who cannot answer it (finance, view only).
+13. A cost with no amount ticks "costs recorded" in the launch list.
+14. The automatic "we got your message" email has the title "A reply from Labib's team".
+15. Staff: after an error, the last person's secret key stays on the page under the error.
+16. The audit log and reports are wider than their box on a large screen; the log shows account numbers, not emails.
+17. Labib's own staff are counted as customers.
+18. The foot of the page is on two lines again on a large screen (asked as one line on 2026-12-29).
+
+**Worked**: wrong sign-ins all get one answer; a code works once; five wrong codes lock; an idle session ends after 30 minutes; a removed employee is out at once; each role is refused what is not theirs (every request by all 5 roles); refund, free days, new email, suspending, a company's new manager; every kind of record; a complaint from the customer's page to the answer and back, seen by that customer alone; the outage on the status page; a price notice refused without 30 days; English; phone width.
