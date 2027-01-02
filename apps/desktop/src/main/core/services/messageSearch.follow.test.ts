@@ -374,6 +374,21 @@ describe('the index follows the chats', () => {
     app.stop();
   });
 
+  it('finds nothing of a chat deleted just before a kill, though the list still has it', async () => {
+    const dir = join(root, 'data');
+    let app = new App(dir);
+    await app.search.indexAll();
+    fill(app, 'a', 60);
+    await app.quiet();
+    app.threads.delete('a'); // its files go at once, the list is written a moment later
+    app.kill();
+    app = new App(dir);
+    await app.search.indexAll();
+    expect(app.threads.get('a')).toBeTruthy();
+    expect(rows(app.search)).toEqual([]);
+    app.stop();
+  });
+
   it('a message deleted from the archive stays deleted after a restart', async () => {
     const dir = join(root, 'data');
     let app = new App(dir);

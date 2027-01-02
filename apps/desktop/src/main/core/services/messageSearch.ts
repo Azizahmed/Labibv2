@@ -296,7 +296,7 @@ export class MessageSearchService {
   /**
    * LABIB: a chat's rows made the same as its messages: the pieces not yet held, then the recent messages, each message
    * written only if its rows differ. What no message accounts for goes. Only then, and only if its file is on disk as
-   * read and no reply is being written, does the chat count as indexed. Answers false when the chat changed meanwhile
+   * read whole and no reply is being written, does the chat count as indexed. Answers false when the chat changed meanwhile
    * and it has to start over; `wait` false: the recent messages in one go, so it cannot. `trust` false: compared even
    * when the file looks like the one held (it was just written).
    */
@@ -341,7 +341,8 @@ export class MessageSearchService {
     if (gone()) return true;
     if (rows === null) return false;
     // from here to the end nothing else runs
-    if (unread || !threads.readWhole(id)) { this.gaps = true; return true; }
+    if (!threads.readWhole(id)) unread = true;
+    if (unread) this.gaps = true;
     let right = true;
     this.inTransaction(db, () => {
       if (seen) {
@@ -351,12 +352,13 @@ export class MessageSearchService {
           }
         }
         rest = this.rowsOf(db, id) - rows;
-      } else if (this.rowsOf(db, id) !== rest + rows) {
+      } else if (!unread && this.rowsOf(db, id) !== rest + rows) {
         right = false;
         done.clear();
         rest = 0;
       }
-      save(right && whole && !pieces.hot.some((m) => m.status === 'streaming') ? file! : '');
+      if (unread) { done.clear(); rest = 0; }
+      save(right && whole && !unread && !pieces.hot.some((m) => m.status === 'streaming') ? file! : '');
     });
     return right;
   }

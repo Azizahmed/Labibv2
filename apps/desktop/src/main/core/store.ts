@@ -721,7 +721,7 @@ export class ThreadStore {
     let refs = this.refs.get(id);
     if (!hot) {
       const tf = readJson<ThreadFile>(join(this.dir, `${id}.json`), this.log, () => this.partial.add(id));
-      hot = this.parse(id, tf?.messages);
+      hot = tf ? this.parse(id, tf.messages) : []; // no file: an empty chat, which `fileMark` has no mark for
       endCutOff(hot); // no turn of this run has touched it: as `loadMessages`, which also saves it
       refs = Array.isArray(tf?.archive) ? tf!.archive : [];
     }
