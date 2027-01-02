@@ -34,7 +34,7 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, COMPUTER_FRAMES_FEATURE, ConnectFrameSchema, GATEWAY_FEATURES, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
@@ -88,6 +88,8 @@ interface Conn {
   desk?: boolean;
   /** its events and answers packed into fewer frames (a client that reads batches, on a route in BATCH_WINDOW_MS) */
   outbox?: Outbox;
+  /** LABIB: it draws the screenshots of computer use, and asked for them (`COMPUTER_FRAMES_FEATURE`) */
+  frames?: boolean;
 }
 
 type Delta = EventPayload<'message.delta'>;
@@ -871,6 +873,7 @@ export class Gateway {
     conn.isPairedDevice = a.kind === 'device';
     if (a.kind === 'device' && a.device.memberId && this.cloud) conn.member = a.device.memberId;
     const windowMs = f.features?.includes(BATCH_FEATURE) ? BATCH_WINDOW_MS[conn.route] ?? 0 : 0;
+    conn.frames = f.features?.includes(COMPUTER_FRAMES_FEATURE); // LABIB
     if (windowMs > 0) conn.outbox = { windowMs, items: [], bytes: 0, sentAt: -Infinity };
     // signed in through a channel stream: that stream is a paired phone's, it keeps its place
     this.ctx.s.connect.vouch(conn.stream);
@@ -1135,6 +1138,8 @@ export class Gateway {
    * A screenshot goes to each watcher at its own tier: the bot's full-quality frame re-encoded (smaller, JPEG) for
    * that device's link, each tier encoded once per frame. This Mac's own window at the best tier gets the frame as
    * it is (no encode). A link too far behind skips the frame.
+   * LABIB: only to a device that asked (`conn.frames`): a whole screenshot a step held up the chat on a slow link, and
+   * nothing drew it. Nothing is encoded for the others, and they still hear of the step (`computer.action`).
    */
   private broadcastFrame(e: BusEvent, only?: Conn): void {
     const frame = e.payload as { data: string; mimeType: string; width: number; height: number; threadId?: string };
@@ -1149,7 +1154,7 @@ export class Gateway {
       return raw;
     };
     for (const c of only ? [only] : this.conns) {
-      if (!c.authed || c.role === 'agent' || c.ws.readyState !== WebSocket.OPEN) continue;
+      if (!c.frames || !c.authed || c.role === 'agent' || c.ws.readyState !== WebSocket.OPEN) continue;
       if (!seesEvent(this.ctx, e.event, { threadId: frame.threadId }, this.callerOfConn(c))) continue; // LABIB: never a colleague's chat's picture
       const tier = nextTier(c.link, c.ws.bufferedAmount, liveModeFor(c.route));
       if (tier !== null) this.deliver(c, rawFor(tier === 0 && c.link.local ? -1 : tier), e);
