@@ -13,6 +13,7 @@ import { RoutineSchema, newId, type Message, type MethodParams, type Routine, ty
 import { skippedRoutinesText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import type { StoredRoutineRun } from '../store';
+import { RunReplies } from './runReplies';
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
 
@@ -21,8 +22,11 @@ export const ROUTINE_RUNS_KEPT = 2000;
 /** a run whose reply can't be found is still starting this long, then counts as failed */
 const RUN_START_MS = 10 * 60_000;
 
+/** LABIB: how long `runsSoon` reads chats before it lets other work go first */
+const READ_SLICE_MS = 8;
+
 /** How a run went, from its reply (undefined: no reply found). */
-export function runStatus(reply: Pick<Message, 'status' | 'error'> | undefined, at: number, now = Date.now()): RoutineRun['status'] {
+export function runStatus(reply: { status: Message['status']; error?: unknown } | undefined, at: number, now = Date.now()): RoutineRun['status'] {
   if (!reply) return now - at < RUN_START_MS ? 'running' : 'failed';
   if (reply.status === 'streaming') return 'running';
   if (reply.status === 'cancelled') return 'cancelled';
@@ -87,7 +91,11 @@ export class RoutinesService {
   private waits = new Map<string, ReturnType<typeof setTimeout>>();
   private offCloud: (() => void) | null = null;
 
-  constructor(private ctx: CoreCtx) {}
+  /** LABIB: how the runs' replies ended, without loading their chats */
+  private replies: RunReplies;
+  private stopped = false;
+
+  constructor(private ctx: CoreCtx) { this.replies = new RunReplies(ctx.store.threads, ctx.store.runReplies); }
 
   list(): Routine[] { return this.ctx.store.routines.get(); }
   private require(id: string): Routine {
@@ -105,6 +113,7 @@ export class RoutinesService {
    */
   start(o: { catchUp?: boolean; now?: number } = {}): void {
     this.started = true;
+    this.stopped = false;
     const catchUp = o.catchUp ?? !!this.ctx.deps.cloud;
     const now = o.now ?? Date.now();
     // LABIB: with synced copies, what was missed waits until it is known which of them runs (`takeOver`)
@@ -358,23 +367,45 @@ export class RoutinesService {
 
   /** The runs that started in [from, to), oldest first, each with how it went (read from its reply). */
   runs(from: number, to: number): RoutineRun[] {
-    const kept = this.ctx.store.routineRuns.get().filter((x) => x.at >= from && x.at < to);
-    const replies = new Map<string, Map<string, Message>>();
-    const replyOf = (threadId: string, id: string): Message | undefined => {
-      let byId = replies.get(threadId);
-      if (!byId) {
-        byId = new Map();
-        try { for (const m of this.ctx.store.threads.getMessages(threadId)) if (m.role === 'agent') byId.set(m.id, m); } catch { /* a chat since removed */ }
-        replies.set(threadId, byId);
-      }
-      return byId.get(id);
-    };
+    const kept = this.keptIn(from, to);
+    const replies = new Map([...this.replyIds(kept)].map(([threadId, ids]) => [threadId, this.replies.of(threadId, ids)]));
     const now = Date.now();
     return kept.map((x) => ({
       routineId: x.routineId, botId: x.botId, at: x.at, ...(x.threadId ? { threadId: x.threadId } : {}), ...(x.manual ? { manual: true } : {}),
       // LABIB: one that waits for a free place on the cloud computer hasn't failed: it is still to come
-      status: x.skipped ? 'skipped' : x.messageId && this.ctx.s.chat.waitsForPlace(x.messageId) ? 'running' : runStatus(x.threadId && x.messageId ? replyOf(x.threadId, x.messageId) : undefined, x.at, now),
+      status: x.skipped ? 'skipped' : x.messageId && this.ctx.s.chat.waitsForPlace(x.messageId) ? 'running' : runStatus((x.threadId && x.messageId && replies.get(x.threadId)?.[x.messageId]) || undefined, x.at, now),
     }));
+  }
+
+  /**
+   * LABIB: `runs` for a window (`routines.runs`): the chats it has to look into are read a few milliseconds at a time,
+   * so a month of them, the first time, doesn't hold up everything else this computer does.
+   */
+  async runsSoon(from: number, to: number): Promise<RoutineRun[]> {
+    let slice = performance.now();
+    for (const [threadId, ids] of this.replyIds(this.keptIn(from, to))) {
+      // another window asking at the same time may have read it meanwhile
+      if (this.replies.ready(threadId, ids)) continue;
+      this.replies.of(threadId, ids);
+      if (performance.now() - slice < READ_SLICE_MS) continue;
+      await new Promise((r) => setImmediate(r));
+      if (this.stopped) return [];
+      slice = performance.now();
+    }
+    this.replies.prune(new Set(this.ctx.store.routineRuns.get().flatMap((x) => (x.threadId ? [x.threadId] : []))));
+    return this.runs(from, to);
+  }
+
+  private keptIn(from: number, to: number): StoredRoutineRun[] {
+    return this.ctx.store.routineRuns.get().filter((x) => x.at >= from && x.at < to);
+  }
+
+  /** LABIB: the chats of these runs, each with the replies of every run kept in it (so one reading serves any span) */
+  private replyIds(runs: readonly StoredRoutineRun[]): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    for (const x of runs) if (x.threadId && x.messageId) out.set(x.threadId, []);
+    for (const x of this.ctx.store.routineRuns.get()) if (x.threadId && x.messageId) out.get(x.threadId)?.push(x.messageId);
+    return out;
   }
 
   /* ------------------------------------------------------- AppuBot Cloud */
@@ -433,6 +464,7 @@ export class RoutinesService {
     for (const w of this.waits.values()) clearTimeout(w);
     this.waits.clear();
     this.started = false;
+    this.stopped = true;
     this.offCloud?.();
     this.offCloud = null;
   }

@@ -782,7 +782,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'teach.input': (p) => s.teach.viewerInput(p),
 
     'routines.list': () => s.routines.list(),
-    'routines.runs': (p) => s.routines.runs(p.from, p.to),
+    'routines.runs': (p) => s.routines.runsSoon(p.from, p.to), // LABIB: a slice at a time
     'routines.create': (p) => {
       const routine = s.routines.create(p);
       s.analytics.capture('routine_created', { deliver_to: routine.deliverTo });
