@@ -9,7 +9,7 @@
  * engine save them.
  */
 import { create } from 'zustand';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type RefObject } from 'react';
 import { GatewayClient, cloudDirectUrl, directSession } from '@appubot/client';
 import { fromBase64Url, type CloudConnection, type FileAttachment } from '@appubot/protocol';
 import { cloudGateway, errorMessage, fileUrl } from '../../lib/gateway';
@@ -23,6 +23,9 @@ import { forgetShown } from '../../lib/imageCache';
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 import { IS_WEB } from '../../lib/platform'; // LABIB
 import { inertType } from './webRules'; // LABIB
+import { useGallery } from '../chat/imageGallery'; // LABIB
+import { PreviewLine, type Claim, type Near } from './previewLine'; // LABIB
+import { watchNear } from './nearScreen'; // LABIB
 
 export { progressLabel } from './remoteFileCore';
 
@@ -84,7 +87,8 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     const l = useCloudLink.getState();
     await cloudClientReady(l.team);
   },
-  fetchBytes: async (ref, onProgress) => {
+  // LABIB: small copies for the tiles, when the computer makes them, are asked for here and in `showPreview`
+  fetchBytes: async (ref, onProgress, signal) => {
     const client = cloudGateway();
     if (mock() || (client && !(client instanceof GatewayClient))) {
       if (!client) throw new Error('Your Labib computer isn’t connected');
@@ -96,17 +100,20 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     const session = directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
     const res = await session.request(
       { method: 'GET', path: `/files/${encodeURIComponent(ref.id)}?download=1`, headers: { authorization: `Bearer ${info.token}` } },
-      undefined, { onProgress },
+      undefined, { onProgress, ...(signal ? { signal } : {}) }, // LABIB: signal
     );
     if (res.status === 404) throw new Error('That file isn’t on the computer any more.');
     if (res.status !== 200) throw new Error(`The download failed (${res.status}).`);
     return res.body;
   },
-  onProgress: (key, p) => useRemoteFiles.setState((s) => {
-    const progress = { ...s.progress };
-    if (p) progress[key] = p; else delete progress[key];
-    return { progress };
-  }),
+  onProgress: (key, p) => {
+    useRemoteFiles.setState((s) => {
+      const progress = { ...s.progress };
+      if (p) progress[key] = p; else delete progress[key];
+      return { progress };
+    });
+    line.look(); // LABIB: one that has been heard from may give up its place
+  },
 };
 
 /** main's cache, where this main has one (read on every use: absent until main is restarted after an update) */
@@ -153,8 +160,12 @@ const loader = new RemoteFileLoader({ ...deps, makeThumb, get disk() { return di
 /* ---------- thumbnails and players ---------- */
 
 const SRCS_MAX = 300;
-/** previews asked for, and when one last failed (tried again after a while or when the computer connects) */
-const previewing = new Set<string>();
+/** LABIB: and at most this many bytes of them: they are whole files where no small copy is kept (the web) */
+const SRCS_BYTES = 128 * 1024 * 1024;
+const sizes = new Map<string, number>();
+/** LABIB: pictures being looked for on this computer first */
+const looking = new Set<string>();
+/** when a preview last failed (tried again after a while or when the computer connects) */
 const failedAt = new Map<string, number>();
 const RETRY_MS = 30_000;
 
@@ -162,28 +173,73 @@ function showBytes(key: string, bytes: Uint8Array, mimeType: string): void {
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: IS_WEB ? inertType(mimeType) : mimeType })); // LABIB: webRules.ts
   useRemoteFiles.setState((s) => {
     const srcs = { ...s.srcs, [key]: url };
-    const keys = Object.keys(srcs);
     const dropped = new Set<string>();
-    for (const k of keys.slice(0, Math.max(0, keys.length - SRCS_MAX))) {
+    // LABIB: the oldest first until both limits hold, never one a place near the screen shows, and none under an open gallery
+    sizes.set(key, bytes.length);
+    let total = 0;
+    let count = 0;
+    for (const k of Object.keys(srcs)) { total += sizes.get(k) ?? 0; count += 1; }
+    for (const k of useGallery.getState().gallery ? [] : Object.keys(srcs)) {
+      if (count <= SRCS_MAX && total <= SRCS_BYTES) break;
+      if (k === key || line.near(k)) continue;
+      total -= sizes.get(k) ?? 0;
+      count -= 1;
       URL.revokeObjectURL(srcs[k]!);
       dropped.add(srcs[k]!);
       delete srcs[k];
+      sizes.delete(k);
     }
     if (dropped.size) forgetShown((src) => dropped.has(src));
     return { srcs };
   });
 }
 
-function loadPreview(ref: RemoteRef, mimeType: string): void {
-  const key = refKey(ref);
-  if (previewing.has(key) || useRemoteFiles.getState().srcs[key]) return;
+// LABIB: pictures come over a few at a time, only for places near the screen (previewLine.ts, nearScreen.ts)
+/** not shown yet, and not failed a moment ago */
+function missing(key: string): boolean {
+  if (useRemoteFiles.getState().srcs[key]) return false;
   const failed = failedAt.get(key);
-  if (failed && Date.now() - failed < RETRY_MS) return;
-  previewing.add(key);
-  void loader.show(ref, mimeType)
-    .then((p) => { if (p) showBytes(key, p.bytes, p.mimeType); })
-    .catch((e: unknown) => { failedAt.set(key, Date.now()); console.warn('[cloud] preview', ref.id, errorMessage(e)); })
-    .finally(() => previewing.delete(key));
+  return !failed || Date.now() - failed >= RETRY_MS;
+}
+const line = new PreviewLine({
+  // only for the computer on screen, while it is up: one left behind by a switch asks for nothing
+  needed: (key) => missing(key) && !looking.has(key) && deps.connected() && !!remoteComputer() && key.startsWith(`${remoteComputer()}:`),
+  // never before its first bytes: stopping a request the computer hasn't answered for 2 s closes the whole connection
+  stoppable: (key) => {
+    const p = useRemoteFiles.getState().progress[key];
+    return p?.phase === 'downloading' && !!p.received && (!p.total || p.received < p.total / 2);
+  },
+});
+
+/** Brings a picture over in its turn and shows it. Rejects only when the connection went, so the line rests. */
+async function showPreview(ref: RemoteRef, mimeType: string, signal: AbortSignal): Promise<void> {
+  const key = refKey(ref);
+  try {
+    const p = await loader.show(ref, mimeType, signal);
+    if (p && !signal.aborted && !useRemoteFiles.getState().srcs[key]) showBytes(key, p.bytes, p.mimeType);
+  } catch (e) {
+    if (signal.aborted) return;
+    failedAt.set(key, Date.now());
+    console.warn('[cloud] preview', ref.id, errorMessage(e));
+    if ((e as { code?: unknown } | null)?.code === 'closed') throw e;
+  }
+}
+
+/** Shows a picture this computer already has at once, else puts it in the line. */
+function wantPreview(ref: RemoteRef, mimeType: string): void {
+  const key = refKey(ref);
+  if (!line.near(key) || !missing(key) || looking.has(key)) return;
+  looking.add(key);
+  void loader.kept(ref, mimeType)
+    .then((p) => { if (p && !useRemoteFiles.getState().srcs[key]) showBytes(key, p.bytes, p.mimeType); })
+    .catch(() => undefined)
+    .finally(() => { looking.delete(key); line.again(key); });
+}
+
+/** A place on the page that shows the picture. */
+function claimPreview(ref: RemoteRef, mimeType: string): Claim {
+  const claim = line.claim(refKey(ref), (signal) => showPreview(ref, mimeType, signal));
+  return { ...claim, near: (n: Near) => { claim.near(n); if (n) wantPreview(ref, mimeType); } };
 }
 
 // a computer coming up (woken, reconnected) tries what couldn't be shown before
@@ -192,16 +248,28 @@ useCloudLink.subscribe((s, prev) => { if (s.conn === 'connected' && prev.conn !=
 /**
  * A file's picture or player source in the chat. This Mac's: its gateway URL as before. A remote computer's: from
  * main's cache, else fetched while the computer is up (never woken for it); '' until then.
+ * LABIB: `where`: the element that shows it (fetched once that nears the screen), 'now' for one the person opened (it
+ * never waits), or nothing for one always in view.
  */
-export function useFileSrc(file: Partial<Pick<FileAttachment, 'id' | 'name' | 'size'>> & Pick<FileAttachment, 'url' | 'mimeType'>): string {
+export function useFileSrc(file: Partial<Pick<FileAttachment, 'id' | 'name' | 'size'>> & Pick<FileAttachment, 'url' | 'mimeType'>, where?: RefObject<Element | null> | 'now'): string {
   const computer = useRemoteComputer();
   const conn = useCloudLink((s) => s.conn);
   const ref = useMemo(() => (computer && !mock() ? remoteRef(computer, file) : null), [computer, file.id, file.url, file.name, file.size]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = ref ? refKey(ref) : null;
   const src = useRemoteFiles((s) => (key ? s.srcs[key] : undefined));
   const show = !!ref && previewable(file);
+  // LABIB: the place keeps its claim while it is drawn, so what it shows is never dropped from under it
   useEffect(() => {
-    if (ref && show && !src) loadPreview(ref, file.mimeType);
+    if (!ref || !show) return;
+    const claim = claimPreview(ref, file.mimeType);
+    let stop: (() => void) | undefined;
+    if (where && where !== 'now' && where.current) stop = watchNear(where.current, claim.near);
+    else claim.near(where === 'now' ? 3 : 2);
+    return () => { stop?.(); claim.end(); };
+  }, [key, show, where]); // eslint-disable-line react-hooks/exhaustive-deps
+  // LABIB: asked again when the computer connects
+  useEffect(() => {
+    if (ref && show && !src) wantPreview(ref, file.mimeType);
   }, [key, show, src, conn]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ref) return /^(data:|blob:|https?:)/.test(file.url) || computer === null || mock() ? fileUrl(file) : '';
   return src ?? '';

@@ -2,7 +2,7 @@
 // its name and what it holds), up to three of its newest files peeking out of it as small sheets that fan out and lift
 // under the pointer. A click opens it; its ⋯ (under the pointer, in place of its bot's picture) stars, nests, renames
 // or deletes it, and its name is typed in place.
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import type { LibraryItem } from '@appubot/protocol';
 import { tn, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
@@ -122,10 +122,12 @@ function FolderTile({ folder, owner, onOpen }: { folder: FolderInfo; owner: bool
 
 /** one of a folder's newest files peeking out: the picture itself, else its type's badge */
 function Sheet({ item, at, still }: { item: LibraryItem; at: (typeof FAN)[number]; still: boolean }) {
-  const src = useItemSrc(item);
+  const box = useRef<HTMLSpanElement>(null);
+  const src = useItemSrc(item, box, isPicture(item)); // LABIB: only a picture is drawn here
   const style = { '--x': at.x, '--y': `${at.rest}px`, '--r': `${at.turn}deg`, '--y2': `${at.lift}px`, '--r2': `${at.turnUp}deg` } as CSSProperties;
   return (
     <span
+      ref={box}
       style={style}
       className={cn('chat-page absolute start-[22%] top-0 aspect-[4/3] w-[56%] overflow-hidden rounded-[8px] border-2 border-[var(--ab-content)] bg-[color-mix(in_srgb,var(--ab-fg)_10%,var(--ab-surface))] transition-transform duration-[160ms] ease-out [transform:translate(var(--x),var(--y))_rotate(var(--r))] group-data-[drop-on]/folder:[transform:translate(var(--x),var(--y2))_rotate(var(--r2))] motion-reduce:transition-none', !still && '[@media(hover:hover)]:group-hover/folder:[transform:translate(var(--x),var(--y2))_rotate(var(--r2))]')}
     >

@@ -6,13 +6,15 @@ function setup(opts: { connected?: boolean; disk?: boolean; size?: number; thumb
   const files = new Map<string, Uint8Array>();
   const progress: [string, RemoteProgress | null][] = [];
   const fetched: string[] = [];
+  const stopped: string[] = [];
   let wakes = 0;
   let release: (() => void) | null = null;
   const deps: RemoteFileDeps = {
     connected: () => connected,
     wake: async () => { wakes++; connected = true; },
-    fetchBytes: async (ref, onProgress) => {
+    fetchBytes: async (ref, onProgress, signal) => {
       fetched.push(ref.id);
+      signal?.addEventListener('abort', () => { stopped.push(ref.id); release?.(); });
       const n = opts.size ?? 10;
       onProgress(n, n);
       if (ref.id.startsWith('slow')) await new Promise<void>((r) => { release = r; });
@@ -27,7 +29,7 @@ function setup(opts: { connected?: boolean; disk?: boolean; size?: number; thumb
     onProgress: (k, p) => progress.push([k, p]),
     ...(opts.thumb ? { makeThumb: async (b: Uint8Array) => opts.thumb!(b) } : {}),
   };
-  return { loader: new RemoteFileLoader(deps), files, progress, fetched, wakes: () => wakes, release: () => release?.(), setConnected: (v: boolean) => { connected = v; } };
+  return { loader: new RemoteFileLoader(deps), files, progress, fetched, stopped, wakes: () => wakes, release: () => release?.(), setConnected: (v: boolean) => { connected = v; } };
 }
 const ref = (id: string, size = 10): RemoteRef => ({ computer: 'own', id, name: `${id}.png`, size });
 
@@ -115,6 +117,54 @@ describe('RemoteFileLoader', () => {
     // two halves don't fit: the older one went
     await s.loader.bring(ref('m1'), { wake: true });
     expect(s.fetched).toEqual(['m1', 'm2', 'm1']);
+  });
+});
+
+// LABIB: a picture that scrolled away (previewLine.ts)
+describe('a picture no longer wanted', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  test('is stopped, kept nowhere, and comes again when asked', async () => {
+    const s = setup();
+    const ctl = new AbortController();
+    const shown = s.loader.show(ref('slow1'), 'image/png', ctl.signal);
+    await settle();
+    ctl.abort();
+    await expect(shown).rejects.toThrow();
+    expect(s.stopped).toEqual(['slow1']);
+    expect(s.files.size).toBe(0);
+    expect(s.progress.at(-1)).toEqual(['own:slow1', null]);
+    const again = s.loader.show(ref('slow1'), 'image/png');
+    await settle();
+    s.release();
+    expect((await again)?.bytes).toHaveLength(10);
+    expect(s.fetched).toEqual(['slow1', 'slow1']);
+  });
+
+  test('goes on when the person asked for the same file meanwhile', async () => {
+    const s = setup();
+    const ctl = new AbortController();
+    const shown = s.loader.show(ref('slow1'), 'image/png', ctl.signal);
+    await settle();
+    const open = s.loader.bring(ref('slow1'), { wake: true });
+    ctl.abort();
+    s.release();
+    expect((await open).path).toBe('/cache/own:slow1');
+    await shown;
+    expect(s.stopped).toEqual([]);
+    expect(s.fetched).toEqual(['slow1']);
+  });
+
+  test('what is here already shows without asking the computer', async () => {
+    const s = setup();
+    expect(await s.loader.kept(ref('p1'), 'image/png')).toBeNull();
+    expect(s.fetched).toEqual([]);
+    await s.loader.bring(ref('p1'), { wake: true });
+    s.setConnected(false);
+    expect((await s.loader.kept(ref('p1'), 'image/png'))?.bytes).toHaveLength(10);
+    const web = setup({ disk: false });
+    await web.loader.bring(ref('p2'), { wake: true });
+    expect((await web.loader.kept(ref('p2'), 'image/png'))?.bytes).toHaveLength(10);
   });
 });
 

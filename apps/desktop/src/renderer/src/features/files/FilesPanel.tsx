@@ -112,11 +112,12 @@ export function PageTile({ f, onOpen }: { f: FileAttachment; /** LABIB: what a p
 function ImageTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
   const [broken, setBroken] = useState(false);
   // '' while a cloud computer's picture is still on its way (an empty src would count as broken)
-  const src = useFileSrc(f);
+  const box = useRef<HTMLButtonElement>(null); // LABIB: fetched once it nears the screen
+  const src = useFileSrc(f, box);
   const title = f.caption?.trim() || f.name;
   if (broken) return <FileRow f={f} />;
   return (
-    <button type="button" {...(src ? galleryProps(src, title) : {})} onClick={src ? openGalleryAt : undefined} className={cn(TILE, src && 'cursor-zoom-in')} aria-label={t('labib.ft.files.preview', { name: title }) /* LABIB: Arabic */}>
+    <button ref={box} type="button" {...(src ? galleryProps(src, title) : {})} onClick={src ? openGalleryAt : undefined} className={cn(TILE, src && 'cursor-zoom-in')} aria-label={t('labib.ft.files.preview', { name: title }) /* LABIB: Arabic */}>
       <span className={wide ? WIDE_BOX : TILE_BOX}>
         <RevealImg src={src} cells={24} onError={() => setBroken(true)} className="absolute inset-0 size-full" imgClassName="size-full object-cover" />
         <TileActions f={f} />
@@ -128,9 +129,10 @@ function ImageTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
 
 /** A clip: its first frame with a play mark; a press plays it in its tile. */
 function VideoTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
-  const src = useFileSrc(f);
-  const busy = progressLabel(useFileProgress(f));
   const [playing, setPlaying] = useState(false);
+  const box = useRef<HTMLButtonElement>(null); // LABIB: fetched once it nears the screen, kept while it plays
+  const src = useFileSrc(f, playing ? undefined : box);
+  const busy = progressLabel(useFileProgress(f));
   const title = f.caption?.trim() || f.name;
   if (playing && src) {
     return (
@@ -144,7 +146,7 @@ function VideoTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
   }
   return (
     // a remote computer's big clip isn't here until it is opened: then it opens in its own app
-    <button type="button" onClick={() => (src ? setPlaying(true) : openFile(f))} className={TILE} aria-label={t('labib.ft.files.play', { name: title }) /* LABIB: Arabic */}>
+    <button ref={box} type="button" onClick={() => (src ? setPlaying(true) : openFile(f))} className={TILE} aria-label={t('labib.ft.files.play', { name: title }) /* LABIB: Arabic */}>
       <span className={wide ? WIDE_BOX : TILE_BOX}>
         {src ? <video muted playsInline preload="metadata" src={src} className="absolute inset-0 size-full object-cover" /> : null}
         <span className="absolute inset-0 grid place-items-center">
@@ -165,14 +167,15 @@ function VideoTile({ f, wide }: { f: FileAttachment; wide?: boolean }) {
  * away. One plays at a time in the whole window; the bot's colour lights it.
  */
 function AudioRow({ f }: { f: FileAttachment }) {
-  const src = useFileSrc(f);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null); // LABIB: fetched once it nears the screen, kept while it is open
+  const src = useFileSrc(f, open ? 'now' : box);
   const color = useStore((s) => selectSelectedBot(s)?.color);
   const remote = useRemoteComputer();
   const busy = progressLabel(useFileProgress(f));
   const seed = useMemo(() => seedOf(f.id), [f.id]);
-  const [open, setOpen] = useState(false);
   return (
-    <div className={cn('group rounded-row px-2 py-1.5', !open && ROW_HOVER)}>
+    <div ref={box} className={cn('group rounded-row px-2 py-1.5', !open && ROW_HOVER)}>
       <div className="flex items-center gap-2">
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]" title={f.name}>
           {/* LABIB: text-start */}
